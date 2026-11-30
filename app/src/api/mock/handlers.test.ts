@@ -50,7 +50,14 @@ import {
   updateRole,
   USER_ROLE_ID,
 } from '../resources/roles'
-import { createPool, deletePool, listPools, updatePool } from '../resources/pools'
+import {
+  createPool,
+  deletePool,
+  getPool,
+  getPoolAllContent,
+  listPools,
+  updatePool,
+} from '../resources/pools'
 import {
   createInstanceType,
   deleteInstanceType,
@@ -705,6 +712,62 @@ describe('VM pool CRUD (mock)', () => {
     await settleRejection(updatePool('pool-01', { stateful: false }), {
       status: 409,
       message: expect.stringContaining('stateful'),
+    })
+  })
+
+  it('serves the pool VM configuration on the pool read, its devices on all_content', async () => {
+    // deprecatedPopulate: the member's VM with cluster/template/vm_pool
+    // cleared, the template as a bare link, the latest-version flag
+    const plain = await settle(getPool('pool-01'))
+    expect(plain.template).toEqual({ id: 'tpl-01' })
+    expect(plain.use_latest_template_version).toBe(false)
+    expect(plain.vm).toMatchObject({ id: 'vm-03', name: 'db-01', memory: 16 * 1024 ** 3 })
+    for (const key of ['cluster', 'template', 'vm_pool', 'console', 'soundcard_enabled']) {
+      expect(plain.vm).not.toHaveProperty(key)
+    }
+    // the list read is populated the same way
+    const listed = (await settle(listPools())).find((pool) => pool.id === 'pool-01')
+    expect(listed?.vm?.id).toBe('vm-03')
+
+    // doPopulate: the same VM with its links and device flags
+    const full = await settle(getPoolAllContent('pool-01'))
+    expect(full.vm).toMatchObject({
+      id: 'vm-03',
+      vm_pool: { id: 'pool-01' },
+      console: { enabled: false },
+      virtio_scsi: { enabled: false },
+      soundcard_enabled: false,
+      tpm_enabled: false,
+    })
+  })
+
+  it('serves no VM configuration or template for a pool without VMs', async () => {
+    // pool-02 links no member VM
+    for (const pool of [
+      await settle(getPool('pool-02')),
+      await settle(getPoolAllContent('pool-02')),
+    ]) {
+      expect(pool.vm).toBeUndefined()
+      expect(pool.template).toBeUndefined()
+    }
+  })
+
+  it('serves a created pool with its template link and its members’ devices', async () => {
+    const created = await settle(
+      createPool({
+        name: 'read-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        soundcard_enabled: false,
+      }),
+    )
+    expect(created.template).toEqual({ id: 'tpl-02' })
+    const full = await settle(getPoolAllContent(created.id))
+    expect(full.vm).toMatchObject({
+      id: created.vm?.id,
+      soundcard_enabled: false,
+      virtio_scsi: { enabled: true },
     })
   })
 

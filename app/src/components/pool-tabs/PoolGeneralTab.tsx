@@ -41,10 +41,10 @@ function Fact({ term, value }: { term: string; value: ReactNode }) {
 
 // The pool's General facts. `clusterName` is resolved by the page against the
 // clusters inventory (VmPoolMapper returns cluster as an id-only link on the
-// live read), falling back to whatever the read carries. The Template fact is
-// best-effort: the live read populates neither template nor vm (VmPoolMapper
-// maps neither), so it degrades to the base VM id / em dash — the mock detail
-// fixture inlines a template link so the fact renders in dev.
+// live read), falling back to whatever the read carries. The Template fact
+// shows what the read carries: the engine links the template by id only
+// (BackendVmPoolsResource.deprecatedPopulate, when the pool has VMs), so it
+// shows that id, or an em dash for an empty pool.
 export function PoolGeneralTab({ pool, clusterName }: { pool: VmPool; clusterName?: string }) {
   const t = useT()
 

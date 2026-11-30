@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { VmPool } from '../../api/schemas/pool'
+import { VmPoolSchema, type VmPool } from '../../api/schemas/pool'
 import { TemplateSchema } from '../../api/schemas/template'
 import { allContentDeviceFields } from '../edit-vm/vmBaseDraft'
 import {
@@ -11,6 +11,7 @@ import {
   poolToDraft,
   poolVmBaseDraft,
   poolVmOverrides,
+  poolVmView,
   visibleTemplates,
 } from './poolDraft'
 
@@ -259,7 +260,9 @@ describe('poolToDraft', () => {
       max_user_vms: 3,
       stateful: true,
       cluster: { id: 'cluster-01', name: 'Default' },
-      vm: { id: 'tpl-01' },
+      // the template link the pool read carries (not the pool VM's id)
+      template: { id: 'tpl-01' },
+      vm: { id: 'vm-03' },
     }
     expect(poolToDraft(pool)).toMatchObject({
       name: 'dev-pool',
@@ -326,6 +329,56 @@ describe('poolVmBaseDraft', () => {
       soundcardEnabled: false,
       serialConsoleEnabled: false,
       virtioScsiEnabled: false,
+    })
+  })
+})
+
+describe('poolVmView', () => {
+  // The `vm` of a pool's all_content read, in the live engine's string forms.
+  const read = (vm: Record<string, unknown>) =>
+    VmPoolSchema.parse({ id: 'pool-01', name: 'dev-pool', vm }).vm!
+
+  it('reads the VM slice and its device flags in one go', () => {
+    const view = poolVmView(
+      read({
+        id: 'vm-03',
+        name: 'db-01',
+        memory: `${16384 * MiB}`,
+        memory_policy: { guaranteed: `${8192 * MiB}`, max: `${32768 * MiB}` },
+        cpu: { topology: { sockets: '2', cores: '4', threads: '1' } },
+        display: { type: 'vnc', monitors: '1' },
+        large_icon: { id: 'icon-linux' },
+        console: { enabled: 'true' },
+        virtio_scsi: { enabled: 'false' },
+        soundcard_enabled: 'true',
+      }),
+    )
+    expect(view).toMatchObject({
+      memoryMb: 16384,
+      maxMemoryMb: 32768,
+      guaranteedMemoryMb: 8192,
+      sockets: 2,
+      coresPerSocket: 4,
+      graphicsProtocol: 'vnc',
+      iconId: 'icon-linux',
+      devicesLoaded: true,
+      serialConsoleEnabled: true,
+      virtioScsiEnabled: false,
+      soundcardEnabled: true,
+    })
+  })
+
+  it('reads absent device keys as no device, with the 4x max default', () => {
+    // doPopulate always sets console/virtio_scsi/soundcard_enabled; a key
+    // missing from the all_content read still means "none".
+    expect(poolVmView(read({ memory: 1024 * MiB }))).toMatchObject({
+      memoryMb: 1024,
+      maxMemoryMb: 4096,
+      iconId: '',
+      devicesLoaded: true,
+      serialConsoleEnabled: false,
+      virtioScsiEnabled: false,
+      soundcardEnabled: false,
     })
   })
 })
