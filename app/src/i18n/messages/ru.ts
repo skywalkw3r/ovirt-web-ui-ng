@@ -2435,6 +2435,12 @@ export const ru: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'У шаблона нет дисков.',
   'poolForm.storage.disks.noActive': 'Ни один активный домен хранения не содержит этот диск',
   'poolForm.storage.disks.oneOf': 'Один из: {domains}',
+  'poolForm.spiceProxyEnabled': 'Переопределить прокси SPICE',
+  'poolForm.spiceProxy': 'Адрес переопределяющего прокси SPICE',
+  'poolForm.spiceProxy.headless': 'Недоступно, пока у ВМ пула нет графической консоли.',
+  'poolForm.spiceProxy.error.required': 'Введите адрес прокси SPICE или отключите переопределение.',
+  'poolForm.spiceProxy.error.format':
+    'Введите адрес в виде [протокол://]хост[:порт], например http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': 'Удалить {name}?',
   'clusters.remove.confirm.body':
     'Кластер будет удалён без возможности восстановления. Это действие нельзя отменить.',
@@ -2709,6 +2715,8 @@ export const ru: LocaleCatalog = {
     'Максимальное число ВМ, которые один пользователь может одновременно взять из этого пула.',
   'fieldHelp.pool.autoStorageSelect':
     'Включено: для каждого диска ВМ пула движок выбирает домен хранения с наибольшим свободным местом среди тех, что содержат копию диска шаблона. Выключено: каждый диск попадает в первый активный. Нельзя изменить после создания пула.',
+  'fieldHelp.pool.spiceProxy':
+    'Направлять консольные подключения SPICE к ВМ этого пула через этот прокси вместо прокси SPICE кластера или глобального. В отличие от остальных параметров консоли, его можно изменить после создания пула.',
   'fieldHelp.vm.cpuProfile':
     'Профиль ЦП (ограничения QoS, например предел vCPU), применяемый к этой ВМ, взятый из её кластера.',
   'fieldHelp.vm.cpuShares':

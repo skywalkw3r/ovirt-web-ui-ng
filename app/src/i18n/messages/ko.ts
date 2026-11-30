@@ -2374,6 +2374,12 @@ export const ko: LocaleCatalog = {
   'poolForm.storage.disks.empty': '템플릿에 디스크가 없습니다.',
   'poolForm.storage.disks.noActive': '이 디스크가 있는 활성 스토리지 도메인이 없습니다',
   'poolForm.storage.disks.oneOf': '다음 중 하나: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE 프록시 재정의',
+  'poolForm.spiceProxy': '재정의할 SPICE 프록시 주소',
+  'poolForm.spiceProxy.headless': '풀 VM에 그래픽 콘솔이 없는 동안에는 사용할 수 없습니다.',
+  'poolForm.spiceProxy.error.required': 'SPICE 프록시 주소를 입력하거나 재정의를 끄세요.',
+  'poolForm.spiceProxy.error.format':
+    '주소를 [프로토콜://]호스트[:포트] 형식으로 입력하세요(예: http://proxy.example.com:3128).',
   'clusters.remove.confirm.title': '{name}을(를) 제거하시겠습니까?',
   'clusters.remove.confirm.body': '클러스터가 영구적으로 제거됩니다. 실행 취소할 수 없습니다.',
   'clusters.remove.confirm.typeLabel': '확인하려면 "{name}" 입력',
@@ -2646,6 +2652,8 @@ export const ko: LocaleCatalog = {
   'fieldHelp.pool.maxUser': '한 사용자가 이 풀에서 동시에 사용할 수 있는 최대 VM 수입니다.',
   'fieldHelp.pool.autoStorageSelect':
     '켜기: 풀 VM의 각 디스크에 대해 엔진이 템플릿 디스크의 사본이 있는 스토리지 도메인 중 여유 공간이 가장 많은 도메인을 선택합니다. 끄기: 각 디스크는 첫 번째 활성 도메인에 배치됩니다. 풀을 만든 후에는 변경할 수 없습니다.',
+  'fieldHelp.pool.spiceProxy':
+    '이 풀의 VM에 대한 SPICE 콘솔 연결을 클러스터 또는 전역 SPICE 프록시 대신 이 프록시를 통해 라우팅합니다. 다른 콘솔 설정과 달리 풀을 만든 후에도 변경할 수 있습니다.',
   'fieldHelp.vm.cpuProfile':
     '해당 클러스터에서 가져와 이 VM에 적용되는 CPU 프로필(vCPU 상한과 같은 QoS 제한)입니다.',
   'fieldHelp.vm.cpuShares':

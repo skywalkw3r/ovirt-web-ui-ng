@@ -2862,6 +2862,12 @@ export const en = {
   'poolForm.storage.disks.empty': 'The template has no disks.',
   'poolForm.storage.disks.noActive': 'No active storage domain holds this disk',
   'poolForm.storage.disks.oneOf': 'One of: {domains}',
+  'poolForm.spiceProxyEnabled': 'Override SPICE proxy',
+  'poolForm.spiceProxy': 'Overridden SPICE proxy address',
+  'poolForm.spiceProxy.headless': 'Not available while the pool VMs have no graphical console.',
+  'poolForm.spiceProxy.error.required': 'Enter the SPICE proxy address, or turn the override off.',
+  'poolForm.spiceProxy.error.format':
+    'Enter the address as [protocol://]host[:port], for example http://proxy.example.com:3128.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3160,6 +3166,8 @@ export const en = {
     'The maximum number of VMs a single user may take from this pool at once.',
   'fieldHelp.pool.autoStorageSelect':
     'On: for each disk of a pool VM, the engine picks the storage domain with the most free space among those that hold a copy of the template disk. Off: each disk goes to the first active one. Cannot be changed after the pool is created.',
+  'fieldHelp.pool.spiceProxy':
+    "Route SPICE console connections to this pool's VMs through this proxy instead of the cluster's or the global SPICE proxy. Unlike the other console settings, it can be changed after the pool is created.",
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',

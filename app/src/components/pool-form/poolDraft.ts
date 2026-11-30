@@ -1,12 +1,15 @@
 import { allContentDevicesOf } from '../../api/resources/vms'
 import type { PoolVm, VmPool } from '../../api/schemas/pool'
 import type { MessageId } from '../../i18n/messages/en'
+import { effectiveTpmEnabled, type TpmAvailability } from '../edit-vm/editVmDraft'
 import {
   allContentDeviceFields,
   MAX_MEMORY_RATIO,
   vmBaseChangedPayload,
   vmBaseToDraft,
   type DeviceLoadFields,
+  type TpmFields,
+  type VmBaseAllContentDevices,
   type VmBaseDraft,
   type VmBaseRead,
 } from '../edit-vm/vmBaseDraft'
@@ -60,6 +63,11 @@ export interface PoolFields {
   // VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT), so like stateful it rides the
   // create body only and shows read-only in edit.
   autoStorageSelect: boolean
+  // Console tab "Override SPICE proxy" and its address: the pool-level
+  // display.proxy (not part of `vm`). VmPoolMapper reads it on both POST and
+  // PUT, and an empty string clears it, so it stays editable in edit.
+  spiceProxyEnabled: boolean
+  spiceProxy: string
 }
 
 // The flat, always-defined draft the modal owns: the pool's own fields plus
@@ -87,7 +95,26 @@ export interface PoolFields {
 // seeded from never carries them, so every seed starts them "not loaded"
 // (devicesLoaded false) and the dialog folds the template's all_content read
 // into draft and baseline.
-export interface PoolDraft extends PoolFields, VmBaseDraft, DeviceLoadFields {}
+//
+// The TPM device rides with them (TpmFields): the same all_content read fills
+// tpm_enabled, and POST /vmpools reads it at pool level (BackendVmPoolsResource
+// .add: an absent tpm_enabled gives the members the template's device). PUT
+// does not read it, so in edit it is shown read-only like the other VM tabs.
+export interface PoolDraft extends PoolFields, VmBaseDraft, TpmFields, DeviceLoadFields {}
+
+// The device flags the dialog folds in from an all_content read: the template's
+// (create) or the pool VM's (edit). Both reads carry tpm_enabled.
+export interface PoolAllContentDevices extends VmBaseAllContentDevices {
+  tpmEnabled: boolean
+}
+
+// The draft fields for that read (undefined: not read yet, the placeholders a
+// seed starts from).
+export function poolAllContentFields(
+  devices: PoolAllContentDevices | undefined,
+): VmBaseAllContentDevices & TpmFields & DeviceLoadFields {
+  return { ...allContentDeviceFields(devices), tpmEnabled: devices?.tpmEnabled ?? false }
+}
 
 // A read whose max is absent or 0 shows webadmin's 4x default, so the System
 // section never presents "max 0" (max is only sent when the user changes it).
@@ -97,20 +124,24 @@ function withMaxDefault(base: VmBaseDraft): VmBaseDraft {
 
 // The VmBase slice of a pool draft, read from a template (create: the base the
 // engine maps `vm` over) or from a pool VM (edit: the read-only view). The
-// device flags are placeholders until the entity's all_content read is folded
-// in with allContentDeviceFields.
-export function poolVmBaseDraft(source: VmBaseRead, iconId = ''): VmBaseDraft & DeviceLoadFields {
-  return { ...withMaxDefault(vmBaseToDraft(source, iconId)), ...allContentDeviceFields(undefined) }
+// device flags (and the TPM) are placeholders until the entity's all_content
+// read is folded in with poolAllContentFields.
+export function poolVmBaseDraft(
+  source: VmBaseRead,
+  iconId = '',
+): VmBaseDraft & TpmFields & DeviceLoadFields {
+  return { ...withMaxDefault(vmBaseToDraft(source, iconId)), ...poolAllContentFields(undefined) }
 }
 
 // Edit mode's read-only view of the pool's VM configuration: the `vm` of the
 // pool's all_content read (getPoolAllContent), which carries the device flags
-// itself, so the view is complete (devicesLoaded) as soon as the read lands.
-export function poolVmView(vm: PoolVm): VmBaseDraft & DeviceLoadFields {
+// itself (TPM included), so the view is complete (devicesLoaded) as soon as
+// the read lands.
+export function poolVmView(vm: PoolVm): VmBaseDraft & TpmFields & DeviceLoadFields {
   const iconId = (vm as { large_icon?: { id?: string } }).large_icon?.id ?? ''
   return {
     ...poolVmBaseDraft(vm, iconId),
-    ...allContentDeviceFields(allContentDevicesOf(vm)),
+    ...poolAllContentFields(allContentDevicesOf(vm)),
   }
 }
 
@@ -130,6 +161,9 @@ function poolFieldsOf(pool: VmPool): PoolFields {
     maxUserVms: pool.max_user_vms !== undefined ? String(pool.max_user_vms) : '1',
     stateful: pool.stateful === true,
     autoStorageSelect: pool.auto_storage_select === true,
+    // VmPoolMapper sets display.proxy only when the pool has one.
+    spiceProxyEnabled: (pool.display?.proxy ?? '') !== '',
+    spiceProxy: pool.display?.proxy ?? '',
   }
 }
 
@@ -157,7 +191,51 @@ export function blankDraft(): PoolDraft {
     maxUserVms: '1',
     stateful: false,
     autoStorageSelect: false,
+    spiceProxyEnabled: false,
+    spiceProxy: '',
   }
+}
+
+// ── SPICE proxy override ─────────────────────────────────────────────────────
+
+// The proxy the pool ends up with: the address while the override is on, else
+// none ('' — the engine stores it as null, so the cluster's or the global
+// proxy applies).
+export function effectiveSpiceProxy(draft: PoolFields): string {
+  return draft.spiceProxyEnabled ? draft.spiceProxy.trim() : ''
+}
+
+// The address format webadmin accepts (HostWithProtocolAndPortAddressValidation):
+// an optional letters-only protocol, a host name, IPv4 address or bracketed IPv6
+// address (ValidationUtils.HOSTNAME_FOR_URI), and an optional port.
+const HOST_LABEL = '[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?'
+const FQDN = `${HOST_LABEL}(?:\\.${HOST_LABEL})*`
+const IPV6_BLOCK = '[0-9a-fA-F]{1,4}'
+const IPV6_GROUPS = `(?:${IPV6_BLOCK}(?::${IPV6_BLOCK})*)?`
+const IPV6 = `(?:(?:${IPV6_BLOCK}:){7}${IPV6_BLOCK}|${IPV6_GROUPS}::${IPV6_GROUPS})`
+const SPICE_PROXY_PATTERN = new RegExp(
+  `^(?:[a-zA-Z]+://)?(?:${FQDN}|\\[${IPV6}\\])(?::[0-9]{1,5})?$`,
+)
+
+// Why the override cannot be saved, or undefined when it can. An override
+// that is on needs an address. The format is checked only for an address this
+// edit sets, so a proxy stored through the API in a form this check does not
+// know never blocks an unrelated save.
+export function spiceProxyError(draft: PoolFields, baseline: PoolFields): MessageId | undefined {
+  if (!draft.spiceProxyEnabled) return undefined
+  const proxy = effectiveSpiceProxy(draft)
+  if (proxy === '') return 'poolForm.spiceProxy.error.required'
+  if (proxy !== effectiveSpiceProxy(baseline) && !SPICE_PROXY_PATTERN.test(proxy)) {
+    return 'poolForm.spiceProxy.error.format'
+  }
+  return undefined
+}
+
+// The pool-level display block when the proxy moved, else undefined. '' clears
+// a stored proxy (VmPoolMapper maps an empty string to null).
+function spiceProxyChange(draft: PoolFields, baseline: PoolFields): { proxy: string } | undefined {
+  const proxy = effectiveSpiceProxy(draft)
+  return proxy !== effectiveSpiceProxy(baseline) ? { proxy } : undefined
 }
 
 // The keys of a VmBase changed-fields body that POST /vmpools does not read
@@ -192,12 +270,26 @@ export function poolVmOverrides(draft: PoolDraft, baseline: PoolDraft): Record<s
   return overrides
 }
 
+// What newPoolPayload needs beyond the draft: the TPM gate the dialog derives
+// from the cluster, firmware and guest OS (tpmAvailability in editVmDraft).
+// Absent ⇒ editable.
+export interface NewPoolPayloadOptions {
+  tpmAvailability?: TpmAvailability
+}
+
 // POST /vmpools body. The pool's own fields always ride (the engine has no
 // other source for them); the VM configuration rides as `vm` with only what
 // the user changed from the template, so everything else comes from the
 // template as before. The sound card toggle maps to the pool-level
-// soundcard_enabled, which add() reads instead of the template's device.
-export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
+// soundcard_enabled, which add() reads instead of the template's device, and
+// the TPM toggle to the pool-level tpm_enabled: sent only when the gated value
+// differs from the template's device (absent, the members inherit it). The
+// SPICE proxy override rides as the pool-level display.proxy when set.
+export function newPoolPayload(
+  draft: PoolDraft,
+  baseline: PoolDraft,
+  { tpmAvailability = { state: 'editable' } }: NewPoolPayloadOptions = {},
+): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     name: draft.name,
     cluster: { id: draft.clusterId },
@@ -214,6 +306,12 @@ export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<st
   if (devicesRead(draft, baseline) && draft.soundcardEnabled !== baseline.soundcardEnabled) {
     payload.soundcard_enabled = draft.soundcardEnabled
   }
+  if (devicesRead(draft, baseline)) {
+    const tpmEnabled = effectiveTpmEnabled(draft.tpmEnabled, tpmAvailability)
+    if (tpmEnabled !== baseline.tpmEnabled) payload.tpm_enabled = tpmEnabled
+  }
+  const display = spiceProxyChange(draft, baseline)
+  if (display !== undefined) payload.display = display
   const vm = poolVmOverrides(draft, baseline)
   if (Object.keys(vm).length > 0) payload.vm = vm
   return payload
@@ -223,6 +321,10 @@ export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<st
 // did). name/cluster/template/type/stateful/auto_storage_select are immutable (UpdateVmPoolCommand
 // hard-rejects a change to any of them) and the VM configuration is not read on
 // PUT at all, so neither ever rides.
+// did). name/cluster/template/type/stateful are immutable (UpdateVmPoolCommand
+// hard-rejects a change to any of them) and the VM configuration (TPM
+// included) is not read on PUT at all, so neither ever rides. The SPICE proxy
+// is a pool field PUT does read: it rides when it moved, '' to clear it.
 export function poolEditPayload(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
   const payload: Record<string, unknown> = {}
   if (draft.description !== baseline.description) payload.description = draft.description
@@ -232,5 +334,7 @@ export function poolEditPayload(draft: PoolDraft, baseline: PoolDraft): Record<s
     payload.prestarted_vms = Number(draft.prestartedVms)
   }
   if (draft.maxUserVms !== baseline.maxUserVms) payload.max_user_vms = Number(draft.maxUserVms)
+  const display = spiceProxyChange(draft, baseline)
+  if (display !== undefined) payload.display = display
   return payload
 }

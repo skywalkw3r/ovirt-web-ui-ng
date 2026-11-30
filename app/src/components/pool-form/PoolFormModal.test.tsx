@@ -4,7 +4,13 @@ import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPool, listPools } from '../../api/resources/pools'
+import {
+  createPool,
+  getPool,
+  getPoolAllContent,
+  listPools,
+  updatePool,
+} from '../../api/resources/pools'
 import { getVm, getVmAllContentDevices } from '../../api/resources/vms'
 import { setSessionToken } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
@@ -57,6 +63,20 @@ const GiB = 1024 ** 3
 async function asTest<T>(read: () => Promise<T>): Promise<T> {
   setSessionToken('tok-test')
   return read()
+}
+
+type User = ReturnType<typeof userEvent.setup>
+
+// Fill General up to a picked template, the way a user starts a New pool.
+async function startPool(user: User, name: string, templateId: string) {
+  await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), name)
+  await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+  await waitFor(
+    () => expect(screen.getByRole('option', { name: 'win2022-base' })).toBeTruthy(),
+    find,
+  )
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), templateId)
 }
 
 describe('PoolFormModal (create)', () => {
@@ -232,6 +252,90 @@ describe('PoolFormModal (create)', () => {
     expect(body).toMatchObject({ name: 'sd-pool', auto_storage_select: true })
   })
 
+  it('seeds the TPM from the template and sends a change at pool level', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await startPool(user, 'tpm-off-pool', 'tpl-02')
+
+    // tpl-02 has a TPM device (Windows Server 2022 on UEFI with secure boot).
+    // Only its all_content read says so; the toggle waits for it.
+    await user.click(await screen.findByRole('tab', { name: 'Resource Allocation' }, find))
+    const tpm = (await screen.findByRole(
+      'switch',
+      { name: 'TPM Device Enabled' },
+      find,
+    )) as HTMLInputElement
+    expect(tpm.checked).toBe(true)
+    expect(tpm.disabled).toBe(false)
+    await user.click(tpm)
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body.tpm_enabled).toBe(false)
+    expect(body).not.toHaveProperty('vm')
+
+    // the mock gives the members no TPM
+    const created = (await asTest(listPools)).find((pool) => pool.name === 'tpm-off-pool')
+    expect((await asTest(() => getVmAllContentDevices(created!.vm!.id!))).tpmEnabled).toBe(false)
+  })
+
+  it('keeps the TPM off with the reason when the guest OS cannot hold one', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    // tpl-01's guest OS (other_linux) does not support a TPM
+    await startPool(user, 'linux-pool', 'tpl-01')
+
+    await user.click(await screen.findByRole('tab', { name: 'Resource Allocation' }, find))
+    await waitFor(
+      () => expect(screen.getByText('Guest OS version is not supported')).toBeTruthy(),
+      find,
+    )
+    const tpm = screen.getByRole('switch', { name: 'TPM Device Enabled' }) as HTMLInputElement
+    expect(tpm.checked).toBe(false)
+    expect(tpm.disabled).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body).not.toHaveProperty('tpm_enabled')
+  })
+
+  it('sends the SPICE proxy override as the pool-level display.proxy', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await startPool(user, 'proxy-pool', 'tpl-02')
+
+    await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
+    // no address field until the override is on
+    expect(screen.queryByRole('textbox', { name: 'Overridden SPICE proxy address' })).toBeNull()
+    await user.click(screen.getByRole('switch', { name: 'Override SPICE proxy' }))
+    const create = screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement
+    // an override needs an address
+    expect(
+      screen.getByText('Enter the SPICE proxy address, or turn the override off.'),
+    ).toBeTruthy()
+    expect(create.disabled).toBe(true)
+    const address = screen.getByRole('textbox', { name: 'Overridden SPICE proxy address' })
+    await user.type(address, 'http://proxy example')
+    expect(screen.getByText(/Enter the address as \[protocol:\/\/\]host\[:port\]/)).toBeTruthy()
+    expect(create.disabled).toBe(true)
+    await user.clear(address)
+    await user.type(address, 'http://proxy.example.com:3128')
+    expect(create.disabled).toBe(false)
+
+    await user.click(create)
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body.display).toEqual({ proxy: 'http://proxy.example.com:3128' })
+    // the VM's display block is not touched
+    expect(body).not.toHaveProperty('vm')
+    const created = (await asTest(listPools)).find((pool) => pool.name === 'proxy-pool')
+    expect(created?.display?.proxy).toBe('http://proxy.example.com:3128')
+  })
 
   it('starts from a blank draft every time it opens', async () => {
     // The pages keep the dialog mounted while closed.
@@ -305,7 +409,6 @@ describe('PoolFormModal (edit)', () => {
     expect(screen.queryByRole('switch', { name: 'Auto select target' })).toBeNull()
   })
 
-
   it('shows the device flags the pool read carries', async () => {
     // The pool VM's devices as doPopulate serves them, in string form.
     requestSpy.mockImplementation(async (path, opts) => {
@@ -351,7 +454,8 @@ describe('PoolFormModal (edit)', () => {
     expect(
       await screen.findByText('The pool VM settings could not be loaded.', { exact: false }, find),
     ).toBeTruthy()
-    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    // General, plus a Console tab holding only the pool's own SPICE proxy
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['General', 'Console'])
     await user.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('tab', { name: 'System' }, find)).toBeTruthy()
   })
@@ -366,7 +470,99 @@ describe('PoolFormModal (edit)', () => {
     await user.click(await screen.findByRole('button', { name: 'Save' }, find))
     expect(onClose).toHaveBeenCalled()
     expect(bodiesOf('PUT', '/vmpools/pool-02')).toEqual([])
-    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    // General, plus a Console tab holding only the pool's own SPICE proxy
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['General', 'Console'])
     expect(readPaths().some((path) => path.includes('all_content'))).toBe(false)
+  })
+
+  it('shows the pool VM TPM read-only', async () => {
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    const full = await asTest(() => getPoolAllContent('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Resource Allocation' }, find))
+    const tpm = (await screen.findByRole(
+      'switch',
+      { name: 'TPM Device Enabled' },
+      find,
+    )) as HTMLInputElement
+    expect(tpm.checked).toBe(full.vm?.tpm_enabled ?? false)
+    expect(tpm.closest('fieldset')?.disabled).toBe(true)
+  })
+
+  it('cannot turn the SPICE proxy override on for a pool without a graphical console', async () => {
+    const user = userEvent.setup()
+    // pool-01's VM (vm-03, db-01) has no graphics device in the fixtures
+    const pool = await asTest(() => getPool('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    await user.click(screen.getByRole('tab', { name: 'Console' }))
+    const override = screen.getByRole('switch', { name: 'Override SPICE proxy' })
+    expect((override as HTMLInputElement).disabled).toBe(true)
+    expect(
+      screen.getByText('Not available while the pool VMs have no graphical console.'),
+    ).toBeTruthy()
+  })
+
+  it('keeps the SPICE proxy editable and sends it when it changed', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    // a pool whose VMs have a SPICE console (built from tpl-02)
+    const created = await asTest(() =>
+      createPool({
+        name: 'spice-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+      }),
+    )
+    const pool = await asTest(() => getPool(created.id))
+    requestSpy.mockClear()
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={onClose} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    await user.click(screen.getByRole('tab', { name: 'Console' }))
+    const override = screen.getByRole('switch', { name: 'Override SPICE proxy' })
+    // outside the read-only fieldset the other Console fields sit in
+    expect(override.closest('fieldset')).toBeNull()
+    expect((override as HTMLInputElement).disabled).toBe(false)
+    await user.click(override)
+    await user.type(
+      screen.getByRole('textbox', { name: 'Overridden SPICE proxy address' }),
+      'spice://proxy.example.com:3129',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+
+    expect(bodiesOf('PUT', `/vmpools/${pool.id}`)).toEqual([
+      { display: { proxy: 'spice://proxy.example.com:3129' } },
+    ])
+    expect((await asTest(() => getPool(pool.id))).display?.proxy).toBe(
+      'spice://proxy.example.com:3129',
+    )
+  })
+
+  it('clears a stored SPICE proxy with an empty string', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    // pool-02 has no pool VM link, so only the pool's own Console field shows
+    await asTest(() => updatePool('pool-02', { display: { proxy: 'http://old.example.com:3128' } }))
+    const pool = await asTest(() => getPool('pool-02'))
+    requestSpy.mockClear()
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={onClose} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
+    const address = screen.getByRole('textbox', {
+      name: 'Overridden SPICE proxy address',
+    }) as HTMLInputElement
+    expect(address.value).toBe('http://old.example.com:3128')
+    await user.click(screen.getByRole('switch', { name: 'Override SPICE proxy' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+
+    expect(bodiesOf('PUT', '/vmpools/pool-02')).toEqual([{ display: { proxy: '' } }])
+    expect((await asTest(() => getPool('pool-02'))).display).toBeUndefined()
   })
 })

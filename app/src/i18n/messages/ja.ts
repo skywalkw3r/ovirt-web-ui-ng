@@ -2413,6 +2413,13 @@ export const ja: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'このテンプレートにはディスクがありません。',
   'poolForm.storage.disks.noActive': 'このディスクを持つアクティブなストレージドメインがありません',
   'poolForm.storage.disks.oneOf': '次のいずれか: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICEプロキシを上書き',
+  'poolForm.spiceProxy': '上書きするSPICEプロキシのアドレス',
+  'poolForm.spiceProxy.headless': 'プールのVMにグラフィカルコンソールがない間は使用できません。',
+  'poolForm.spiceProxy.error.required':
+    'SPICEプロキシのアドレスを入力するか、上書きをオフにしてください。',
+  'poolForm.spiceProxy.error.format':
+    'アドレスは [プロトコル://]ホスト[:ポート] の形式で入力してください（例: http://proxy.example.com:3128）。',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',
@@ -2687,6 +2694,8 @@ export const ja: LocaleCatalog = {
   'fieldHelp.pool.maxUser': '単一のユーザーがこのプールから一度に取得できるVMの最大数。',
   'fieldHelp.pool.autoStorageSelect':
     'オン: プールVMの各ディスクについて、エンジンはテンプレートディスクのコピーを持つストレージドメインの中から空き容量が最も多いものを選択します。オフ: 各ディスクは最初のアクティブなストレージドメインに配置されます。プールの作成後は変更できません。',
+  'fieldHelp.pool.spiceProxy':
+    'このプールのVMへのSPICEコンソール接続を、クラスターまたはグローバルのSPICEプロキシではなくこのプロキシ経由でルーティングします。他のコンソール設定とは異なり、プールの作成後も変更できます。',
   'fieldHelp.vm.cpuProfile':
     'このVMに適用されるCPUプロファイル（vCPU上限などのQoS制限）。クラスターから取得されます。',
   'fieldHelp.vm.cpuShares':

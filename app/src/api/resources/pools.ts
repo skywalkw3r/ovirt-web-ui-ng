@@ -34,7 +34,8 @@ export async function getPoolAllContent(id: string): Promise<VmPool> {
 }
 
 // Webadmin-style create: POST the new pool's fields (name, cluster.{id},
-// template.{id}, size, prestarted_vms?, max_user_vms?, type), plus a `vm`
+// template.{id}, size, prestarted_vms?, max_user_vms?, type, and the pool-level
+// soundcard_enabled?, tpm_enabled? and display.proxy?), plus a `vm`
 // sub-element with the VM settings that override the template's (see
 // components/pool-form/poolDraft.ts for what the engine reads). The engine answers
 // with the full created pool, which we parse through VmPoolSchema so the create
@@ -46,7 +47,8 @@ export async function createPool(body: Record<string, unknown>): Promise<VmPool>
 // Webadmin-style edit: PUT the changed fields back. name/cluster/template/type
 // are immutable after create (UpdateVmPoolCommand rejects them) and `vm` is
 // ignored on PUT, so the edit modal only sends the changed
-// description/comment/size/prestarted_vms/max_user_vms. The
+// description/comment/size/prestarted_vms/max_user_vms and the pool-level SPICE
+// proxy (display.proxy, '' to clear it). The
 // engine answers with the full updated pool, parsed through VmPoolSchema —
 // mirror resources/clusters.ts updateCluster.
 export async function updatePool(id: string, body: Record<string, unknown>): Promise<VmPool> {

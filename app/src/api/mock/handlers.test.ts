@@ -707,6 +707,68 @@ describe('VM pool CRUD (mock)', () => {
     }
   })
 
+  it('takes a pool-level tpm_enabled over the template device on create', async () => {
+    // tpl-02 carries a TPM device and tpl-01 none (initialTpmDevices)
+    const without = await settle(
+      createPool({
+        name: 'no-tpm-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        tpm_enabled: false,
+      }),
+    )
+    const added = await settle(
+      createPool({
+        name: 'tpm-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        tpm_enabled: true,
+      }),
+    )
+    expect((await settle(getVmAllContentDevices(without.vm!.id!))).tpmEnabled).toBe(false)
+    expect((await settle(getVmAllContentDevices(added.vm!.id!))).tpmEnabled).toBe(true)
+    await settle(deletePool(without.id))
+    await settle(deletePool(added.id))
+  })
+
+  it('sets, changes and clears the SPICE proxy override (display.proxy)', async () => {
+    const created = await settle(
+      createPool({
+        name: 'proxy-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        display: { proxy: 'http://proxy.example.com:3128' },
+      }),
+    )
+    expect(created.display?.proxy).toBe('http://proxy.example.com:3128')
+    // PUT reads it too; a body without it keeps the stored proxy
+    await settle(updatePool(created.id, { description: 'kept' }))
+    expect((await settle(getPool(created.id))).display?.proxy).toBe('http://proxy.example.com:3128')
+    await settle(updatePool(created.id, { display: { proxy: 'spice://other:3129' } }))
+    expect((await settle(getPool(created.id))).display?.proxy).toBe('spice://other:3129')
+    // an empty string clears it, and the read then omits display
+    await settle(updatePool(created.id, { display: { proxy: '' } }))
+    expect((await settle(getPool(created.id))).display).toBeUndefined()
+    await settle(deletePool(created.id))
+  })
+
+  it('stores no override for an empty proxy on create', async () => {
+    const created = await settle(
+      createPool({
+        name: 'no-proxy-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        display: { proxy: '' },
+      }),
+    )
+    expect(created.display).toBeUndefined()
+    await settle(deletePool(created.id))
+  })
+
   it('rejects a stateful change on update (VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION)', async () => {
     // pool-01 is stateful in the fixtures
     await settleRejection(updatePool('pool-01', { stateful: false }), {

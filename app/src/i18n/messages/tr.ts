@@ -2406,6 +2406,12 @@ export const tr: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'Şablonun diski yok.',
   'poolForm.storage.disks.noActive': 'Bu diski içeren etkin depolama alanı yok',
   'poolForm.storage.disks.oneOf': 'Şunlardan biri: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE proxy’sini geçersiz kıl',
+  'poolForm.spiceProxy': 'Geçersiz kılan SPICE proxy adresi',
+  'poolForm.spiceProxy.headless': 'Havuz VM’lerinin grafik konsolu olmadığı sürece kullanılamaz.',
+  'poolForm.spiceProxy.error.required': 'SPICE proxy adresini girin veya geçersiz kılmayı kapatın.',
+  'poolForm.spiceProxy.error.format':
+    'Adresi [protokol://]ana makine[:bağlantı noktası] biçiminde girin, örneğin http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',
@@ -2679,6 +2685,8 @@ export const tr: LocaleCatalog = {
     'Tek bir kullanıcının bu havuzdan aynı anda alabileceği maksimum VM sayısı.',
   'fieldHelp.pool.autoStorageSelect':
     'Açık: motor, havuz VM’sinin her diski için şablon diskinin kopyasını içeren depolama alanları arasından en çok boş alana sahip olanı seçer. Kapalı: her disk ilk etkin alana gider. Havuz oluşturulduktan sonra değiştirilemez.',
+  'fieldHelp.pool.spiceProxy':
+    'Bu havuzun VM’lerine giden SPICE konsol bağlantılarını kümenin veya genel SPICE proxy’si yerine bu proxy üzerinden yönlendirin. Diğer konsol ayarlarından farklı olarak havuz oluşturulduktan sonra da değiştirilebilir.',
   'fieldHelp.vm.cpuProfile':
     "Bu VM'ye uygulanan, kümesinden alınan CPU profili (vCPU sınırı gibi QoS limitleri).",
   'fieldHelp.vm.cpuShares':

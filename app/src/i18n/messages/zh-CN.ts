@@ -2313,6 +2313,12 @@ export const zhCN: LocaleCatalog = {
   'poolForm.storage.disks.empty': '该模板没有磁盘。',
   'poolForm.storage.disks.noActive': '没有活动存储域包含此磁盘',
   'poolForm.storage.disks.oneOf': '以下之一：{domains}',
+  'poolForm.spiceProxyEnabled': '覆盖 SPICE 代理',
+  'poolForm.spiceProxy': '覆盖用的 SPICE 代理地址',
+  'poolForm.spiceProxy.headless': '池虚拟机没有图形控制台时不可用。',
+  'poolForm.spiceProxy.error.required': '请输入 SPICE 代理地址，或关闭覆盖。',
+  'poolForm.spiceProxy.error.format':
+    '请按 [协议://]主机[:端口] 的格式输入地址，例如 http://proxy.example.com:3128。',
   'clusters.remove.confirm.title': '移除 {name}？',
   'clusters.remove.confirm.body': '该集群将被永久移除。此操作无法撤消。',
   'clusters.remove.confirm.typeLabel': '输入「{name}」以确认',
@@ -2576,6 +2582,8 @@ export const zhCN: LocaleCatalog = {
   'fieldHelp.pool.maxUser': '单个用户一次可从此池获取的最大虚拟机数量。',
   'fieldHelp.pool.autoStorageSelect':
     '开启：对于池内虚拟机的每个磁盘，引擎从包含模板磁盘副本的存储域中选择可用空间最多的一个。关闭：每个磁盘放在第一个活动存储域上。创建池后无法更改。',
+  'fieldHelp.pool.spiceProxy':
+    '通过此代理（而不是集群或全局的 SPICE 代理）路由到此池虚拟机的 SPICE 控制台连接。与其他控制台设置不同，创建池后仍可更改。',
   'fieldHelp.vm.cpuProfile':
     '应用于此虚拟机的 CPU 配置文件（诸如 vCPU 上限之类的 QoS 限制），取自其所在集群。',
   'fieldHelp.vm.cpuShares':

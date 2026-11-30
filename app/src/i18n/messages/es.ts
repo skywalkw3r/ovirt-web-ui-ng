@@ -2445,6 +2445,14 @@ export const es: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'La plantilla no tiene discos.',
   'poolForm.storage.disks.noActive': 'Ningún dominio de almacenamiento activo tiene este disco',
   'poolForm.storage.disks.oneOf': 'Uno de: {domains}',
+  'poolForm.spiceProxyEnabled': 'Anular el proxy de SPICE',
+  'poolForm.spiceProxy': 'Dirección del proxy de SPICE de reemplazo',
+  'poolForm.spiceProxy.headless':
+    'No disponible mientras las VMs del pool no tengan consola gráfica.',
+  'poolForm.spiceProxy.error.required':
+    'Introduzca la dirección del proxy de SPICE o desactive la anulación.',
+  'poolForm.spiceProxy.error.format':
+    'Introduzca la dirección como [protocolo://]host[:puerto], por ejemplo http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': '¿Eliminar {name}?',
   'clusters.remove.confirm.body':
     'El clúster se eliminará de forma permanente. Esto no se puede deshacer.',
@@ -2723,6 +2731,8 @@ export const es: LocaleCatalog = {
     'El número máximo de VMs que un solo usuario puede tomar de este pool a la vez.',
   'fieldHelp.pool.autoStorageSelect':
     'Activado: para cada disco de una VM del pool, el motor elige el dominio de almacenamiento con más espacio libre entre los que tienen una copia del disco de la plantilla. Desactivado: cada disco va al primero que esté activo. No se puede cambiar después de crear el pool.',
+  'fieldHelp.pool.spiceProxy':
+    'Enruta las conexiones de consola SPICE a las VMs de este pool a través de este proxy en lugar del proxy SPICE del clúster o del global. A diferencia de los demás ajustes de consola, se puede cambiar después de crear el pool.',
   'fieldHelp.vm.cpuProfile':
     'El perfil de CPU (límites de QoS como un tope de vCPU) que se aplica a esta VM, tomado de su clúster.',
   'fieldHelp.vm.cpuShares':

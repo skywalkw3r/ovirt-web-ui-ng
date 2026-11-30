@@ -2457,6 +2457,14 @@ export const de: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'Die Vorlage hat keine Datenträger.',
   'poolForm.storage.disks.noActive': 'Keine aktive Speicherdomäne enthält diesen Datenträger',
   'poolForm.storage.disks.oneOf': 'Eine von: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE-Proxy überschreiben',
+  'poolForm.spiceProxy': 'Adresse des überschreibenden SPICE-Proxys',
+  'poolForm.spiceProxy.headless':
+    'Nicht verfügbar, solange die Pool-VMs keine grafische Konsole haben.',
+  'poolForm.spiceProxy.error.required':
+    'Geben Sie die Adresse des SPICE-Proxys ein oder schalten Sie das Überschreiben aus.',
+  'poolForm.spiceProxy.error.format':
+    'Geben Sie die Adresse als [Protokoll://]Host[:Port] ein, zum Beispiel http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',
@@ -2734,6 +2742,8 @@ export const de: LocaleCatalog = {
     'Die maximale Anzahl an VMs, die ein einzelner Benutzer gleichzeitig aus diesem Pool entnehmen darf.',
   'fieldHelp.pool.autoStorageSelect':
     'Ein: Für jeden Datenträger einer Pool-VM wählt die Engine unter den Speicherdomänen, die eine Kopie des Vorlagen-Datenträgers enthalten, die mit dem meisten freien Speicherplatz. Aus: Jeder Datenträger kommt auf die erste aktive. Lässt sich nach dem Anlegen des Pools nicht mehr ändern.',
+  'fieldHelp.pool.spiceProxy':
+    'Leitet SPICE-Konsolenverbindungen zu den VMs dieses Pools über diesen Proxy statt über den SPICE-Proxy des Clusters oder den globalen. Anders als die übrigen Konsoleneinstellungen lässt er sich nach dem Erstellen des Pools noch ändern.',
   'fieldHelp.vm.cpuProfile':
     'Das CPU-Profil (QoS-Limits wie eine vCPU-Obergrenze), das auf diese VM angewendet und aus ihrem Cluster bezogen wird.',
   'fieldHelp.vm.cpuShares':

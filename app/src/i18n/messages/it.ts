@@ -2447,6 +2447,14 @@ export const it: LocaleCatalog = {
   'poolForm.storage.disks.empty': 'Il template non ha dischi.',
   'poolForm.storage.disks.noActive': 'Nessun dominio di archiviazione attivo contiene questo disco',
   'poolForm.storage.disks.oneOf': 'Uno tra: {domains}',
+  'poolForm.spiceProxyEnabled': 'Sostituisci il proxy SPICE',
+  'poolForm.spiceProxy': 'Indirizzo del proxy SPICE sostitutivo',
+  'poolForm.spiceProxy.headless':
+    'Non disponibile finché le VM del pool non hanno una console grafica.',
+  'poolForm.spiceProxy.error.required':
+    "Inserisci l'indirizzo del proxy SPICE oppure disattiva la sostituzione.",
+  'poolForm.spiceProxy.error.format':
+    "Inserisci l'indirizzo nella forma [protocollo://]host[:porta], ad esempio http://proxy.example.com:3128.",
   'clusters.remove.confirm.title': 'Rimuovere {name}?',
   'clusters.remove.confirm.body':
     'Il cluster verrà rimosso definitivamente. Questa operazione non può essere annullata.',
@@ -2722,6 +2730,8 @@ export const it: LocaleCatalog = {
     'Il numero massimo di VM che un singolo utente può prelevare da questo pool contemporaneamente.',
   'fieldHelp.pool.autoStorageSelect':
     'Attivo: per ogni disco di una VM del pool, il motore sceglie il dominio di archiviazione con più spazio libero tra quelli che contengono una copia del disco del template. Disattivo: ogni disco va sul primo dominio attivo. Non si può modificare dopo la creazione del pool.',
+  'fieldHelp.pool.spiceProxy':
+    'Instrada le connessioni della console SPICE verso le VM di questo pool attraverso questo proxy invece del proxy SPICE del cluster o di quello globale. A differenza delle altre impostazioni della console, può essere modificato dopo la creazione del pool.',
   'fieldHelp.vm.cpuProfile':
     'Il profilo CPU (limiti QoS come un tetto di vCPU) applicato a questa VM, ricavato dal suo cluster.',
   'fieldHelp.vm.cpuShares':
