@@ -262,6 +262,9 @@ describe('query-key builders', () => {
     expect(vmKeys.all).toEqual(['vms'])
     expect(vmKeys.list()).toEqual(['vms', ''])
     expect(vmKeys.list('status=up')).toEqual(['vms', 'status=up'])
+    expect(
+      vmKeys.page('status=up', { page: 2, max: 50, sortBy: { field: 'name', direction: 'asc' } }),
+    ).toEqual(['vms', { search: 'status=up', page: 2, max: 50, sortBy: 'name asc' }])
     expect(vmKeys.hostedEngineHost).toEqual(['vms', 'hosted-engine-host'])
     expect(vmKeys.detail('vm1')).toEqual(['vm', 'vm1'])
     expect(vmKeys.disks('vm1')).toEqual(['vm', 'vm1', 'disks'])

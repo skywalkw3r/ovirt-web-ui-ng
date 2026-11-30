@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { listVms, listVmsReportedDevices } from '../api/resources/vms'
+import { listVms, listVmsReportedDevices, type VmListPaging } from '../api/resources/vms'
+import type { ColumnSort } from './useColumnSort'
 import type { Vm } from '../api/schemas/vm'
 import { isActiveEngineWan } from '../servers/registry'
 import { useSettings } from '../settings/SettingsProvider'
@@ -16,6 +17,19 @@ import { useSettings } from '../settings/SettingsProvider'
 export const vmKeys = {
   all: ['vms'] as const,
   list: (search = '') => ['vms', search] as const,
+  // one server-side window (useVmsPage). The object in second position can
+  // never equal a list entry's search string, so windows and full lists
+  // never share an entry, while the ['vms'] prefix still covers both.
+  page: (search: string, paging: VmListPaging) =>
+    [
+      'vms',
+      {
+        search,
+        page: paging.page,
+        max: paging.max,
+        sortBy: `${paging.sortBy.field} ${paging.sortBy.direction}`,
+      },
+    ] as const,
   // useHostedEngineHostId's bare (no-follow) probe — deliberately NOT a
   // searched list entry, but still under the ['vms'] invalidation prefix
   hostedEngineHost: ['vms', 'hosted-engine-host'] as const,
@@ -139,6 +153,94 @@ export function useVms(search?: string, { enabled = true }: { enabled?: boolean 
       }),
     refetchInterval: (query) =>
       vmPollIntervalMs(refreshIntervalMs, query.state.data?.length, isActiveEngineWan()),
+    enabled,
+  })
+}
+
+// ---- Server-side paging (issue #79) ----------------------------------------
+//
+// Above VM_STATISTICS_FOLLOW_MAX VMs the full-collection read above is MB-scale
+// per poll. The paged read asks the engine for ONE window instead, with the
+// engine's search doing the sort and the windowing (listVms' `paging`). This
+// is the read path only: the VMs page still observes useVms, because several
+// things it derives today need the whole collection (folder counts in
+// FolderTreePanel, the folder-subtree OR filter, folder:/tag: tokens, sorts
+// on client-side joins, cross-page selection, CSV export of every filtered
+// row) — see the pull request for #79 for what is left.
+//
+// "Large" means the same thing it means for the poll floor and the follow
+// shape, so one threshold decides all three. Unknown count is NOT large: the
+// caller has to learn the size from somewhere real first.
+export function isLargeVmCollection(vmCount: number | undefined): boolean {
+  return vmCount !== undefined && vmCount > VM_STATISTICS_FOLLOW_MAX
+}
+
+// VMs page column key → engine search sort field (`sortby <field>`). Only
+// columns whose value is a plain VM attribute the search grammar can order by
+// are listed; the rest (status renders without header sort; vCPUs, graphics,
+// FQDN, IPs and the live gauges have no confirmed search field) are absent,
+// and a paged read must not offer their header sort. UNVERIFIED against a
+// live engine — the names follow webadmin's VM search vocabulary.
+export const VM_SEARCH_SORT_FIELDS: Readonly<Record<string, string>> = {
+  name: 'name',
+  type: 'type',
+  comment: 'comment',
+  host: 'host',
+  cluster: 'cluster',
+  datacenter: 'datacenter',
+  memory: 'memory',
+  uptime: 'uptime',
+  created: 'creationdate',
+  description: 'description',
+}
+
+// The engine sort for a header sort; no header clicked pages by name so the
+// windows are stable. undefined = this column cannot be sorted server-side.
+export function vmSearchSortBy(sort: ColumnSort | null): VmListPaging['sortBy'] | undefined {
+  if (sort === null) return { field: 'name', direction: 'asc' }
+  const field = VM_SEARCH_SORT_FIELDS[sort.key]
+  return field === undefined ? undefined : { field, direction: sort.direction }
+}
+
+export interface VmPage {
+  rows: Vm[]
+  // The engine reports no total for a searched collection (the list body is
+  // just the rows), so "is there a next window" is inferred the way
+  // webadmin's grid does it: a full window may have a successor, a short one
+  // does not. A full last window therefore leads to one empty window.
+  hasNextPage: boolean
+}
+
+// One window of the (searched) collection. Lives under the ['vms'] prefix so
+// every VM mutation's invalidation reaches it, and stores plain Vm[] like the
+// list entries, because prefix readers (FolderTreePanel's id lookups,
+// VmTagsField) expect Vm[] under ['vms', …]; the window shape is applied in
+// `select`. A page of at most a few hundred rows is cheap, so it follows
+// statistics and polls at the user cadence under the same rules as a small
+// collection (vmListFollow / vmPollIntervalMs with the window size as count).
+export function useVmsPage(
+  search: string | undefined,
+  {
+    page,
+    perPage,
+    sortBy,
+    enabled = true,
+  }: { page: number; perPage: number; sortBy: VmListPaging['sortBy']; enabled?: boolean },
+) {
+  const { refreshIntervalMs } = useSettings()
+  const paging: VmListPaging = { page, max: perPage, sortBy }
+  return useQuery({
+    queryKey: vmKeys.page(search ?? '', paging),
+    queryFn: ({ signal }) =>
+      listVms({
+        search: search || undefined,
+        follow: vmListFollow(perPage, isActiveEngineWan()),
+        paging,
+        signal,
+      }),
+    select: (rows): VmPage => ({ rows, hasNextPage: rows.length >= perPage }),
+    refetchInterval: () => vmPollIntervalMs(refreshIntervalMs, perPage, isActiveEngineWan()),
+    placeholderData: (previous) => previous,
     enabled,
   })
 }

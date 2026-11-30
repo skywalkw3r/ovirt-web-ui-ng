@@ -6,6 +6,7 @@ import {
   getVmTpmEnabled,
   listVmAffinityGroups,
   listVms,
+  vmPagedSearch,
 } from './vms'
 import { clearSessionToken, setSessionToken } from '../session'
 import { isFollowDenied, resetFollowDenials } from '../followDegrade'
@@ -73,6 +74,53 @@ describe('listVms — sticky follow degrade', () => {
     await expect(listVms()).resolves.toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(urlsOf(fetchMock)[0]).not.toContain('follow=')
+  })
+})
+
+// Server-side paging (#79): one window per read, the engine's search doing
+// the sort and the windowing. Without `paging` the URL must stay exactly the
+// full-collection read small installs issue today.
+describe('listVms — paged read', () => {
+  const paging = { page: 3, max: 50, sortBy: { field: 'name', direction: 'asc' as const } }
+
+  it('composes criteria, sortby and page in the order the grammar accepts', () => {
+    expect(vmPagedSearch(undefined, paging)).toBe('sortby name asc page 3')
+    expect(vmPagedSearch('  ', paging)).toBe('sortby name asc page 3')
+    expect(
+      vmPagedSearch('status=up', { ...paging, sortBy: { field: 'memory', direction: 'desc' } }),
+    ).toBe('status=up sortby memory desc page 3')
+  })
+
+  it('sends the window as search tail plus max=', async () => {
+    const fetchMock = mockFetchSequence([{ status: 200, payload: { vm: [] } }])
+    await listVms({ search: 'status=up', follow: 'tags', paging })
+    expect(urlsOf(fetchMock)[0]).toMatch(
+      /\/vms\?search=status%3Dup%20sortby%20name%20asc%20page%203&follow=tags&max=50$/,
+    )
+  })
+
+  it('keeps the window (search tail and max=) on the follow-degraded bare read', async () => {
+    const fetchMock = mockFetchSequence([
+      { status: 500, payload: { fault: { reason: 'boom' } } },
+      { status: 200, payload: { vm: [] } },
+    ])
+    await listVms({ follow: 'tags,statistics', paging })
+    expect(urlsOf(fetchMock)[1]).toMatch(/\/vms\?search=sortby%20name%20asc%20page%203&max=50$/)
+  })
+
+  it('leaves the unpaged URLs exactly as before', async () => {
+    const fetchMock = mockFetchSequence([
+      { status: 200, payload: { vm: [] } },
+      { status: 200, payload: { vm: [] } },
+      { status: 200, payload: { vm: [] } },
+    ])
+    await listVms()
+    await listVms({ follow: 'tags' })
+    await listVms({ search: 'name=web*', follow: 'tags,statistics' })
+    const urls = urlsOf(fetchMock)
+    expect(urls[0]).toMatch(/\/vms$/)
+    expect(urls[1]).toMatch(/\/vms\?follow=tags$/)
+    expect(urls[2]).toMatch(/\/vms\?search=name%3Dweb\*&follow=tags%2Cstatistics$/)
   })
 })
 

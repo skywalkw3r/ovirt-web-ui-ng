@@ -25,17 +25,49 @@ import { KatelloErratumListSchema, type Erratum } from '../schemas/erratum'
 // instead of re-probing every tick — the list matters more than the embedded
 // extras, and list rows fall back to [] (see vmListColumns) rather than a
 // per-VM tags query once the follow is denied.
+//
+// `paging` (optional) reads ONE window of the collection instead of all of it,
+// the way webadmin's grid and listEvents below do: the engine pages through
+// the search query itself — `<criteria> sortby <field> asc|desc page N`
+// returns the Nth window of `max` rows. Without `paging` the URL is exactly
+// the full-collection read it has always been (no max=, no tail clauses), so
+// small installs see no change on the wire.
+export interface VmListPaging {
+  // 1-based window index
+  page: number
+  // rows per window (the collection's max= parameter)
+  max: number
+  // engine search sort field (see VM_SEARCH_SORT_FIELDS) and direction; a
+  // window is only stable under an explicit order, so it is required
+  sortBy: { field: string; direction: 'asc' | 'desc' }
+}
+
+// The search tail the engine pages by: criteria first, then sortby, then page
+// (the order the search grammar accepts them in). Exported for the unit test.
+export function vmPagedSearch(search: string | undefined, paging: VmListPaging): string {
+  return [
+    search?.trim() || undefined,
+    `sortby ${paging.sortBy.field} ${paging.sortBy.direction}`,
+    `page ${paging.page}`,
+  ]
+    .filter((clause) => clause !== undefined)
+    .join(' ')
+}
+
 export async function listVms(
-  opts: { search?: string; follow?: string; signal?: AbortSignal } = {},
+  opts: { search?: string; follow?: string; paging?: VmListPaging; signal?: AbortSignal } = {},
 ): Promise<Vm[]> {
-  const queryFor = (o: { search?: string; follow?: string }) => {
+  const search = opts.paging !== undefined ? vmPagedSearch(opts.search, opts.paging) : opts.search
+  const max = opts.paging?.max
+  const queryFor = (o: { follow?: string }) => {
     const params = [
-      o.search !== undefined ? `search=${encodeURIComponent(o.search)}` : undefined,
+      search !== undefined ? `search=${encodeURIComponent(search)}` : undefined,
       o.follow !== undefined ? `follow=${encodeURIComponent(o.follow)}` : undefined,
+      max !== undefined ? `max=${max}` : undefined,
     ].filter((param) => param !== undefined)
     return params.length > 0 ? `?${params.join('&')}` : ''
   }
-  const read = async (o: { search?: string; follow?: string }) => {
+  const read = async (o: { follow?: string }) => {
     const data = VmListSchema.parse(await request(`/vms${queryFor(o)}`, { signal: opts.signal }))
     return data.vm ?? []
   }
@@ -43,7 +75,7 @@ export async function listVms(
   return fetchWithFollowFallback(
     `vms.list:${opts.follow}`,
     () => read(opts),
-    () => read({ search: opts.search }),
+    () => read({}),
   )
 }
 
