@@ -1,4 +1,14 @@
 import { z } from 'zod'
+import { VmSchema } from './vm'
+
+// The pool's VM configuration as the pool read carries it: a full VM
+// representation (VmPoolMapper maps the VM from GetVmDataByPoolId through
+// VmMapper), so it parses through the VM schema. id/name are optional here:
+// the configuration is what the pool reports, not a VM the caller asked for.
+export const PoolVmSchema = VmSchema.extend({
+  id: z.string().optional(),
+  name: z.string().optional(),
+})
 
 export const VmPoolSchema = z.looseObject({
   id: z.string(),
@@ -26,14 +36,21 @@ export const VmPoolSchema = z.looseObject({
   // after create (UpdateVmPoolCommand: VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION).
   // Live engine serializes it as a JSON string — accept both forms.
   stateful: z.union([z.boolean(), z.stringbool()]).optional(),
-  // link to the pool's base (template) VM
-  vm: z.looseObject({ id: z.string().optional() }).optional(),
-  // The pool's source template. NOTE: the live engine's VmPoolMapper does NOT
-  // populate this on the GET read (it maps neither template nor vm) — the field
-  // rides only when a caller inlines it (e.g. the mock detail fixture) or a
-  // future ?follow= path fills it. The detail General tab reads it optimistically
-  // and falls back to the base VM id / em dash. Live engine returns it as a bare
-  // { id } link, so keep both optional.
+  // The pool's VM configuration: what new member VMs get. Every pool read
+  // (BackendVmPoolsResource.deprecatedPopulate, list and single, when size > 0)
+  // maps it from GetVmDataByPoolId, a member VM's data with the template's
+  // overlaid when the pool uses the latest template version or has a pending
+  // template change. On that plain read cluster/template/vm_pool are cleared
+  // and the device flags are absent; an all_content read (doPopulate) replaces
+  // it with the same VM plus console, virtio_scsi, soundcard_enabled,
+  // rng_device and tpm_enabled (getPoolAllContent). Absent on an empty pool.
+  vm: PoolVmSchema.optional(),
+  // Whether new member VMs follow the template's latest version (set from the
+  // pool VM on the same populate as `vm`). JSON string on the live engine.
+  use_latest_template_version: z.union([z.boolean(), z.stringbool()]).optional(),
+  // The pool's source template: deprecatedPopulate sets it to the pool VM's
+  // template (vmtGuid) as a bare { id } link whenever the pool has VMs, so the
+  // name is resolved client-side. Absent on an empty pool.
   template: z.looseObject({ id: z.string().optional(), name: z.string().optional() }).optional(),
 })
 
@@ -43,3 +60,4 @@ export const VmPoolListSchema = z.looseObject({
 })
 
 export type VmPool = z.infer<typeof VmPoolSchema>
+export type PoolVm = z.infer<typeof PoolVmSchema>

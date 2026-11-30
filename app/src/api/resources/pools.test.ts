@@ -3,6 +3,7 @@ import {
   createPool,
   deletePool,
   getPool,
+  getPoolAllContent,
   listPoolPermissions,
   listPools,
   updatePool,
@@ -73,6 +74,68 @@ describe('getPool', () => {
     const error = await getPool('bad id').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 404, message: 'no vm pool with id x' })
+  })
+
+  it('parses the VM configuration, template link and latest-version flag', async () => {
+    // What deprecatedPopulate adds to a pool with VMs. The VM's scalars ride
+    // as JSON strings like any other VM read.
+    mockFetch(200, {
+      id: 'pool-01',
+      name: 'dev-pool',
+      size: '5',
+      template: { id: 'tpl-01' },
+      use_latest_template_version: 'true',
+      vm: {
+        id: 'vm-03',
+        name: 'db-01',
+        memory: '17179869184',
+        cpu: { topology: { sockets: '2', cores: '4', threads: '1' } },
+        display: { type: 'vnc', monitors: '1' },
+      },
+    })
+    const pool = await getPool('pool-01')
+    expect(pool.template).toEqual({ id: 'tpl-01' })
+    expect(pool.use_latest_template_version).toBe(true)
+    expect(pool.vm).toMatchObject({
+      id: 'vm-03',
+      memory: 16 * 1024 ** 3,
+      cpu: { topology: { sockets: 2, cores: 4, threads: 1 } },
+      display: { type: 'vnc', monitors: 1 },
+    })
+  })
+})
+
+describe('getPoolAllContent', () => {
+  it('GETs /vmpools/{id}?all_content=true and parses the VM device flags', async () => {
+    const fetchMock = mockFetch(200, {
+      id: 'pool 01',
+      name: 'dev-pool',
+      vm: {
+        id: 'vm-03',
+        name: 'db-01',
+        console: { enabled: 'true' },
+        virtio_scsi: { enabled: 'false' },
+        soundcard_enabled: 'true',
+        tpm_enabled: 'false',
+      },
+    })
+    const pool = await getPoolAllContent('pool 01')
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      '/ovirt-engine/api/vmpools/pool%2001?all_content=true',
+    )
+    expect(pool.vm).toMatchObject({
+      console: { enabled: true },
+      virtio_scsi: { enabled: false },
+      soundcard_enabled: true,
+      tpm_enabled: false,
+    })
+  })
+
+  it('parses an empty pool, whose read carries no vm', async () => {
+    mockFetch(200, { id: 'pool-02', name: 'class-lab', size: '0' })
+    const pool = await getPoolAllContent('pool-02')
+    expect(pool.vm).toBeUndefined()
+    expect(pool.template).toBeUndefined()
   })
 })
 

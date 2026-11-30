@@ -20,6 +20,19 @@ export async function getPool(id: string): Promise<VmPool> {
   return VmPoolSchema.parse(await request(`/vmpools/${encodeURIComponent(id)}`))
 }
 
+// GET /vmpools/{id}?all_content=true — the pool read Edit pool's VM tabs show.
+// Its `vm` is the pool's VM configuration (GetVmDataByPoolId: what new members
+// get, which can differ from any one member's current settings) and, with
+// all_content, BackendVmPoolsResource.doPopulate adds that VM's console,
+// VirtIO-SCSI, sound card, RNG and TPM devices (allContentDevicesOf). Read
+// only for a pool whose plain read carries `vm`: doPopulate looks the pool VM
+// up whether or not the pool has any, and on an empty one that lookup has no
+// VM to find (ovirt-engine master sources, not tested live). Bare otherwise,
+// like getPool.
+export async function getPoolAllContent(id: string): Promise<VmPool> {
+  return VmPoolSchema.parse(await request(`/vmpools/${encodeURIComponent(id)}?all_content=true`))
+}
+
 // Webadmin-style create: POST the new pool's fields (name, cluster.{id},
 // template.{id}, size, prestarted_vms?, max_user_vms?, type), plus a `vm`
 // sub-element with the VM settings that override the template's (see
