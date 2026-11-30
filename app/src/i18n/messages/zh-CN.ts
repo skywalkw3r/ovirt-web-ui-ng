@@ -326,6 +326,7 @@ export const zhCN: LocaleCatalog = {
   'dashboard.inventory.title': '清单',
   'dashboard.inventory.ariaLabel': '资源清单',
   'dashboard.inventory.loading': '正在加载{title}',
+  'dashboard.inventory.loadingStatus': '正在加载{title}状态',
   'dashboard.inventory.unavailable': '{title}不可用',
   'dashboard.inventory.vms': '虚拟机',
   'dashboard.inventory.pools': '池',

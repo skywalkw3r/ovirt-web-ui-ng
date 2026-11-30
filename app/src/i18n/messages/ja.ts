@@ -332,6 +332,7 @@ export const ja: LocaleCatalog = {
   'dashboard.inventory.title': 'インベントリ',
   'dashboard.inventory.ariaLabel': '資源インベントリ',
   'dashboard.inventory.loading': '{title}を読み込んでいます',
+  'dashboard.inventory.loadingStatus': '{title}のステータスを読み込んでいます',
   'dashboard.inventory.unavailable': '{title}はご利用いただけません',
   'dashboard.inventory.vms': '仮想マシン',
   'dashboard.inventory.pools': 'プール',
