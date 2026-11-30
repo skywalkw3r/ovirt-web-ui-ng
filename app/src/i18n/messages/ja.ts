@@ -4479,6 +4479,19 @@ export const ja: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'カスタムエミュレートマシン',
   'vm.edit.system.customCpuModel': 'カスタムCPUモデル',
   'vm.edit.system.clusterDefault.placeholder': 'クラスターのデフォルト',
+  'vm.edit.console.videoType': 'ビデオタイプ',
+  'fieldHelp.vm.videoType':
+    'エミュレートされるビデオカード。SPICE コンソールは QXL、VNC コンソールは VGA または Bochs を使用します（Bochs には UEFI ファームウェアが必要です）。VM の次回起動時に反映されます。',
+  'vm.edit.console.strictUser.field': '厳密なユーザーチェック',
+  'vm.edit.console.allowReconnect': '厳密なユーザーチェックを無効化',
+  'fieldHelp.vm.allowReconnect':
+    '厳密なユーザーチェック（デフォルト）では、VM の起動後にいずれかのユーザーがコンソールを開くと、VM が再起動されるまでエンジンは他のすべてのユーザーを拒否します。無効にすると、別のユーザーがコンソールセッションを引き継げます。',
+  'vm.edit.console.disconnectActionDelay': '切断アクションの遅延（分）',
+  'fieldHelp.vm.disconnectActionDelay':
+    '最後のコンソールセッションが閉じてから VM をシャットダウンするまでの待機時間（分）。切断アクションがシャットダウンの場合のみ使用されます。',
+  'vm.edit.system.customCompatibilityVersion': 'カスタム互換バージョン',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'クラスターの互換レベルではなく独自の互換レベルで実行します。たとえば、クラスターのアップグレード後も古いレベルを維持する場合に使用します。選択したレベルはデータセンターでサポートされている必要があります。',
   'vm.edit.console.sso.field': 'シングルサインオン',
   'vm.edit.console.sso': 'ゲストエージェントのシングルサインオンを使用',
   'vm.edit.console.fileTransfer.field': 'SPICEファイル転送',

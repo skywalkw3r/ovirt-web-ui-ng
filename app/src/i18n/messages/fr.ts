@@ -4543,6 +4543,19 @@ export const fr: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Machine émulée personnalisée',
   'vm.edit.system.customCpuModel': 'Modèle de CPU personnalisé',
   'vm.edit.system.clusterDefault.placeholder': 'Valeur par défaut du cluster',
+  'vm.edit.console.videoType': 'Type de vidéo',
+  'fieldHelp.vm.videoType':
+    'La carte vidéo émulée. Les consoles SPICE utilisent QXL ; les consoles VNC utilisent VGA ou Bochs (Bochs nécessite un micrologiciel UEFI). Prend effet au prochain démarrage de la VM.',
+  'vm.edit.console.strictUser.field': 'Vérification stricte des utilisateurs',
+  'vm.edit.console.allowReconnect': 'Désactiver la vérification stricte des utilisateurs',
+  'fieldHelp.vm.allowReconnect':
+    'Avec la vérification stricte des utilisateurs (par défaut), dès qu’un utilisateur a ouvert la console depuis le démarrage de la VM, le moteur refuse tout autre utilisateur jusqu’au redémarrage de la VM. Désactivez-la pour permettre à un autre utilisateur de reprendre la session de console.',
+  'vm.edit.console.disconnectActionDelay': 'Délai de l’action de déconnexion (minutes)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Nombre de minutes d’attente après la fermeture de la dernière session de console avant l’arrêt de la VM. Utilisé uniquement avec l’action de déconnexion Arrêter.',
+  'vm.edit.system.customCompatibilityVersion': 'Version de compatibilité personnalisée',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Utiliser son propre niveau de compatibilité au lieu de celui du cluster, par exemple pour conserver un niveau plus ancien après une mise à niveau du cluster. Le centre de données doit prendre en charge le niveau choisi.',
   'vm.edit.console.sso.field': 'Authentification unique',
   'vm.edit.console.sso': "Utiliser l'authentification unique via l'agent invité",
   'vm.edit.console.fileTransfer.field': 'Transfert de fichiers SPICE',

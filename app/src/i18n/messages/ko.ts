@@ -4421,6 +4421,19 @@ export const ko: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': '사용자 지정 에뮬레이트 머신',
   'vm.edit.system.customCpuModel': '사용자 지정 CPU 모델',
   'vm.edit.system.clusterDefault.placeholder': '클러스터 기본값',
+  'vm.edit.console.videoType': '비디오 유형',
+  'fieldHelp.vm.videoType':
+    '에뮬레이트되는 비디오 카드입니다. SPICE 콘솔은 QXL을, VNC 콘솔은 VGA 또는 Bochs를 사용합니다(Bochs는 UEFI 펌웨어가 필요). VM을 다음에 시작할 때 적용됩니다.',
+  'vm.edit.console.strictUser.field': '엄격한 사용자 확인',
+  'vm.edit.console.allowReconnect': '엄격한 사용자 확인 비활성화',
+  'fieldHelp.vm.allowReconnect':
+    '엄격한 사용자 확인(기본값)에서는 VM이 시작된 후 한 사용자가 콘솔을 열면 VM이 재부팅될 때까지 엔진이 다른 모든 사용자를 거부합니다. 비활성화하면 다른 사용자가 콘솔 세션을 가져올 수 있습니다.',
+  'vm.edit.console.disconnectActionDelay': '연결 끊김 동작 지연(분)',
+  'fieldHelp.vm.disconnectActionDelay':
+    '마지막 콘솔 세션이 닫힌 뒤 VM을 종료하기 전까지 기다리는 시간(분)입니다. 연결 끊김 동작이 종료일 때만 사용됩니다.',
+  'vm.edit.system.customCompatibilityVersion': '사용자 지정 호환성 버전',
+  'fieldHelp.vm.customCompatibilityVersion':
+    '클러스터의 호환성 수준 대신 자체 호환성 수준으로 실행합니다. 예를 들어 클러스터 업그레이드 후에도 이전 수준을 유지할 때 사용합니다. 선택한 수준을 데이터 센터가 지원해야 합니다.',
   'vm.edit.console.sso.field': '통합 인증(SSO)',
   'vm.edit.console.sso': '게스트 에이전트 통합 인증 사용',
   'vm.edit.console.fileTransfer.field': 'SPICE 파일 전송',

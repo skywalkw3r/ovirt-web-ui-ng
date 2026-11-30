@@ -4516,6 +4516,19 @@ export const ptBR: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Máquina emulada personalizada',
   'vm.edit.system.customCpuModel': 'Modelo de CPU personalizado',
   'vm.edit.system.clusterDefault.placeholder': 'Padrão do cluster',
+  'vm.edit.console.videoType': 'Tipo de vídeo',
+  'fieldHelp.vm.videoType':
+    'A placa de vídeo emulada. Consoles SPICE usam QXL; consoles VNC usam VGA ou Bochs (Bochs exige firmware UEFI). Entra em vigor na próxima vez que a VM for iniciada.',
+  'vm.edit.console.strictUser.field': 'Verificação estrita de usuários',
+  'vm.edit.console.allowReconnect': 'Desativar verificação estrita de usuários',
+  'fieldHelp.vm.allowReconnect':
+    'Com a verificação estrita de usuários (padrão), depois que um usuário abre o console desde o início da VM, o mecanismo recusa qualquer outro usuário até a VM ser reiniciada. Desative-a para permitir que outro usuário assuma a sessão de console.',
+  'vm.edit.console.disconnectActionDelay': 'Atraso da ação de desconexão (minutos)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Quantos minutos aguardar após o fechamento da última sessão de console antes de desligar a VM. Usado apenas com a ação de desconexão Desligar.',
+  'vm.edit.system.customCompatibilityVersion': 'Versão de compatibilidade personalizada',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Executar com seu próprio nível de compatibilidade em vez do nível do cluster, por exemplo para manter um nível anterior após uma atualização do cluster. O data center precisa oferecer suporte ao nível escolhido.',
   'vm.edit.console.sso.field': 'Logon único',
   'vm.edit.console.sso': 'Usar logon único via agente convidado',
   'vm.edit.console.fileTransfer.field': 'Transferência de arquivos SPICE',

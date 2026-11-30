@@ -4473,6 +4473,19 @@ export const tr: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Özel öykünülmüş makine',
   'vm.edit.system.customCpuModel': 'Özel CPU modeli',
   'vm.edit.system.clusterDefault.placeholder': 'Küme varsayılanı',
+  'vm.edit.console.videoType': 'Video türü',
+  'fieldHelp.vm.videoType':
+    'Öykünülen ekran kartı. SPICE konsolları QXL, VNC konsolları VGA veya Bochs kullanır (Bochs için UEFI ürün yazılımı gerekir). VM bir sonraki başlatılışında geçerli olur.',
+  'vm.edit.console.strictUser.field': 'Katı kullanıcı denetimi',
+  'vm.edit.console.allowReconnect': 'Katı kullanıcı denetimini devre dışı bırak',
+  'fieldHelp.vm.allowReconnect':
+    'Katı kullanıcı denetimi açıkken (varsayılan), VM başladıktan sonra bir kullanıcı konsolu açtığında motor, VM yeniden başlatılana kadar diğer tüm kullanıcıları reddeder. Başka bir kullanıcının konsol oturumunu devralabilmesi için devre dışı bırakın.',
+  'vm.edit.console.disconnectActionDelay': 'Bağlantı kesme eylemi gecikmesi (dakika)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Son konsol oturumu kapandıktan sonra VM kapatılmadan önce kaç dakika bekleneceği. Yalnızca Kapat bağlantı kesme eylemiyle kullanılır.',
+  'vm.edit.system.customCompatibilityVersion': 'Özel uyumluluk sürümü',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Kümenin uyumluluk düzeyi yerine kendi uyumluluk düzeyiyle çalıştırır; örneğin küme yükseltmesinden sonra eski bir düzeyi korumak için. Seçilen düzeyi veri merkezinin desteklemesi gerekir.',
   'vm.edit.console.sso.field': 'Tek oturum açma',
   'vm.edit.console.sso': 'Konuk aracısıyla tek oturum açmayı kullan',
   'vm.edit.console.fileTransfer.field': 'SPICE dosya aktarımı',

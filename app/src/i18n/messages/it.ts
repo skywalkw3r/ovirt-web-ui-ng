@@ -4545,6 +4545,19 @@ export const it: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Macchina emulata personalizzata',
   'vm.edit.system.customCpuModel': 'Modello CPU personalizzato',
   'vm.edit.system.clusterDefault.placeholder': 'Predefinito del cluster',
+  'vm.edit.console.videoType': 'Tipo video',
+  'fieldHelp.vm.videoType':
+    'La scheda video emulata. Le console SPICE usano QXL; le console VNC usano VGA o Bochs (Bochs richiede firmware UEFI). Ha effetto al prossimo avvio della VM.',
+  'vm.edit.console.strictUser.field': 'Controllo rigoroso utenti',
+  'vm.edit.console.allowReconnect': 'Disabilita controllo rigoroso utenti',
+  'fieldHelp.vm.allowReconnect':
+    'Con il controllo rigoroso degli utenti (predefinito), una volta che un utente ha aperto la console dall’avvio della VM, il motore rifiuta ogni altro utente finché la VM non viene riavviata. Disabilitalo per consentire a un altro utente di subentrare nella sessione di console.',
+  'vm.edit.console.disconnectActionDelay': 'Ritardo dell’azione di disconnessione (minuti)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Quanti minuti attendere dopo la chiusura dell’ultima sessione di console prima di spegnere la VM. Usato solo con l’azione di disconnessione Spegni.',
+  'vm.edit.system.customCompatibilityVersion': 'Versione compatibilità personalizzata',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Usa un proprio livello di compatibilità invece di quello del cluster, ad esempio per mantenere un livello precedente dopo un aggiornamento del cluster. Il data center deve supportare il livello scelto.',
   'vm.edit.console.sso.field': 'Single sign-on',
   'vm.edit.console.sso': 'Usa il single sign-on tramite guest agent',
   'vm.edit.console.fileTransfer.field': 'Trasferimento file SPICE',

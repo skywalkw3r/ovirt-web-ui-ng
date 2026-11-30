@@ -5062,6 +5062,19 @@ export const en = {
   'vm.edit.system.customEmulatedMachine': 'Custom emulated machine',
   'vm.edit.system.customCpuModel': 'Custom CPU model',
   'vm.edit.system.clusterDefault.placeholder': 'Cluster default',
+  'vm.edit.console.videoType': 'Video type',
+  'fieldHelp.vm.videoType':
+    'The emulated video card. SPICE consoles use QXL; VNC consoles use VGA or Bochs (Bochs needs UEFI firmware). Takes effect the next time the VM starts.',
+  'vm.edit.console.strictUser.field': 'Strict user checking',
+  'vm.edit.console.allowReconnect': 'Disable strict user checking',
+  'fieldHelp.vm.allowReconnect':
+    'With strict user checking (the default), once a user has opened the console since the VM started, the engine refuses every other user until the VM is rebooted. Disable it to let another user take over the console session.',
+  'vm.edit.console.disconnectActionDelay': 'Disconnect action delay (minutes)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'How many minutes to wait after the last console session closes before shutting the VM down. Used only with the Shut down disconnect action.',
+  'vm.edit.system.customCompatibilityVersion': 'Custom compatibility version',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Run at its own compatibility level instead of the cluster’s, for example to keep an older level after a cluster upgrade. The data center must support the chosen level.',
   // vm.edit.* — Console depth
   'vm.edit.console.sso.field': 'Single sign-on',
   'vm.edit.console.sso': 'Use guest-agent single sign-on',

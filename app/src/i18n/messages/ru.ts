@@ -4701,6 +4701,19 @@ export const ru: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Пользовательская эмулируемая машина',
   'vm.edit.system.customCpuModel': 'Пользовательская модель ЦП',
   'vm.edit.system.clusterDefault.placeholder': 'По умолчанию для кластера',
+  'vm.edit.console.videoType': 'Тип видео',
+  'fieldHelp.vm.videoType':
+    'Эмулируемая видеокарта. Консоли SPICE используют QXL, консоли VNC — VGA или Bochs (для Bochs нужна прошивка UEFI). Вступает в силу при следующем запуске ВМ.',
+  'vm.edit.console.strictUser.field': 'Строгая проверка пользователей',
+  'vm.edit.console.allowReconnect': 'Отключить строгую проверку пользователей',
+  'fieldHelp.vm.allowReconnect':
+    'При строгой проверке пользователей (по умолчанию), как только один пользователь открыл консоль после запуска ВМ, движок отклоняет всех остальных пользователей до перезагрузки ВМ. Отключите её, чтобы другой пользователь мог перехватить сеанс консоли.',
+  'vm.edit.console.disconnectActionDelay': 'Задержка действия при отключении (минуты)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Сколько минут ждать после закрытия последнего сеанса консоли, прежде чем завершить работу ВМ. Используется только с действием при отключении «Завершить работу».',
+  'vm.edit.system.customCompatibilityVersion': 'Пользовательская версия совместимости',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Работать на собственном уровне совместимости вместо уровня кластера, например чтобы сохранить старый уровень после обновления кластера. Центр данных должен поддерживать выбранный уровень.',
   'vm.edit.console.sso.field': 'Единый вход',
   'vm.edit.console.sso': 'Использовать единый вход через гостевой агент',
   'vm.edit.console.fileTransfer.field': 'Передача файлов SPICE',

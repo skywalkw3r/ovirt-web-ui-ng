@@ -13,6 +13,7 @@ import {
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
 import {
+  CUSTOM_COMPATIBILITY_VERSIONS,
   gibToMib,
   HARDWARE_CLOCK_TIMEZONES,
   mibToGib,
@@ -32,6 +33,14 @@ function timezoneOptions(current: string): string[] {
   return HARDWARE_CLOCK_TIMEZONES.includes(current) || current === ''
     ? HARDWARE_CLOCK_TIMEZONES
     : [current, ...HARDWARE_CLOCK_TIMEZONES]
+}
+
+// Cluster level ('') first, then the curated versions, with a loaded value
+// outside the list folded in so the select stays controlled.
+function compatibilityVersionOptions(current: string): string[] {
+  return CUSTOM_COMPATIBILITY_VERSIONS.includes(current) || current === ''
+    ? CUSTOM_COMPATIBILITY_VERSIONS
+    : [current, ...CUSTOM_COMPATIBILITY_VERSIONS]
 }
 
 interface SystemSectionProps {
@@ -326,6 +335,31 @@ export function SystemSection({
             onChange={(_event, value) => set('customCpuModel', value)}
           />
         </FormGroup>
+
+        {shown('customCompatibilityVersion') && (
+          <FormGroup
+            label={t('vm.edit.system.customCompatibilityVersion')}
+            fieldId={`${idPrefix}-compatibility-version`}
+            labelHelp={
+              <FieldHelp
+                field={t('vm.edit.system.customCompatibilityVersion')}
+                content={t('fieldHelp.vm.customCompatibilityVersion')}
+              />
+            }
+          >
+            <FormSelect
+              id={`${idPrefix}-compatibility-version`}
+              aria-label={t('vm.edit.system.customCompatibilityVersion')}
+              value={draft.customCompatibilityVersion}
+              onChange={(_event, value) => set('customCompatibilityVersion', value)}
+            >
+              <FormSelectOption value="" label={t('vm.edit.system.clusterDefault.placeholder')} />
+              {compatibilityVersionOptions(draft.customCompatibilityVersion).map((version) => (
+                <FormSelectOption key={version} value={version} label={version} />
+              ))}
+            </FormSelect>
+          </FormGroup>
+        )}
       </FormSection>
     </Form>
   )

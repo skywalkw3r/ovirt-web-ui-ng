@@ -7,6 +7,7 @@ import {
   HelperText,
   HelperTextItem,
   Switch,
+  TextInput,
 } from '@patternfly/react-core'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
@@ -18,9 +19,12 @@ import {
 } from './editVmDraft'
 import {
   fieldSetter,
+  videoTypeForProtocol,
+  videoTypeOptions,
   type AllContentState,
   type ConsoleFields,
   type SectionChange,
+  type VideoTypeFields,
 } from './vmBaseDraft'
 
 // Monitor-count choices the console offers — SPICE supports 1/2/4 heads.
@@ -32,6 +36,31 @@ function keyboardLayoutOptions(current: string): string[] {
   return VNC_KEYBOARD_LAYOUTS.includes(current) || current === ''
     ? VNC_KEYBOARD_LAYOUTS
     : [current, ...VNC_KEYBOARD_LAYOUTS]
+}
+
+// Video type labels: product tokens, kept verbatim in every locale.
+const VIDEO_TYPE_LABELS: Record<string, string> = {
+  qxl: 'QXL',
+  vga: 'VGA',
+  bochs: 'Bochs',
+  cirrus: 'Cirrus',
+}
+
+// VM-only part of the section: the video device (VideoTypeFields in
+// vmBaseDraft.ts). A form opts in by passing it, and only when its read
+// reported a video type: an engine without the field would not accept it.
+export interface VideoTypeContext {
+  draft: VideoTypeFields
+  onChange: SectionChange<VideoTypeFields>
+  // false when the firmware is known to be BIOS (Bochs needs UEFI).
+  bochs?: boolean
+}
+
+// Minutes from the delay input: an empty or invalid entry collapses to 0, and
+// the engine stores whole minutes.
+function delayMinutes(value: string): number {
+  const minutes = Math.floor(Number(value))
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : 0
 }
 
 // Console section, one of the shared VmBase sections (contract in
@@ -46,6 +75,7 @@ export function ConsoleSection({
   allowHeadless = true,
   allContent,
   hiddenFields,
+  videoType,
   idPrefix = 'edit-vm',
 }: {
   draft: ConsoleFields
@@ -61,6 +91,8 @@ export function ConsoleSection({
   // Fields this form does not offer (e.g. an instance type has no SSO or SPICE
   // channel settings over REST). Absent ⇒ every field shows.
   hiddenFields?: readonly (keyof ConsoleFields)[]
+  // The VM's video device (VM-only, opt-in; see VideoTypeContext).
+  videoType?: VideoTypeContext
   idPrefix?: string
 }) {
   const t = useT()
@@ -71,6 +103,14 @@ export function ConsoleSection({
   const isVnc = draft.graphicsProtocol === 'vnc'
   const isSpice = draft.graphicsProtocol === 'spice'
   const isHeadless = draft.graphicsProtocol === 'headless'
+  // A protocol change carries the video type along, so the pair the form
+  // sends stays one the engine accepts (videoTypeForProtocol).
+  const setProtocol = (protocol: string) => {
+    set('graphicsProtocol', protocol)
+    if (videoType === undefined) return
+    const next = videoTypeForProtocol(protocol, videoType.draft.videoType, videoType.bochs)
+    if (next !== videoType.draft.videoType) videoType.onChange({ videoType: next })
+  }
 
   return (
     <Form onSubmit={(event) => event.preventDefault()}>
@@ -88,7 +128,7 @@ export function ConsoleSection({
           id={`${idPrefix}-console-protocol`}
           aria-label={t('vm.edit.console.graphicsProtocol')}
           value={draft.graphicsProtocol}
-          onChange={(_event, value) => set('graphicsProtocol', value)}
+          onChange={(_event, value) => setProtocol(value)}
         >
           {GRAPHICS_PROTOCOL_OPTIONS.filter(
             (option) => allowHeadless || option.value !== 'headless',
@@ -110,6 +150,39 @@ export function ConsoleSection({
           </FormHelperText>
         )}
       </FormGroup>
+
+      {videoType !== undefined && (
+        <FormGroup
+          label={t('vm.edit.console.videoType')}
+          fieldId={`${idPrefix}-console-video-type`}
+          labelHelp={
+            <FieldHelp
+              field={t('vm.edit.console.videoType')}
+              content={t('fieldHelp.vm.videoType')}
+            />
+          }
+        >
+          <FormSelect
+            id={`${idPrefix}-console-video-type`}
+            aria-label={t('vm.edit.console.videoType')}
+            value={videoType.draft.videoType}
+            isDisabled={isHeadless}
+            onChange={(_event, value) => videoType.onChange({ videoType: value })}
+          >
+            {videoTypeOptions(
+              draft.graphicsProtocol,
+              videoType.draft.videoType,
+              videoType.bochs,
+            ).map((type) => (
+              <FormSelectOption
+                key={type}
+                value={type}
+                label={VIDEO_TYPE_LABELS[type] ?? type.toUpperCase()}
+              />
+            ))}
+          </FormSelect>
+        </FormGroup>
+      )}
 
       {shown('vncKeyboardLayout') && (
         <FormGroup
@@ -194,6 +267,30 @@ export function ConsoleSection({
             aria-label={t('vm.edit.console.sso')}
             isChecked={draft.ssoEnabled}
             onChange={(_event, checked) => set('ssoEnabled', checked)}
+          />
+        </FormGroup>
+      )}
+
+      {/* Webadmin's "Disable strict user checking"; like webadmin, not
+          editable while headless (no console to reconnect to). */}
+      {shown('allowConsoleReconnect') && (
+        <FormGroup
+          label={t('vm.edit.console.strictUser.field')}
+          fieldId={`${idPrefix}-console-allow-reconnect`}
+          labelHelp={
+            <FieldHelp
+              field={t('vm.edit.console.strictUser.field')}
+              content={t('fieldHelp.vm.allowReconnect')}
+            />
+          }
+        >
+          <Switch
+            id={`${idPrefix}-console-allow-reconnect`}
+            label={t('vm.edit.console.allowReconnect')}
+            aria-label={t('vm.edit.console.allowReconnect')}
+            isChecked={draft.allowConsoleReconnect}
+            isDisabled={isHeadless}
+            onChange={(_event, checked) => set('allowConsoleReconnect', checked)}
           />
         </FormGroup>
       )}
@@ -303,6 +400,31 @@ export function ConsoleSection({
               <FormSelectOption key={option.value} value={option.value} label={t(option.labelId)} />
             ))}
           </FormSelect>
+        </FormGroup>
+      )}
+
+      {/* The delay only applies to Shut down, so webadmin greys it out for
+          every other action; same here. */}
+      {shown('disconnectActionDelay') && (
+        <FormGroup
+          label={t('vm.edit.console.disconnectActionDelay')}
+          fieldId={`${idPrefix}-console-disconnect-delay`}
+          labelHelp={
+            <FieldHelp
+              field={t('vm.edit.console.disconnectActionDelay')}
+              content={t('fieldHelp.vm.disconnectActionDelay')}
+            />
+          }
+        >
+          <TextInput
+            id={`${idPrefix}-console-disconnect-delay`}
+            type="number"
+            min={0}
+            aria-label={t('vm.edit.console.disconnectActionDelay')}
+            value={draft.disconnectActionDelay}
+            isDisabled={draft.disconnectAction !== 'SHUTDOWN'}
+            onChange={(_event, value) => set('disconnectActionDelay', delayMinutes(value))}
+          />
         </FormGroup>
       )}
     </Form>
