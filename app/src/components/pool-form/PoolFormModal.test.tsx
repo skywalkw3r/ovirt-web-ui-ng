@@ -119,6 +119,7 @@ describe('PoolFormModal (create)', () => {
         template: { id: 'tpl-02' },
         type: 'automatic',
         stateful: false,
+        auto_storage_select: false,
         description: '',
         comment: '',
         size: 2,

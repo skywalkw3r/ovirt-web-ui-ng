@@ -53,6 +53,12 @@ export interface PoolFields {
   // after create (UpdateVmPoolCommand: VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION),
   // so it rides the create body only, shown read-only in edit.
   stateful: boolean
+  // "Auto select target" (storage allocation): the engine picks each disk's
+  // storage domain by free space instead of the first active one holding the
+  // template disk (poolStorage.ts). Immutable after create (UpdateVmPoolCommand:
+  // VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT), so like stateful it rides the
+  // create body only and shows read-only in edit.
+  autoStorageSelect: boolean
 }
 
 // The flat, always-defined draft the modal owns: the pool's own fields plus
@@ -111,6 +117,7 @@ function poolFieldsOf(pool: VmPool): PoolFields {
     prestartedVms: pool.prestarted_vms !== undefined ? String(pool.prestarted_vms) : '0',
     maxUserVms: pool.max_user_vms !== undefined ? String(pool.max_user_vms) : '1',
     stateful: pool.stateful === true,
+    autoStorageSelect: pool.auto_storage_select === true,
   }
 }
 
@@ -137,6 +144,7 @@ export function blankDraft(): PoolDraft {
     prestartedVms: '0',
     maxUserVms: '1',
     stateful: false,
+    autoStorageSelect: false,
   }
 }
 
@@ -184,6 +192,7 @@ export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<st
     template: { id: draft.templateId },
     type: draft.type,
     stateful: draft.stateful,
+    auto_storage_select: draft.autoStorageSelect,
     description: draft.description,
     comment: draft.comment,
     size: Number(draft.size),
@@ -199,7 +208,7 @@ export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<st
 }
 
 // PUT /vmpools/{id} body: only the pool fields that moved ({} when nothing
-// did). name/cluster/template/type/stateful are immutable (UpdateVmPoolCommand
+// did). name/cluster/template/type/stateful/auto_storage_select are immutable (UpdateVmPoolCommand
 // hard-rejects a change to any of them) and the VM configuration is not read on
 // PUT at all, so neither ever rides.
 export function poolEditPayload(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
