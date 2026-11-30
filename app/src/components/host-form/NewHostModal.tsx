@@ -23,6 +23,7 @@ import { useAddHost } from '../../hooks/useHostMutations'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { ConsoleGpuSection } from './ConsoleGpuSection'
 import { HostedEngineSection } from './HostedEngineSection'
 import { KernelSection } from './KernelSection'
@@ -332,6 +333,15 @@ export function NewHostModal({
 }) {
   const t = useT()
   const [draft, setDraft] = useState<NewHostDraft>(blankNewHostDraft)
+  // Start blank on every open (also when a caller keeps the modal mounted),
+  // and ask before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, blankNewHostDraft()),
+    onClose,
+    labelId: 'new-host-title',
+  })
+  if (lifecycle.opened) setDraft(blankNewHostDraft())
 
   // Stable updater so sections don't re-render on every keystroke elsewhere.
   const set = useCallback(<K extends keyof NewHostDraft>(key: K, value: NewHostDraft[K]) => {
@@ -373,7 +383,7 @@ export function NewHostModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="new-host-title"
       aria-describedby="new-host-body"
     >
@@ -427,10 +437,11 @@ export function NewHostModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

@@ -264,6 +264,11 @@ export const ko: LocaleCatalog = {
   'common.action.clearSearch': '검색 지우기',
   'common.action.clearFilter': '필터 지우기',
   'common.action.actionsFor': '{name}에 대한 조치',
+  'common.action.discardChanges': '변경 사항 취소',
+  'common.action.keepEditing': '계속 편집',
+  'common.discardChanges.title': '저장하지 않은 변경 사항을 취소하시겠습니까?',
+  'common.discardChanges.body':
+    '이 대화 상자의 변경 사항이 저장되지 않았습니다. 지금 닫으면 변경 사항이 취소됩니다.',
   'common.field.name': '이름',
   'common.field.description': '설명',
   'common.field.comment': '주석',

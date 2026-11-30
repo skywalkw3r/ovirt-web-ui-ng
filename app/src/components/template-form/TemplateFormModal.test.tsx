@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '../../test/env'
+import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -249,5 +250,69 @@ describe('TemplateFormModal device flags', () => {
     expect(requestSpy.mock.calls.some(([path]) => path === '/vms/vm-08?all_content=true')).toBe(
       true,
     )
+  })
+})
+
+// The New template dialog as NewTemplateButton-style hosts keep it: mounted
+// once, toggled through isOpen.
+function ReopenableCreate() {
+  const [isOpen, setIsOpen] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        reopen
+      </button>
+      <TemplateFormModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </>
+  )
+}
+
+describe('TemplateFormModal (draft lifecycle)', () => {
+  const confirmHeading = () => screen.queryByRole('heading', { name: /Discard unsaved changes\?/ })
+
+  it('closes an untouched new template without asking', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<TemplateFormModal isOpen onClose={onClose} />)
+    await screen.findByRole('combobox', { name: 'Source VM' }, find)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(confirmHeading()).toBeNull()
+  })
+
+  it('asks before discarding a picked source VM, then reopens blank', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<ReopenableCreate />)
+    const source = await screen.findByRole('combobox', { name: 'Source VM' }, find)
+    await waitFor(
+      () => expect(screen.getByRole('option', { name: 'legacy-erp' })).toBeTruthy(),
+      find,
+    )
+    await user.selectOptions(source, 'vm-08')
+    await waitFor(
+      () =>
+        expect(
+          (screen.getByRole('textbox', { name: 'Template name' }) as HTMLInputElement).value,
+        ).toBe('legacy-erp-template'),
+      find,
+    )
+
+    await user.keyboard('{Escape}')
+    expect(confirmHeading()).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }))
+
+    await user.click(await screen.findByRole('button', { name: 'reopen' }, find))
+    const reopened = (await screen.findByRole(
+      'combobox',
+      { name: 'Source VM' },
+      find,
+    )) as HTMLSelectElement
+    expect(reopened.value).toBe('')
+    expect((screen.getByRole('textbox', { name: 'Template name' }) as HTMLInputElement).value).toBe(
+      '',
+    )
+    // only General again until a source VM is picked
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
   })
 })

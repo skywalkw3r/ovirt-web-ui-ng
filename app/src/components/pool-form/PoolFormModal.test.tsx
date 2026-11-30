@@ -185,7 +185,9 @@ describe('PoolFormModal (create)', () => {
     renderWithProviders(<ReopenablePoolForm />)
     await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'left-over')
 
+    // a typed name is an unsaved change: Cancel asks before discarding it
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }, find))
     await user.click(await screen.findByRole('button', { name: 'reopen' }, find))
     const name = (await screen.findByRole(
       'textbox',
@@ -193,6 +195,38 @@ describe('PoolFormModal (create)', () => {
       find,
     )) as HTMLInputElement
     expect(name.value).toBe('')
+  })
+
+  it('asks before Escape discards a typed draft, and keeps it on Keep editing', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    const name = await screen.findByRole('textbox', { name: 'Pool name' }, find)
+    await user.type(name, 'draft-pool')
+
+    await user.keyboard('{Escape}')
+    await screen.findByRole('heading', { name: /Discard unsaved changes\?/ }, find)
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull(),
+    )
+    expect(onClose).not.toHaveBeenCalled()
+    expect((screen.getByRole('textbox', { name: 'Pool name' }) as HTMLInputElement).value).toBe(
+      'draft-pool',
+    )
+  })
+
+  it('closes an untouched draft without asking', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await screen.findByRole('textbox', { name: 'Pool name' }, find)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull()
   })
 })
 

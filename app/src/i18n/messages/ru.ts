@@ -271,6 +271,11 @@ export const ru: LocaleCatalog = {
   'common.action.clearSearch': 'Очистить поиск',
   'common.action.clearFilter': 'Очистить фильтр',
   'common.action.actionsFor': 'Действия для {name}',
+  'common.action.discardChanges': 'Отменить изменения',
+  'common.action.keepEditing': 'Продолжить редактирование',
+  'common.discardChanges.title': 'Отменить несохранённые изменения?',
+  'common.discardChanges.body':
+    'Изменения в этом диалоге не сохранены. Если закрыть его сейчас, они будут потеряны.',
   'common.field.name': 'Имя',
   'common.field.description': 'Описание',
   'common.field.comment': 'Комментарий',

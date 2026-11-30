@@ -39,6 +39,7 @@ import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
 import { OptionsSelect } from '../forms/OptionsSelect'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { useTemplateAllContentDevices, useVmAllContentDevices } from '../../hooks/useAllContent'
 import { templateKeys, useClusters, useTemplates } from '../../hooks/useCatalog'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
@@ -123,13 +124,19 @@ export function PoolFormModal({
   // from and resetting during render keeps the draft in sync without an extra
   // commit/flicker.
   const [seededId, setSeededId] = useState(pool?.id)
-  const [seededOpen, setSeededOpen] = useState(isOpen)
   // The template the VM tabs were last seeded from (create mode), and the
   // template whose all_content device flags were last folded in.
   const [seededTemplateId, setSeededTemplateId] = useState('')
   const [devicesSeededFor, setDevicesSeededFor] = useState('')
-  if (seededOpen !== isOpen) setSeededOpen(isOpen)
-  if (seededId !== pool?.id || (isOpen && !seededOpen)) {
+  // Closing a dirty draft asks first. A create re-baselines on the template
+  // pick, so its draft is dirty against the blank form instead.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, pool ? baseline : blankDraft()),
+    onClose,
+    labelId: 'pool-form-title',
+  })
+  if (seededId !== pool?.id || lifecycle.opened) {
     setSeededId(pool?.id)
     const seeded = pool ? poolToDraft(pool) : blankDraft()
     setBaseline(seeded)
@@ -618,7 +625,7 @@ export function PoolFormModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="pool-form-title"
       aria-describedby="pool-form-body"
     >
@@ -656,10 +663,11 @@ export function PoolFormModal({
         >
           {isEdit ? t('common.action.save') : t('common.action.create')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

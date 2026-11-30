@@ -31,6 +31,7 @@ import { useNotify } from '../../notifications/context'
 import { ConfirmModal } from '../ConfirmModal'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
 import { OptionsHelper } from '../forms/OptionsSelect'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { BootOptionsSection } from './BootOptionsSection'
 import { ConsoleSection } from './ConsoleSection'
 import { cpuPinningDraftError, draftHasSpecificHost } from './cpuPinning'
@@ -136,11 +137,27 @@ export function EditVmModal({
   // id we last seeded from and resetting during render (rather than in an
   // effect) keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(vm.id)
-  if (seededId !== vm.id) {
+  // The subcollection folds below, keyed by the VM they were folded in for.
+  const [watchdogSeededId, setWatchdogSeededId] = useState<string | null>(null)
+  const [devicesSeededId, setDevicesSeededId] = useState<string | null>(null)
+  const [numaSeededId, setNumaSeededId] = useState<string | null>(null)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back), folds included; and ask
+  // before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'edit-vm-title',
+  })
+  if (seededId !== vm.id || lifecycle.opened) {
     setSeededId(vm.id)
     const seeded = vmToDraft(vm)
     setBaseline(seeded)
     setDraft(seeded)
+    setWatchdogSeededId(null)
+    setDevicesSeededId(null)
+    setNumaSeededId(null)
   }
 
   // The watchdog device is not on the vm read: fold it into BOTH baseline and
@@ -150,7 +167,6 @@ export function EditVmModal({
   // pending pick; a failed read leaves watchdogLoaded false, which keeps the
   // selects disabled and the device out of the save.
   const watchdogs = useVmWatchdogs(vm.id)
-  const [watchdogSeededId, setWatchdogSeededId] = useState<string | null>(null)
   if (watchdogs.isSuccess && watchdogSeededId !== vm.id) {
     setWatchdogSeededId(vm.id)
     const fields = watchdogDraftFields(watchdogs.data)
@@ -167,7 +183,6 @@ export function EditVmModal({
   // (it nests under the vm detail key) but still isSuccess, and seeding from
   // it would show the old devices.
   const devices = useVmAllContentDevices(vm.id)
-  const [devicesSeededId, setDevicesSeededId] = useState<string | null>(null)
   if (devices.isSuccess && !devices.isFetching && devicesSeededId !== vm.id) {
     setDevicesSeededId(vm.id)
     const fields = allContentDraftFields(devices.data)
@@ -181,7 +196,6 @@ export function EditVmModal({
   // read is admin-gated (an unread topology is never part of a save).
   const { isAdmin } = useCapabilities()
   const numaNodes = useVmNumaNodes(vm.id, isAdmin)
-  const [numaSeededId, setNumaSeededId] = useState<string | null>(null)
   if (numaNodes.isSuccess && numaSeededId !== vm.id) {
     setNumaSeededId(vm.id)
     const fields = numaDraftFields(numaNodes.data)
@@ -303,6 +317,7 @@ export function EditVmModal({
   // stays open with an inline Alert naming what failed, and the baseline has
   // been moved to what was saved, so a retry sends only what is still pending.
   const [saveError, setSaveError] = useState<SaveError | null>(null)
+  if (lifecycle.opened && saveError !== null) setSaveError(null)
   // A watchdog-only save on a running VM whose next-run snapshot refresh failed
   // still owes that refresh (the device itself is saved; see mutate).
   const [nextRunRefreshOwed, setNextRunRefreshOwed] = useState(false)
@@ -520,7 +535,7 @@ export function EditVmModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="edit-vm-title"
       aria-describedby="edit-vm-body"
     >
@@ -723,7 +738,7 @@ export function EditVmModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={saving}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={saving}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
@@ -741,6 +756,8 @@ export function EditVmModal({
         }}
         onCancel={() => setConfirmingTpmRemoval(false)}
       />
+
+      {lifecycle.discardConfirm}
 
       {confirmingNextRun && (
         <NextRunDialog

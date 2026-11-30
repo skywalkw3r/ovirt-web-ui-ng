@@ -9,6 +9,7 @@ export function ConfirmModal({
   title,
   body,
   confirmLabel,
+  cancelLabel,
   isOpen,
   isConfirmDisabled = false,
   onConfirm,
@@ -18,6 +19,8 @@ export function ConfirmModal({
   title: string
   body: ReactNode
   confirmLabel: string
+  // the safe-out label; defaults to Cancel
+  cancelLabel?: string
   isOpen: boolean
   // lets callers gate confirm behind extra friction (e.g. typed-name match)
   isConfirmDisabled?: boolean
@@ -42,7 +45,7 @@ export function ConfirmModal({
           {confirmLabel}
         </Button>
         <Button variant="link" onClick={onCancel}>
-          <FormattedMessage id="common.action.cancel" />
+          {cancelLabel ?? <FormattedMessage id="common.action.cancel" />}
         </Button>
       </ModalFooter>
     </Modal>

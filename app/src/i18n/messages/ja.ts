@@ -264,6 +264,11 @@ export const ja: LocaleCatalog = {
   'common.action.clearSearch': '検索をクリア',
   'common.action.clearFilter': 'フィルタをクリア',
   'common.action.actionsFor': '{name}のアクション',
+  'common.action.discardChanges': '変更を破棄',
+  'common.action.keepEditing': '編集を続ける',
+  'common.discardChanges.title': '保存されていない変更を破棄しますか?',
+  'common.discardChanges.body':
+    'このダイアログでの変更は保存されていません。今閉じると変更は破棄されます。',
   'common.field.name': '名前',
   'common.field.description': '内容',
   'common.field.comment': 'コメント',

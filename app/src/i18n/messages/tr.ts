@@ -265,6 +265,11 @@ export const tr: LocaleCatalog = {
   'common.action.clearSearch': 'Aramayı temizle',
   'common.action.clearFilter': 'Filtreyi temizle',
   'common.action.actionsFor': '{name} için eylemler',
+  'common.action.discardChanges': 'Değişiklikleri at',
+  'common.action.keepEditing': 'Düzenlemeye devam et',
+  'common.discardChanges.title': 'Kaydedilmemiş değişiklikler atılsın mı?',
+  'common.discardChanges.body':
+    'Bu iletişim kutusundaki değişiklikleriniz kaydedilmedi. Şimdi kapatırsanız atılacaklar.',
   'common.field.name': 'Ad',
   'common.field.description': 'Açıklama',
   'common.field.comment': 'Yorum',

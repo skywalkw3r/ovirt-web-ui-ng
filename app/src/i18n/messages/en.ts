@@ -318,6 +318,11 @@ export const en = {
   'common.action.clearSearch': 'Clear search',
   'common.action.clearFilter': 'Clear filter',
   'common.action.actionsFor': 'Actions for {name}',
+  'common.action.discardChanges': 'Discard changes',
+  'common.action.keepEditing': 'Keep editing',
+  'common.discardChanges.title': 'Discard unsaved changes?',
+  'common.discardChanges.body':
+    'Your changes in this dialog have not been saved. Closing it now discards them.',
 
   // Common field / column labels (form-group labels, table headers). ----------
   'common.field.name': 'Name',
