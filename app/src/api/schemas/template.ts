@@ -90,6 +90,12 @@ export const TemplateSchema = z.looseObject({
       single_qxl_pci: BooleanishSchema.optional(),
       file_transfer_enabled: BooleanishSchema.optional(),
       copy_paste_enabled: BooleanishSchema.optional(),
+      // Disable strict user checking (VmBase allowConsoleReconnect).
+      allow_override: BooleanishSchema.optional(),
+      disconnect_action_delay: z.coerce.number().optional(),
+      // Read-only for a template: the engine reports it (4.5.7+) but its
+      // template update path does not map it.
+      video_type: z.string().optional(),
     })
     .optional(),
   usb: z.looseObject({ enabled: BooleanishSchema.optional() }).optional(),
@@ -151,6 +157,12 @@ export const TemplateSchema = z.looseObject({
     .optional(),
   custom_emulated_machine: z.string().optional(),
   custom_cpu_model: z.string().optional(),
+  custom_compatibility_version: z
+    .looseObject({
+      major: z.coerce.number().optional(),
+      minor: z.coerce.number().optional(),
+    })
+    .optional(),
   // Icon: a bare { id } link on a plain read
   large_icon: z.looseObject({ id: z.string().optional() }).optional(),
 })
