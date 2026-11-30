@@ -524,6 +524,16 @@ interface MockTemplateDetail {
   custom_emulated_machine?: string
   custom_cpu_model?: string
   large_icon?: { id?: string; media_type?: string; data?: string }
+  // The depth tabs the pool dialog seeds from the template (Initial Run,
+  // Host, Boot Options, Random Generator, CPU pinning); a POST /vmpools
+  // inherits them (POOL_TEMPLATE_DEPTH_KEYS). rng_device is an all_content
+  // field (allContentView).
+  cpu_pinning_policy?: string
+  placement_policy?: { affinity?: string; hosts?: { host?: { id?: string }[] } }
+  migration_downtime?: number | string
+  migration?: { auto_converge?: string; compressed?: string; encrypted?: string }
+  initialization?: Record<string, unknown>
+  rng_device?: { source?: string; rate?: { bytes?: number | string; period?: number | string } }
 }
 
 interface MockVnicProfile {
@@ -3496,6 +3506,18 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     // string boolean exercises coercion; all_content reads only
     soundcard_enabled: 'true',
     high_availability: { enabled: 'true', priority: 50 },
+    // Depth tabs the pool dialog seeds. A stored root password reads back
+    // masked (InitializationMapper), as here.
+    placement_policy: { affinity: 'migratable' },
+    migration_downtime: '-1',
+    initialization: {
+      host_name: 'centos.example.com',
+      user_name: 'cloud-user',
+      root_password: '******',
+      regenerate_ssh_keys: 'false',
+    },
+    // all_content reads only
+    rng_device: { source: 'urandom', rate: { bytes: '64', period: '1000' } },
   },
   'tpl-02': {
     id: 'tpl-02',
@@ -6557,12 +6579,13 @@ function templateDetailView(
 // (whose flat entries do not carry them).
 function templateDevices(
   id: string,
-): Pick<MockTemplateDetail, 'console' | 'virtio_scsi' | 'soundcard_enabled'> {
+): Pick<MockTemplateDetail, 'console' | 'virtio_scsi' | 'soundcard_enabled' | 'rng_device'> {
   const detail = templateDetails[id]
   return {
     console: detail?.console,
     virtio_scsi: detail?.virtio_scsi,
     soundcard_enabled: detail?.soundcard_enabled,
+    ...(detail?.rng_device !== undefined ? { rng_device: detail.rng_device } : {}),
   }
 }
 
@@ -11357,6 +11380,53 @@ function requirePool(id: string): MockVmPool {
 // never calls IconHelper); a catalog { id } still maps.
 const POOL_VM_IGNORED_KEYS = ['usb', 'virtio_scsi', 'soundcard_enabled']
 
+// The template keys a pool's VMs take beyond TEMPLATE_INHERITED_VM_KEYS: the
+// depth tabs of the pool dialog (Initial Run, Host, CPU pinning, RNG).
+const POOL_TEMPLATE_DEPTH_KEYS = [
+  'cpu_pinning_policy',
+  'placement_policy',
+  'migration_downtime',
+  'migration',
+  'initialization',
+  'rng_device',
+]
+
+// The `vm` overrides of POST /vmpools that do not merge key by key, applied
+// to `config` (the template's configuration) the engine's way, and removed
+// from `overrides`:
+//  • placement_policy: VmBaseMapper resets the dedicated hosts whenever the
+//    element is present, so it replaces the template's wholesale (an
+//    affinity-only element unpins).
+//  • initialization: an empty element maps to no VmInit (cleared); otherwise
+//    InitializationMapper overlays the set fields on the template's, which
+//    keeps a stored root password (AddVmPoolCommand.updateVmInitPassword).
+//  • cpu.cpu_tune: the pins replace the template's.
+//  • rng_device: add() sets the device it is given; an empty one is ignored.
+function applyPoolVmOverrides(config: Record<string, unknown>, overrides: Record<string, unknown>) {
+  const placement = overrides.placement_policy
+  if (placement !== undefined) {
+    config.placement_policy = placement
+    delete overrides.placement_policy
+  }
+  const init = overrides.initialization as Record<string, unknown> | undefined
+  if (init !== undefined && Object.keys(init).length === 0) {
+    delete config.initialization
+    delete overrides.initialization
+  }
+  const cpu = overrides.cpu as Record<string, unknown> | undefined
+  if (cpu?.cpu_tune !== undefined) {
+    const base = (config.cpu ?? {}) as Record<string, unknown>
+    config.cpu = { ...base, cpu_tune: cpu.cpu_tune }
+    const { cpu_tune: _tune, ...rest } = cpu
+    overrides.cpu = rest
+  }
+  const rng = overrides.rng_device as Record<string, unknown> | undefined
+  if (rng !== undefined) {
+    if (Object.keys(rng).length > 0) config.rng_device = rng
+    delete overrides.rng_device
+  }
+}
+
 // Add `count` member VMs to `pool`, each a down copy of `config` (the pool's
 // VM configuration), with a TPM device when `withTpm`. Named like the engine's
 // NameForVmInPoolGenerator (<pool>-<n>), skipping names already taken. Returns
@@ -11400,7 +11470,8 @@ function addPoolMembers(
 // engine builds the pool's VMs from the template's configuration with the `vm`
 // sub-element mapped over it (VmPoolMapper → VmMapper), so the mock does the
 // same: the template's VmBase keys, then `vm` merged key by key, minus the
-// keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS); a pool-level
+// keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS) and with the
+// depth keys applied the engine's way (applyPoolVmOverrides); a pool-level
 // soundcard_enabled sets the sound card, and a pool-level tpm_enabled the TPM
 // device (absent: the template's). It then adds `size` member VMs with that
 // configuration and links the first as the pool's vm, as the live read does. Assigns a fresh id derived from the fixture count (no
@@ -11444,17 +11515,20 @@ function addPool(body: unknown): unknown {
   // The template's VmBase configuration, then the `vm` overrides on top.
   const config: Record<string, unknown> = structuredClone(
     Object.fromEntries(
-      TEMPLATE_INHERITED_VM_KEYS.flatMap((key) => {
+      [...TEMPLATE_INHERITED_VM_KEYS, ...POOL_TEMPLATE_DEPTH_KEYS].flatMap((key) => {
         const value = (template as unknown as Record<string, unknown>)[key]
         return key !== 'cluster' && value !== undefined ? [[key, value]] : []
       }),
     ),
   )
-  const overrides = Object.fromEntries(
-    Object.entries(spec.vm ?? {}).filter(([key]) => !POOL_VM_IGNORED_KEYS.includes(key)),
+  const overrides: Record<string, unknown> = structuredClone(
+    Object.fromEntries(
+      Object.entries(spec.vm ?? {}).filter(([key]) => !POOL_VM_IGNORED_KEYS.includes(key)),
+    ),
   )
   const icon = overrides.large_icon as { id?: string } | undefined
   if (icon !== undefined && icon.id === undefined) delete overrides.large_icon
+  applyPoolVmOverrides(config, overrides)
   mergeEntity(config, overrides)
   if (spec.soundcard_enabled !== undefined) config.soundcard_enabled = spec.soundcard_enabled
   config.template = { id: template.id, name: template.name }
