@@ -2441,6 +2441,17 @@ export const ru: LocaleCatalog = {
   'poolForm.spiceProxy.error.required': 'Введите адрес прокси SPICE или отключите переопределение.',
   'poolForm.spiceProxy.error.format':
     'Введите адрес в виде [протокол://]хост[:порт], например http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Тип экземпляра',
+  'poolForm.instanceType.custom': 'Пользовательский',
+  'poolForm.instanceType.hint':
+    'При выборе типа экземпляра память, ЦП, мониторы, смарт-карта и потоки ввода-вывода берутся из него. Последующие изменения имеют приоритет над ним.',
+  'fieldHelp.pool.instanceType':
+    'Предопределённый профиль оборудования. ВМ пула получают его память, топологию ЦП, мониторы, смарт-карту и потоки ввода-вывода вместо значений шаблона. «Пользовательский» сохраняет значения шаблона.',
+  'poolForm.quota': 'Квота',
+  'poolForm.quota.placeholder': 'Выберите квоту',
+  'fieldHelp.pool.quota':
+    'Квота, из которой ВМ пула потребляют ЦП, память и хранилище. Показывается, только если центр обработки данных применяет квоты.',
   'clusters.remove.confirm.title': 'Удалить {name}?',
   'clusters.remove.confirm.body':
     'Кластер будет удалён без возможности восстановления. Это действие нельзя отменить.',

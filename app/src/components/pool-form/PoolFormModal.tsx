@@ -19,6 +19,7 @@ import {
   Switch,
   TextInput,
 } from '@patternfly/react-core'
+import { getDataCenter, listDataCenterQuotas } from '../../api/resources/datacenters'
 import { getTemplate } from '../../api/resources/templates'
 import type { VmPool } from '../../api/schemas/pool'
 import { useT } from '../../i18n/useT'
@@ -33,16 +34,22 @@ import {
   type TpmAvailability,
 } from '../edit-vm/editVmDraft'
 import {
+  BiosTypeField,
+  DeleteProtectionField,
+  OperatingSystemField,
+  OptimizedForField,
+} from '../edit-vm/VmGeneralFields'
+import {
   vmMemoryError,
   type AllContentState,
-  type DeviceLoadFields,
   type TpmFields,
   type VmBaseDraft,
 } from '../edit-vm/vmBaseDraft'
 import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
-import { OptionsSelect } from '../forms/OptionsSelect'
+import { OptionsHelper, OptionsSelect } from '../forms/OptionsSelect'
+import { dataCenterKeys } from '../../hooks/useAdminResources'
 import { usePoolAllContent, useTemplateAllContentDevices } from '../../hooks/useAllContent'
 import {
   templateKeys,
@@ -50,9 +57,11 @@ import {
   useOperatingSystems,
   useTemplates,
 } from '../../hooks/useCatalog'
+import { useInstanceTypes } from '../../hooks/useCatalogPages'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
 import {
   blankDraft,
+  dataCenterEnforcesQuota,
   newPoolPayload,
   POOL_TYPES,
   poolAllContentFields,
@@ -62,7 +71,10 @@ import {
   poolVmView,
   spiceProxyError,
   visibleTemplates,
+  withInstanceType,
   type PoolDraft,
+  type PoolVmGeneralFields,
+  type PoolVmSeed,
 } from './poolDraft'
 import { PoolStorageAllocation } from './PoolStorageAllocation'
 import './PoolFormModal.css'
@@ -170,8 +182,29 @@ export function PoolFormModal({
   // used to overwrite the follow=tags payload those views rely on (template
   // folders blanked until the next poll). Deferred until the picker shows.
   const pickersEnabled = isOpen && !isEdit
-  const clusters = useClusters('', { enabled: pickersEnabled })
+  // Clusters also feed the edit view: the pool's cluster names its data
+  // center, whose quota mode decides whether the Quota row shows.
+  const clusters = useClusters('', { enabled: isOpen })
   const templates = useTemplates('', { enabled: pickersEnabled })
+  const operatingSystems = useOperatingSystems({ enabled: isOpen })
+  const instanceTypes = useInstanceTypes('', { enabled: isOpen })
+
+  // Quota: shown only when the pool's data center enforces quota (audit or
+  // enforced), as webadmin does. Same keys and queryFns as the data center
+  // detail page.
+  const dataCenterId =
+    clusters.data?.find((cluster) => cluster.id === draft.clusterId)?.data_center?.id ?? ''
+  const dataCenter = useQuery({
+    queryKey: dataCenterKeys.detail(dataCenterId),
+    queryFn: () => getDataCenter(dataCenterId),
+    enabled: isOpen && dataCenterId !== '',
+  })
+  const quotaShown = dataCenterEnforcesQuota(dataCenter.data?.quota_mode)
+  const quotas = useQuery({
+    queryKey: dataCenterKeys.quotas(dataCenterId),
+    queryFn: () => listDataCenterQuotas(dataCenterId),
+    enabled: isOpen && quotaShown,
+  })
 
   // ── Create: the picked template's full read seeds the VM tabs. Same key
   // and queryFn as the template detail page (useTemplate). Edit reads it too,
@@ -189,18 +222,40 @@ export function PoolFormModal({
   ) {
     // Picking (another) template re-seeds every VM tab from it; the pool's
     // own fields (General) are kept. The device flags go back to "not loaded"
-    // until that template's all_content read is folded in below.
+    // until that template's all_content read is folded in below. A chosen
+    // instance type stays chosen and its hardware goes back over the new seed.
     setSeededTemplateId(draft.templateId)
     setDevicesSeededFor('')
-    const vmBase = poolVmBaseDraft(template.data, template.data.large_icon?.id ?? '')
-    setBaseline({ ...draft, ...vmBase })
-    setDraft({ ...draft, ...vmBase })
+    const seed = {
+      ...draft,
+      ...poolVmBaseDraft(template.data, template.data.large_icon?.id ?? ''),
+    }
+    const instanceType = instanceTypes.data?.find((item) => item.id === draft.instanceTypeId)
+    const next = instanceType
+      ? withInstanceType(seed, seed, instanceType.id, instanceType)
+      : { draft: { ...seed, instanceTypeId: '' }, baseline: { ...seed, instanceTypeId: '' } }
+    setBaseline(next.baseline)
+    setDraft(next.draft)
   }
   const templateSeeded = !isEdit && draft.templateId !== '' && seededTemplateId === draft.templateId
   const editTemplateName =
     pool?.template?.name ??
     (template.data?.id === draft.templateId ? template.data.name : undefined) ??
     (draft.templateId || '—')
+
+  // Choosing an instance type refills the fields it sets from it (draft and
+  // baseline: see withInstanceType); Custom ('') puts the template's values
+  // back in the baseline and keeps what the draft shows.
+  const chooseInstanceType = (instanceTypeId: string) => {
+    const source =
+      instanceTypeId === ''
+        ? template.data
+        : instanceTypes.data?.find((item) => item.id === instanceTypeId)
+    if (source === undefined) return
+    const next = withInstanceType(draft, baseline, instanceTypeId, source)
+    setBaseline(next.baseline)
+    setDraft(next.draft)
+  }
 
   // The template's serial console, sound card, VirtIO-SCSI and TPM, folded into
   // BOTH draft and baseline once the tabs are seeded. The seed waits out a
@@ -225,9 +280,7 @@ export function PoolFormModal({
   const poolHasVm = isEdit && pool.vm !== undefined
   const poolRead = usePoolAllContent(isEdit ? pool.id : '', isOpen && poolHasVm)
   const poolVm = poolHasVm ? poolRead.data?.vm : undefined
-  const vmView: (VmBaseDraft & TpmFields & DeviceLoadFields) | undefined = poolVm
-    ? poolVmView(poolVm)
-    : undefined
+  const vmView: PoolVmSeed | undefined = poolVm ? poolVmView(poolVm) : undefined
 
   // The device switches of the tabs on show. In edit they come with the
   // configuration itself, so they are loaded whenever the tabs are shown.
@@ -246,19 +299,17 @@ export function PoolFormModal({
   const cpuProfiles = useCpuProfileOptions(showVmTabs ? clusterId : '')
 
   // ── Create: the TPM gate, as the New VM wizard derives it. The members take
-  // the template's chipset and guest OS (the pool dialog does not edit them)
-  // and the chosen cluster's level, default firmware and architecture. The
-  // POST carries the gated value, and only when it differs from the template's
+  // the chipset and guest OS chosen in General (seeded from the template) and
+  // the chosen cluster's level, default firmware and architecture. The POST
+  // carries the gated value, and only when it differs from the template's
   // device.
-  const operatingSystems = useOperatingSystems({ enabled: pickersEnabled })
   const templateRead = templateSeeded ? template.data : undefined
   const tpmGate = tpmAvailability({
     clusterVersion: chosenCluster?.version,
     architecture: chosenCluster?.cpu?.architecture ?? templateRead?.cpu?.architecture,
-    biosType: templateRead?.bios?.type ?? '',
+    biosType: draft.biosType,
     clusterBiosType: chosenCluster?.bios_type,
-    osTpmSupport: operatingSystems.data?.find((os) => os.name === templateRead?.os?.type)
-      ?.tpm_support,
+    osTpmSupport: operatingSystems.data?.find((os) => os.name === draft.osType)?.tpm_support,
   })
   const tpmLevelNotice =
     effectiveTpmEnabled(draft.tpmEnabled, tpmGate) && tpmLevelWarning(chosenCluster?.version)
@@ -301,16 +352,150 @@ export function PoolFormModal({
   const memoryInvalid = !isEdit && templateSeeded && vmMemoryError(draft) !== undefined
   // The SPICE proxy is a pool field: checked in both modes.
   const proxyError = spiceProxyError(draft, baseline)
+  // Where the data center enforces quota, webadmin requires one
+  // (NotEmptyQuotaValidation): one of that data center's quotas must be chosen.
+  const quotaListed = (quotas.data ?? []).some((quota) => quota.id === draft.quotaId)
+  const quotaInvalid = !isEdit && templateSeeded && quotaShown && !quotaListed
   const invalid =
     (!isEdit && (nameEmpty || clusterMissing || templateMissing || !templateSeeded)) ||
     sizeInvalid ||
     prestartedInvalid ||
     maxUserInvalid ||
     memoryInvalid ||
-    proxyError !== undefined
+    proxyError !== undefined ||
+    quotaInvalid
 
   const title = isEdit ? t('poolForm.title.edit', { name: pool.name }) : t('poolForm.title.new')
   const currentType = POOL_TYPES.find((poolType) => poolType.value === draft.type)
+
+  // The General-tab VM fields: editable from the template seed in create,
+  // read-only from the pool VM in edit (PUT ignores `vm`). Until the OS list
+  // has loaded, or when the seed's OS is not in it, the seed's OS stands in;
+  // a template with no OS shows "Not set" (and sends nothing).
+  const generalView: PoolVmGeneralFields | undefined = isEdit
+    ? vmView
+    : templateSeeded
+      ? draft
+      : undefined
+  const generalOnChange = isEdit ? noChange : patch
+  const osOptions = (() => {
+    const list = operatingSystems.data ?? []
+    const osType = generalView?.osType ?? ''
+    if (osType === '') return [{ name: '', description: t('templateForm.osType.notSet') }, ...list]
+    return list.some((os) => os.name === osType) ? list : [{ name: osType }, ...list]
+  })()
+  const quotaValue = (quotas.data ?? []).some((quota) => quota.id === generalView?.quotaId)
+    ? (generalView?.quotaId ?? '')
+    : ''
+  const vmGeneralFields = generalView && (
+    <fieldset
+      disabled={isEdit}
+      className={`pool-form__vm-fields${isEdit ? ' pool-form__read-only' : ''}`}
+      data-testid="pool-form-vm-general"
+    >
+      <OperatingSystemField
+        idPrefix={SECTION_ID_PREFIX}
+        value={generalView.osType}
+        onChange={(osType) => generalOnChange({ osType })}
+        operatingSystems={osOptions}
+      />
+      {!isEdit && (
+        <OptionsHelper query={operatingSystems} label={t('vmGeneral.term.operatingSystem')} />
+      )}
+      <BiosTypeField
+        idPrefix={SECTION_ID_PREFIX}
+        value={generalView.biosType}
+        onChange={(biosType) => generalOnChange({ biosType })}
+      />
+      <OptimizedForField
+        idPrefix={SECTION_ID_PREFIX}
+        value={generalView.optimizedFor}
+        onChange={(optimizedFor) => generalOnChange({ optimizedFor })}
+      />
+      <DeleteProtectionField
+        idPrefix={SECTION_ID_PREFIX}
+        value={generalView.deleteProtected}
+        onChange={(deleteProtected) => generalOnChange({ deleteProtected })}
+      />
+      {quotaShown && (
+        <FormGroup
+          label={t('poolForm.quota')}
+          isRequired={!isEdit}
+          fieldId="pool-form-quota"
+          labelHelp={<FieldHelp field={t('poolForm.quota')} content={t('fieldHelp.pool.quota')} />}
+        >
+          <OptionsSelect
+            id="pool-form-quota"
+            ariaLabel={t('poolForm.quota')}
+            value={quotaValue}
+            onChange={(quotaId) => generalOnChange({ quotaId })}
+            query={quotas}
+            placeholder={{ label: t('poolForm.quota.placeholder'), isDisabled: true }}
+          >
+            {(items) =>
+              items.map((quota) => (
+                <FormSelectOption key={quota.id} value={quota.id} label={quota.name} />
+              ))
+            }
+          </OptionsSelect>
+        </FormGroup>
+      )}
+      {isEdit && (
+        <FormHelperText>
+          <HelperText>
+            <HelperTextItem>{t('poolForm.vmSettings.readOnly')}</HelperTextItem>
+          </HelperText>
+        </FormHelperText>
+      )}
+    </fieldset>
+  )
+
+  // The instance type picker heading the System tab. In edit it shows the
+  // instance type the pool was created with, inside the read-only tab.
+  const instanceTypePicker = (
+    <Form
+      onSubmit={(event) => event.preventDefault()}
+      style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
+    >
+      <FormGroup
+        label={t('poolForm.instanceType')}
+        fieldId="pool-form-instance-type"
+        labelHelp={
+          <FieldHelp
+            field={t('poolForm.instanceType')}
+            content={t('fieldHelp.pool.instanceType')}
+          />
+        }
+      >
+        <OptionsSelect
+          id="pool-form-instance-type"
+          ariaLabel={t('poolForm.instanceType')}
+          value={draft.instanceTypeId}
+          onChange={chooseInstanceType}
+          query={instanceTypes}
+          placeholder={{ label: t('poolForm.instanceType.custom') }}
+        >
+          {(items) => {
+            // An instance type deleted since the pool was created still shows.
+            const listed = items.some((item) => item.id === draft.instanceTypeId)
+            return [
+              ...(draft.instanceTypeId !== '' && !listed
+                ? [{ id: draft.instanceTypeId, name: draft.instanceTypeId }]
+                : []),
+              ...items,
+            ].map((item) => <FormSelectOption key={item.id} value={item.id} label={item.name} />)
+          }}
+        </OptionsSelect>
+        {!isEdit && (
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>{t('poolForm.instanceType.hint')}</HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        )}
+      </FormGroup>
+    </Form>
+  )
 
   const general = (
     <Form onSubmit={(event) => event.preventDefault()}>
@@ -346,9 +531,16 @@ export function PoolFormModal({
             id="pool-cluster"
             ariaLabel={t('common.field.cluster')}
             value={draft.clusterId}
-            // A CPU profile belongs to one cluster: a pick made under the
-            // previous cluster goes back to the template's.
-            onChange={(value) => patch({ clusterId: value, cpuProfileId: baseline.cpuProfileId })}
+            // A CPU profile belongs to one cluster and a quota to one data
+            // center: a pick made under the previous cluster goes back to the
+            // template's.
+            onChange={(value) =>
+              patch({
+                clusterId: value,
+                cpuProfileId: baseline.cpuProfileId,
+                quotaId: baseline.quotaId,
+              })
+            }
             query={clusters}
             placeholder={{ label: t('poolForm.cluster.placeholder'), isDisabled: true }}
           >
@@ -442,6 +634,8 @@ export function PoolFormModal({
           </FormHelperText>
         )}
       </FormGroup>
+
+      {vmGeneralFields}
 
       <FormGroup label={t('common.field.description')} fieldId="pool-description">
         <TextInput
@@ -660,12 +854,15 @@ export function PoolFormModal({
         key: 'system',
         title: t('vm.edit.section.system'),
         content: wrap(
-          <SystemSection
-            draft={vmDraft}
-            onChange={onChange}
-            overcommitPercent={overcommitPercent}
-            idPrefix={SECTION_ID_PREFIX}
-          />,
+          <>
+            {instanceTypePicker}
+            <SystemSection
+              draft={vmDraft}
+              onChange={onChange}
+              overcommitPercent={overcommitPercent}
+              idPrefix={SECTION_ID_PREFIX}
+            />
+          </>,
         ),
       },
       {

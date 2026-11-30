@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { dataCenterDetails } from '../../api/mock/handlers'
 import {
   createPool,
   getPool,
@@ -77,6 +78,20 @@ async function startPool(user: User, name: string, templateId: string) {
     find,
   )
   await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), templateId)
+}
+
+// Fill in the create dialog's required General fields with win2022-base as
+// the template, and wait for the VM tabs it seeds.
+async function pickTemplate(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), name)
+  await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+  await waitFor(
+    () => expect(screen.getByRole('option', { name: 'win2022-base' })).toBeTruthy(),
+    find,
+  )
+  await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), 'tpl-02')
+  await screen.findByRole('tab', { name: 'System' }, find)
 }
 
 describe('PoolFormModal (create)', () => {
@@ -337,6 +352,98 @@ describe('PoolFormModal (create)', () => {
     expect(created?.display?.proxy).toBe('http://proxy.example.com:3128')
   })
 
+  it('seeds the General VM fields from the template and sends only the changed ones', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await pickTemplate(user, 'general-pool')
+
+    // win2022-base: Windows Server 2022, Q35 secure boot, desktop
+    const os = (await screen.findByRole('combobox', {
+      name: 'Operating system',
+    })) as HTMLSelectElement
+    await waitFor(() => expect(os.value).toBe('windows_2022'), find)
+    const bios = screen.getByRole('combobox', { name: 'Chipset/Firmware type' })
+    expect((bios as HTMLSelectElement).value).toBe('q35_secure_boot')
+    const optimizedFor = screen.getByRole('combobox', { name: 'Optimized for' })
+    expect((optimizedFor as HTMLSelectElement).value).toBe('desktop')
+    // the mock data center does not enforce quota: no Quota row
+    expect(screen.queryByRole('combobox', { name: 'Quota' })).toBeNull()
+
+    await user.selectOptions(optimizedFor, 'server')
+    await user.click(screen.getByRole('switch', { name: 'Delete protection' }))
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body.vm).toEqual({ type: 'server', delete_protected: true })
+    expect(body).not.toHaveProperty('instance_type')
+
+    const created = (await asTest(listPools)).find((pool) => pool.name === 'general-pool')
+    const member = await asTest(() => getVm(created!.vm!.id!))
+    expect(member).toMatchObject({
+      os: { type: 'windows_2022' },
+      type: 'server',
+      delete_protected: true,
+    })
+  })
+
+  it('refills the System fields from a chosen instance type and sends it at pool level', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await pickTemplate(user, 'typed-pool')
+
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    const memory = screen.getByRole('spinbutton', { name: 'Memory Size (GB)' }) as HTMLInputElement
+    expect(memory.value).toBe('8')
+    const instanceType = screen.getByRole('combobox', { name: 'Instance type' })
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Large' })).toBeTruthy(), find)
+    expect((instanceType as HTMLSelectElement).value).toBe('')
+    await user.selectOptions(instanceType, 'instance-type-large')
+    // Large: 4 GiB, 2 sockets x 2 cores
+    expect(memory.value).toBe('4')
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body.instance_type).toEqual({ id: 'instance-type-large' })
+    // the engine applies the instance type itself: nothing in vm repeats it
+    expect(body).not.toHaveProperty('vm')
+
+    const created = (await asTest(listPools)).find((pool) => pool.name === 'typed-pool')
+    const member = await asTest(() => getVm(created!.vm!.id!))
+    expect(member).toMatchObject({
+      memory: 4 * GiB,
+      cpu: { topology: { sockets: 2, cores: 2 } },
+    })
+  })
+
+  it('asks for a quota where the data center enforces one', async () => {
+    dataCenterDetails['dc-01'].quota_mode = 'enabled'
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await pickTemplate(user, 'quota-pool')
+
+    const quota = await screen.findByRole('combobox', { name: 'Quota' }, find)
+    await waitFor(
+      () => expect(screen.getByRole('option', { name: 'dev-quota' })).toBeTruthy(),
+      find,
+    )
+    // the template has no quota, and webadmin requires one
+    expect((quota as HTMLSelectElement).value).toBe('')
+    const create = screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement
+    expect(create.disabled).toBe(true)
+
+    await user.selectOptions(quota, 'quota-02')
+    await waitFor(() => expect(create.disabled).toBe(false), find)
+    await user.click(create)
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body.vm).toEqual({ quota: { id: 'quota-02' } })
+  })
+
   it('starts from a blank draft every time it opens', async () => {
     // The pages keep the dialog mounted while closed.
     const user = userEvent.setup()
@@ -564,5 +671,29 @@ describe('PoolFormModal (edit)', () => {
 
     expect(bodiesOf('PUT', '/vmpools/pool-02')).toEqual([{ display: { proxy: '' } }])
     expect((await asTest(() => getPool('pool-02'))).display).toBeUndefined()
+  })
+
+  it('shows the General VM fields and the instance type read-only', async () => {
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    const vm = await asTest(() => getVm(pool.vm!.id!))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    const optimizedFor = (await screen.findByRole(
+      'combobox',
+      { name: 'Optimized for' },
+      find,
+    )) as HTMLSelectElement
+    expect(optimizedFor.value).toBe(vm.type ?? 'server')
+    expect(optimizedFor.closest('fieldset')?.disabled).toBe(true)
+    const deleteProtection = screen.getByRole('switch', {
+      name: 'Delete protection',
+    }) as HTMLInputElement
+    expect(deleteProtection.checked).toBe(vm.delete_protected === true)
+    expect(deleteProtection.matches(':disabled')).toBe(true)
+
+    await user.click(screen.getByRole('tab', { name: 'System' }))
+    const instanceType = screen.getByRole('combobox', { name: 'Instance type' })
+    expect(instanceType.closest('fieldset')?.disabled).toBe(true)
   })
 })

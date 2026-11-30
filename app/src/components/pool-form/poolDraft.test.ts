@@ -1,20 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { VmPoolSchema, type VmPool } from '../../api/schemas/pool'
 import { TemplateSchema } from '../../api/schemas/template'
+import { InstanceTypeSchema } from '../../api/schemas/instance-type'
 import {
   BLANK_TEMPLATE_ID,
   blankDraft,
+  dataCenterEnforcesQuota,
   effectiveSpiceProxy,
+  instanceTypeFields,
   newPoolPayload,
   poolAllContentFields,
   poolEditPayload,
   type PoolDraft,
   poolToDraft,
   poolVmBaseDraft,
+  poolVmGeneralFields,
   poolVmOverrides,
   poolVmView,
   spiceProxyError,
   visibleTemplates,
+  withInstanceType,
 } from './poolDraft'
 
 const MiB = 1024 * 1024
@@ -34,6 +39,11 @@ const template = TemplateSchema.parse({
   cpu_shares: '1024',
   custom_properties: { custom_property: [{ name: 'viodiskcache', value: 'writeback' }] },
   large_icon: { id: 'icon-windows' },
+  os: { type: 'windows_2022' },
+  bios: { type: 'q35_secure_boot' },
+  type: 'desktop',
+  delete_protected: 'false',
+  quota: { id: 'quota-01' },
 })
 
 // The template's all_content device flags, as the dialog folds them in.
@@ -628,6 +638,141 @@ describe('blankDraft', () => {
       spiceProxyEnabled: false,
       spiceProxy: '',
       tpmEnabled: false,
+      instanceTypeId: '',
     })
+  })
+})
+
+describe('General VM fields', () => {
+  it('seeds OS, BIOS type, Optimized for, delete protection and quota from the template', () => {
+    expect(poolVmBaseDraft(template)).toMatchObject({
+      osType: 'windows_2022',
+      biosType: 'q35_secure_boot',
+      optimizedFor: 'desktop',
+      deleteProtected: false,
+      quotaId: 'quota-01',
+    })
+  })
+
+  it('falls back to the engine defaults when the read carries none', () => {
+    expect(poolVmGeneralFields({})).toEqual({
+      osType: '',
+      biosType: 'cluster_default',
+      optimizedFor: 'server',
+      deleteProtected: false,
+      quotaId: '',
+    })
+  })
+
+  it('sends each one in vm only when it moved', () => {
+    const { draft, baseline } = seeded({
+      osType: 'rhel_9x64',
+      biosType: 'cluster_default',
+      optimizedFor: 'high_performance',
+      deleteProtected: true,
+      quotaId: 'quota-02',
+    })
+    expect(newPoolPayload(draft, baseline).vm).toEqual({
+      os: { type: 'rhel_9x64' },
+      bios: { type: 'cluster_default' },
+      type: 'high_performance',
+      delete_protected: true,
+      quota: { id: 'quota-02' },
+    })
+    expect(poolVmOverrides(baseline, baseline)).toEqual({})
+  })
+
+  it('never sends an empty OS or quota', () => {
+    const { draft, baseline } = seeded({ osType: '', quotaId: '' })
+    expect(poolVmOverrides(draft, baseline)).toEqual({})
+  })
+
+  it('is never sent on edit', () => {
+    const baseline = poolToDraft({ id: 'pool-01', name: 'dev-pool', size: 5 })
+    const draft = { ...baseline, osType: 'rhel_9x64', deleteProtected: true, quotaId: 'q' }
+    expect(poolEditPayload(draft, baseline)).toEqual({})
+  })
+})
+
+describe('dataCenterEnforcesQuota', () => {
+  it('is true for audit and enforced, false for disabled or unknown', () => {
+    expect(dataCenterEnforcesQuota('enabled')).toBe(true)
+    expect(dataCenterEnforcesQuota('audit')).toBe(true)
+    expect(dataCenterEnforcesQuota('disabled')).toBe(false)
+    expect(dataCenterEnforcesQuota(undefined)).toBe(false)
+  })
+})
+
+describe('instance type', () => {
+  // The mock's Large: string and number scalars mixed.
+  const large = InstanceTypeSchema.parse({
+    id: 'instance-type-large',
+    name: 'Large',
+    memory: `${4096 * MiB}`,
+    memory_policy: { guaranteed: `${2048 * MiB}` },
+    cpu: { topology: { sockets: '2', cores: 2, threads: 1 } },
+    display: { type: 'spice', monitors: 2, smartcard_enabled: 'true' },
+    io: { threads: 2 },
+    custom_cpu_model: 'Skylake-Server',
+  })
+
+  it('reads the hardware fields the engine applies, max defaulting to 4x memory', () => {
+    expect(instanceTypeFields(large)).toEqual({
+      memoryMb: 4096,
+      maxMemoryMb: 16384,
+      guaranteedMemoryMb: 2048,
+      sockets: 2,
+      coresPerSocket: 2,
+      threadsPerCore: 1,
+      monitors: 2,
+      smartcardEnabled: true,
+      ioThreads: 2,
+    })
+  })
+
+  it('refills draft and baseline, so only later edits ride in vm', () => {
+    const { draft, baseline } = seeded({ cpuShares: 2048 })
+    const next = withInstanceType(draft, baseline, 'instance-type-large', large)
+    expect(next.draft).toMatchObject({ memoryMb: 4096, sockets: 2, monitors: 2, cpuShares: 2048 })
+    // the engine applies the instance type itself: its values are not resent
+    expect(newPoolPayload(next.draft, next.baseline)).toMatchObject({
+      instance_type: { id: 'instance-type-large' },
+      vm: { cpu_shares: 2048 },
+    })
+    expect(poolVmOverrides(next.draft, next.baseline)).toEqual({ cpu_shares: 2048 })
+    // a field set back to the template's value differs from the instance
+    // type's, so it rides
+    const reverted = { ...next.draft, memoryMb: 8192, maxMemoryMb: 16384 }
+    expect(poolVmOverrides(reverted, next.baseline)).toMatchObject({ memory: 8192 * MiB })
+    // the CPU model is not an instance-type field the engine applies
+    expect(next.draft.customCpuModel).toBe(baseline.customCpuModel)
+  })
+
+  it('back to Custom keeps the shown values and sends them over the template', () => {
+    const seed = seeded()
+    const typed = withInstanceType(seed.draft, seed.baseline, 'instance-type-large', large)
+    const custom = withInstanceType(typed.draft, typed.baseline, '', template)
+    expect(custom.draft).toMatchObject({ memoryMb: 4096, sockets: 2, instanceTypeId: '' })
+    expect(custom.baseline).toMatchObject({ memoryMb: 8192, sockets: 1 })
+    const payload = newPoolPayload(custom.draft, custom.baseline)
+    expect(payload).not.toHaveProperty('instance_type')
+    expect(payload.vm).toMatchObject({
+      memory: 4096 * MiB,
+      cpu: { topology: { sockets: 2, cores: 2, threads: 1 } },
+      // the template has two monitors too, so they do not ride
+      display: { smartcard_enabled: true },
+      io: { threads: 2 },
+    })
+    expect(payload.vm).not.toHaveProperty('display.monitors')
+  })
+
+  it('is read back from the pool on edit and never sent on PUT', () => {
+    const baseline = poolToDraft({
+      id: 'pool-01',
+      name: 'dev-pool',
+      instance_type: { id: 'instance-type-small' },
+    })
+    expect(baseline.instanceTypeId).toBe('instance-type-small')
+    expect(poolEditPayload({ ...baseline, instanceTypeId: '' }, baseline)).toEqual({})
   })
 })

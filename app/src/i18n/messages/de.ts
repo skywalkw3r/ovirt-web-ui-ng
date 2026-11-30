@@ -2465,6 +2465,17 @@ export const de: LocaleCatalog = {
     'Geben Sie die Adresse des SPICE-Proxys ein oder schalten Sie das Überschreiben aus.',
   'poolForm.spiceProxy.error.format':
     'Geben Sie die Adresse als [Protokoll://]Host[:Port] ein, zum Beispiel http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Instanztyp',
+  'poolForm.instanceType.custom': 'Benutzerdefiniert',
+  'poolForm.instanceType.hint':
+    'Ein Instanztyp setzt Arbeitsspeicher, CPUs, Monitore, Smartcard und IO-Threads. Was Sie danach ändern, überschreibt ihn.',
+  'fieldHelp.pool.instanceType':
+    'Ein vordefiniertes Hardwareprofil. Die Pool-VMs erhalten dessen Arbeitsspeicher, CPU-Topologie, Monitore, Smartcard und IO-Threads statt der Werte der Vorlage. Benutzerdefiniert behält die Werte der Vorlage.',
+  'poolForm.quota': 'Kontingent',
+  'poolForm.quota.placeholder': 'Kontingent auswählen',
+  'fieldHelp.pool.quota':
+    'Das Kontingent, aus dem die Pool-VMs CPU, Arbeitsspeicher und Speicher verbrauchen. Wird nur angezeigt, wenn das Rechenzentrum Kontingente erzwingt.',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',

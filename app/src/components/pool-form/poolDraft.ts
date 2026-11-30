@@ -68,6 +68,49 @@ export interface PoolFields {
   // PUT, and an empty string clears it, so it stays editable in edit.
   spiceProxyEnabled: boolean
   spiceProxy: string
+  // The pool-level instance_type ('' = Custom: none). Create only.
+  instanceTypeId: string
+}
+
+// The General-tab VM fields: VmBase fields the pool's `vm` sub-element carries
+// (VmBaseMapper maps os.type, bios.type, type, delete_protected and quota),
+// seeded from the template like the other VM tabs. Not part of VmBaseDraft:
+// Edit VM keeps its own copies of the first four in EditVmDraft.
+export interface PoolVmGeneralFields {
+  osType: string
+  // 'cluster_default' follows the cluster's chipset/firmware
+  biosType: string
+  // 'desktop' | 'server' | 'high_performance'
+  optimizedFor: string
+  deleteProtected: boolean
+  // '' = the template has none
+  quotaId: string
+}
+
+// The read-model fields PoolVmGeneralFields come from (a template or a VM read).
+export interface PoolVmGeneralRead {
+  os?: { type?: string }
+  bios?: { type?: string }
+  type?: string
+  delete_protected?: boolean
+  quota?: { id?: string }
+}
+
+export function poolVmGeneralFields(source: PoolVmGeneralRead): PoolVmGeneralFields {
+  return {
+    osType: source.os?.type ?? '',
+    biosType: source.bios?.type ?? 'cluster_default',
+    optimizedFor: source.type ?? 'server',
+    deleteProtected: source.delete_protected ?? false,
+    quotaId: source.quota?.id ?? '',
+  }
+}
+
+// Quota enforcement modes in which a VM consumes a quota (DataCenter
+// quota_mode). Webadmin shows the quota picker whenever enforcement is not
+// DISABLED, audit included, and then requires a quota.
+export function dataCenterEnforcesQuota(quotaMode: string | undefined): boolean {
+  return quotaMode === 'enabled' || quotaMode === 'audit'
 }
 
 // The flat, always-defined draft the modal owns: the pool's own fields plus
@@ -100,7 +143,8 @@ export interface PoolFields {
 // tpm_enabled, and POST /vmpools reads it at pool level (BackendVmPoolsResource
 // .add: an absent tpm_enabled gives the members the template's device). PUT
 // does not read it, so in edit it is shown read-only like the other VM tabs.
-export interface PoolDraft extends PoolFields, VmBaseDraft, TpmFields, DeviceLoadFields {}
+export interface PoolDraft
+  extends PoolFields, VmBaseDraft, TpmFields, DeviceLoadFields, PoolVmGeneralFields {}
 
 // The device flags the dialog folds in from an all_content read: the template's
 // (create) or the pool VM's (edit). Both reads carry tpm_enabled.
@@ -116,32 +160,92 @@ export function poolAllContentFields(
   return { ...allContentDeviceFields(devices), tpmEnabled: devices?.tpmEnabled ?? false }
 }
 
+// Everything a pool's VM configuration seeds: the VmBase slice the shared tabs
+// edit plus the General-tab VM fields.
+export type PoolVmSeed = VmBaseDraft & TpmFields & DeviceLoadFields & PoolVmGeneralFields
+
 // A read whose max is absent or 0 shows webadmin's 4x default, so the System
 // section never presents "max 0" (max is only sent when the user changes it).
 function withMaxDefault(base: VmBaseDraft): VmBaseDraft {
   return base.maxMemoryMb > 0 ? base : { ...base, maxMemoryMb: base.memoryMb * MAX_MEMORY_RATIO }
 }
 
-// The VmBase slice of a pool draft, read from a template (create: the base the
-// engine maps `vm` over) or from a pool VM (edit: the read-only view). The
+// The VM configuration of a pool draft, read from a template (create: the base
+// the engine maps `vm` over) or from a pool VM (edit: the read-only view). The
 // device flags (and the TPM) are placeholders until the entity's all_content
 // read is folded in with poolAllContentFields.
-export function poolVmBaseDraft(
-  source: VmBaseRead,
-  iconId = '',
-): VmBaseDraft & TpmFields & DeviceLoadFields {
-  return { ...withMaxDefault(vmBaseToDraft(source, iconId)), ...poolAllContentFields(undefined) }
+export function poolVmBaseDraft(source: VmBaseRead & PoolVmGeneralRead, iconId = ''): PoolVmSeed {
+  return {
+    ...withMaxDefault(vmBaseToDraft(source, iconId)),
+    ...poolAllContentFields(undefined),
+    ...poolVmGeneralFields(source),
+  }
 }
 
 // Edit mode's read-only view of the pool's VM configuration: the `vm` of the
 // pool's all_content read (getPoolAllContent), which carries the device flags
 // itself (TPM included), so the view is complete (devicesLoaded) as soon as
 // the read lands.
-export function poolVmView(vm: PoolVm): VmBaseDraft & TpmFields & DeviceLoadFields {
+export function poolVmView(vm: PoolVm): PoolVmSeed {
   const iconId = (vm as { large_icon?: { id?: string } }).large_icon?.id ?? ''
   return {
     ...poolVmBaseDraft(vm, iconId),
     ...poolAllContentFields(allContentDevicesOf(vm)),
+  }
+}
+
+// ── Instance type ───────────────────────────────────────────────────────────
+//
+// POST /vmpools with a pool-level instance_type applies the instance type's
+// hardware over the template before `vm` is mapped (BackendVmPoolsResource
+// .mapToVM → VmMapper.map(InstanceType, VmStatic) → doMapVmBaseHwPartToVmStatic,
+// ovirt-engine master). Of what that copies, these are the fields the dialog
+// shows: memory, maximum memory, guaranteed memory (min allocated), the CPU
+// topology, monitors, smartcard and IO threads. (It also copies HA priority,
+// auto-startup, USB policy, migration support and the boot sequence, which the
+// dialog does not offer or locks to the template.) Picking an instance type
+// refills these fields in the draft, as webadmin's InstanceTypeManager does,
+// and overlays them on the BASELINE too, because the instance type, not the
+// template, is then what `vm` is mapped over.
+export const INSTANCE_TYPE_KEYS = [
+  'memoryMb',
+  'maxMemoryMb',
+  'guaranteedMemoryMb',
+  'sockets',
+  'coresPerSocket',
+  'threadsPerCore',
+  'monitors',
+  'smartcardEnabled',
+  'ioThreads',
+] as const
+
+export type InstanceTypeFields = Pick<VmBaseDraft, (typeof INSTANCE_TYPE_KEYS)[number]>
+
+// The instance-type fields of a read (an instance type, or the template when
+// going back to Custom), with the same defaults the seed applies.
+export function instanceTypeFields(source: VmBaseRead): InstanceTypeFields {
+  const base = withMaxDefault(vmBaseToDraft(source))
+  const fields: Partial<InstanceTypeFields> = {}
+  for (const key of INSTANCE_TYPE_KEYS) (fields as Record<string, unknown>)[key] = base[key]
+  return fields as InstanceTypeFields
+}
+
+// Draft and baseline after choosing `instanceTypeId`. With an instance type
+// (`instanceType`, its read), both take its fields: the draft shows what the
+// pool VMs get, and the baseline is what the engine builds before `vm`. Back
+// to Custom ('' and `template`, the template read), the baseline takes the
+// template's fields again and the draft keeps what it shows, so those values
+// ride in `vm` where they differ from the template.
+export function withInstanceType(
+  draft: PoolDraft,
+  baseline: PoolDraft,
+  instanceTypeId: string,
+  source: VmBaseRead,
+): { draft: PoolDraft; baseline: PoolDraft } {
+  const fields = instanceTypeFields(source)
+  return {
+    draft: { ...draft, ...(instanceTypeId !== '' ? fields : {}), instanceTypeId },
+    baseline: { ...baseline, ...fields, instanceTypeId },
   }
 }
 
@@ -164,6 +268,7 @@ function poolFieldsOf(pool: VmPool): PoolFields {
     // VmPoolMapper sets display.proxy only when the pool has one.
     spiceProxyEnabled: (pool.display?.proxy ?? '') !== '',
     spiceProxy: pool.display?.proxy ?? '',
+    instanceTypeId: pool.instance_type?.id ?? '',
   }
 }
 
@@ -193,6 +298,7 @@ export function blankDraft(): PoolDraft {
     autoStorageSelect: false,
     spiceProxyEnabled: false,
     spiceProxy: '',
+    instanceTypeId: '',
   }
 }
 
@@ -260,13 +366,36 @@ function devicesRead(draft: PoolDraft, baseline: PoolDraft): boolean {
   return draft.devicesLoaded && baseline.devicesLoaded
 }
 
-// The `vm` sub-element of POST /vmpools: the VmBase fields that moved from the
-// template, without the keys the pool add ignores. {} when nothing moved.
+// The General-tab VM fields that moved from the template, added to `payload`.
+// An empty OS or quota is never sent: the seed is '' only when the template
+// carries none, and the pickers cannot choose ''.
+function applyPoolVmGeneralChanges(
+  payload: Record<string, unknown>,
+  draft: PoolVmGeneralFields,
+  baseline: PoolVmGeneralFields,
+): void {
+  if (draft.osType !== '' && draft.osType !== baseline.osType) {
+    payload.os = { type: draft.osType }
+  }
+  if (draft.biosType !== baseline.biosType) payload.bios = { type: draft.biosType }
+  if (draft.optimizedFor !== baseline.optimizedFor) payload.type = draft.optimizedFor
+  if (draft.deleteProtected !== baseline.deleteProtected) {
+    payload.delete_protected = draft.deleteProtected
+  }
+  if (draft.quotaId !== '' && draft.quotaId !== baseline.quotaId) {
+    payload.quota = { id: draft.quotaId }
+  }
+}
+
+// The `vm` sub-element of POST /vmpools: the VM fields that moved from the
+// baseline (the template, with the instance type's hardware over it when one
+// is chosen), without the keys the pool add ignores. {} when nothing moved.
 export function poolVmOverrides(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
   const overrides = vmBaseChangedPayload(draft, baseline, {
     devicesRead: devicesRead(draft, baseline),
   })
   for (const key of VM_KEYS_NOT_READ_BY_POOL_ADD) delete overrides[key]
+  applyPoolVmGeneralChanges(overrides, draft, baseline)
   return overrides
 }
 
@@ -284,7 +413,8 @@ export interface NewPoolPayloadOptions {
 // soundcard_enabled, which add() reads instead of the template's device, and
 // the TPM toggle to the pool-level tpm_enabled: sent only when the gated value
 // differs from the template's device (absent, the members inherit it). The
-// SPICE proxy override rides as the pool-level display.proxy when set.
+// SPICE proxy override rides as the pool-level display.proxy when set, and a
+// chosen instance type as the pool-level instance_type.
 export function newPoolPayload(
   draft: PoolDraft,
   baseline: PoolDraft,
@@ -303,6 +433,7 @@ export function newPoolPayload(
     prestarted_vms: Number(draft.prestartedVms),
     max_user_vms: Number(draft.maxUserVms),
   }
+  if (draft.instanceTypeId !== '') payload.instance_type = { id: draft.instanceTypeId }
   if (devicesRead(draft, baseline) && draft.soundcardEnabled !== baseline.soundcardEnabled) {
     payload.soundcard_enabled = draft.soundcardEnabled
   }

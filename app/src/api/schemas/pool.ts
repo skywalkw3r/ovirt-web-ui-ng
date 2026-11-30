@@ -60,6 +60,10 @@ export const VmPoolSchema = z.looseObject({
   // Whether new member VMs follow the template's latest version (set from the
   // pool VM on the same populate as `vm`). JSON string on the live engine.
   use_latest_template_version: z.union([z.boolean(), z.stringbool()]).optional(),
+  // The instance type the pool was created with (POST /vmpools instance_type),
+  // read back from the pool VM's instance type id (BackendVmPoolsResource
+  // populate). Absent when the pool was created without one ("Custom").
+  instance_type: z.looseObject({ id: z.string().optional() }).optional(),
   // The pool's source template: deprecatedPopulate sets it to the pool VM's
   // template (vmtGuid) as a bare { id } link whenever the pool has VMs, so the
   // name is resolved client-side. Absent on an empty pool.

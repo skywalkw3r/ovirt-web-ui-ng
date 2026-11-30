@@ -2380,6 +2380,17 @@ export const ko: LocaleCatalog = {
   'poolForm.spiceProxy.error.required': 'SPICE 프록시 주소를 입력하거나 재정의를 끄세요.',
   'poolForm.spiceProxy.error.format':
     '주소를 [프로토콜://]호스트[:포트] 형식으로 입력하세요(예: http://proxy.example.com:3128).',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': '인스턴스 유형',
+  'poolForm.instanceType.custom': '사용자 지정',
+  'poolForm.instanceType.hint':
+    '인스턴스 유형을 선택하면 메모리, CPU, 모니터, 스마트카드, IO 스레드가 해당 유형에서 설정됩니다. 이후에 변경한 값이 이를 덮어씁니다.',
+  'fieldHelp.pool.instanceType':
+    '미리 정의된 하드웨어 프로필입니다. 풀 VM은 템플릿 값 대신 이 프로필의 메모리, CPU 토폴로지, 모니터, 스마트카드, IO 스레드를 사용합니다. 사용자 지정은 템플릿 값을 유지합니다.',
+  'poolForm.quota': '할당량',
+  'poolForm.quota.placeholder': '할당량 선택',
+  'fieldHelp.pool.quota':
+    '풀 VM이 CPU, 메모리, 스토리지를 사용하는 할당량입니다. 데이터 센터에서 할당량을 적용하는 경우에만 표시됩니다.',
   'clusters.remove.confirm.title': '{name}을(를) 제거하시겠습니까?',
   'clusters.remove.confirm.body': '클러스터가 영구적으로 제거됩니다. 실행 취소할 수 없습니다.',
   'clusters.remove.confirm.typeLabel': '확인하려면 "{name}" 입력',

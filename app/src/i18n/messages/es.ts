@@ -2453,6 +2453,17 @@ export const es: LocaleCatalog = {
     'Introduzca la dirección del proxy de SPICE o desactive la anulación.',
   'poolForm.spiceProxy.error.format':
     'Introduzca la dirección como [protocolo://]host[:puerto], por ejemplo http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Tipo de instancia',
+  'poolForm.instanceType.custom': 'Personalizado',
+  'poolForm.instanceType.hint':
+    'Al elegir un tipo de instancia, la memoria, las CPU, los monitores, la tarjeta inteligente y los subprocesos de E/S se toman de él. Lo que cambie después lo sobrescribe.',
+  'fieldHelp.pool.instanceType':
+    'Un perfil de hardware predefinido. Las VMs del pool reciben su memoria, topología de CPU, monitores, tarjeta inteligente y subprocesos de E/S en lugar de los de la plantilla. Personalizado conserva los de la plantilla.',
+  'poolForm.quota': 'Cuota',
+  'poolForm.quota.placeholder': 'Seleccione una cuota',
+  'fieldHelp.pool.quota':
+    'La cuota de la que las VMs del pool consumen CPU, memoria y almacenamiento. Solo se muestra cuando el centro de datos aplica cuotas.',
   'clusters.remove.confirm.title': '¿Eliminar {name}?',
   'clusters.remove.confirm.body':
     'El clúster se eliminará de forma permanente. Esto no se puede deshacer.',

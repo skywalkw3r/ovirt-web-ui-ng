@@ -1010,6 +1010,8 @@ interface MockVmPool {
   // The SPICE proxy override (VmPoolMapper: present only when the pool has a
   // non-blank proxy).
   display?: { proxy?: string }
+  // the pool-level instance type POST /vmpools applied (read back as a link)
+  instance_type?: { id?: string }
 }
 
 interface MockUser {
@@ -11484,6 +11486,34 @@ function applyPoolSpiceProxy(pool: MockVmPool, body: { display?: { proxy?: unkno
 // never calls IconHelper); a catalog { id } still maps.
 const POOL_VM_IGNORED_KEYS = ['usb', 'virtio_scsi', 'soundcard_enabled']
 
+// The instance type's hardware a pool-level instance_type applies over the
+// template before `vm` (BackendVmPoolsResource.mapToVM → VmMapper
+// .doMapVmBaseHwPartToVmStatic): memory, max and guaranteed memory, the CPU
+// topology, monitors, smartcard, IO threads and the HA priority. Graphics,
+// devices and the CPU model stay the template's.
+function applyInstanceTypeHardware(config: Record<string, unknown>, it: MockInstanceType): void {
+  const hardware: Record<string, unknown> = {}
+  if (it.memory !== undefined) hardware.memory = it.memory
+  const memoryPolicy: Record<string, unknown> = {}
+  if (it.memory_policy?.max !== undefined) memoryPolicy.max = it.memory_policy.max
+  if (it.memory_policy?.guaranteed !== undefined) {
+    memoryPolicy.guaranteed = it.memory_policy.guaranteed
+  }
+  if (Object.keys(memoryPolicy).length > 0) hardware.memory_policy = memoryPolicy
+  if (it.cpu?.topology !== undefined) hardware.cpu = { topology: it.cpu.topology }
+  const display: Record<string, unknown> = {}
+  if (it.display?.monitors !== undefined) display.monitors = it.display.monitors
+  if (it.display?.smartcard_enabled !== undefined) {
+    display.smartcard_enabled = it.display.smartcard_enabled
+  }
+  if (Object.keys(display).length > 0) hardware.display = display
+  if (it.io !== undefined) hardware.io = it.io
+  if (it.high_availability?.priority !== undefined) {
+    hardware.high_availability = { priority: it.high_availability.priority }
+  }
+  mergeEntity(config, structuredClone(hardware))
+}
+
 // Add `count` member VMs to `pool`, each a down copy of `config` (the pool's
 // VM configuration), with a TPM device when `withTpm`. Named like the engine's
 // NameForVmInPoolGenerator (<pool>-<n>), skipping names already taken. Returns
@@ -11526,7 +11556,9 @@ function addPoolMembers(
 // cluster.{id|name} and template.{id|name}; an unknown template 404s. The
 // engine builds the pool's VMs from the template's configuration with the `vm`
 // sub-element mapped over it (VmPoolMapper → VmMapper), so the mock does the
-// same: the template's VmBase keys, then `vm` merged key by key, minus the
+// same: the template's VmBase keys (and quota link), a pool-level
+// instance_type's hardware over them (applyInstanceTypeHardware; an unknown
+// instance type 404s), then `vm` merged key by key, minus the
 // keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS); a pool-level
 // soundcard_enabled sets the sound card, and a pool-level tpm_enabled the TPM
 // device (absent: the template's); a pool-level display.proxy sets the SPICE
@@ -11550,6 +11582,7 @@ function addPool(body: unknown): unknown {
     tpm_enabled?: boolean
     auto_storage_select?: boolean
     display?: { proxy?: string }
+    instance_type?: { id?: string; name?: string }
     vm?: Record<string, unknown>
   }
   if (!spec.name) {
@@ -11571,15 +11604,39 @@ function addPool(body: unknown): unknown {
       '',
   )
 
-  // The template's VmBase configuration, then the `vm` overrides on top.
+  // A pool-level instance type, by id or name; an unknown one 404s, as the
+  // engine's loadInstanceType lookup does.
+  let instanceType: MockInstanceType | undefined
+  if (spec.instance_type !== undefined) {
+    const ref = spec.instance_type
+    if (!ref.id && !ref.name) {
+      throw new ApiError(400, 'Incomplete parameters', 'InstanceType [id|name] required for add')
+    }
+    instanceType = instanceTypes.find((it) => (ref.id ? it.id === ref.id : it.name === ref.name))
+    if (!instanceType) {
+      throw new ApiError(
+        404,
+        'Not Found',
+        `no instance type with ${ref.id ? `id ${ref.id}` : `name ${ref.name}`}`,
+      )
+    }
+  }
+
+  // The template's VmBase configuration (with its quota link), the instance
+  // type's hardware over it, then the `vm` overrides on top.
+  const templateRecord = template as unknown as Record<string, unknown>
   const config: Record<string, unknown> = structuredClone(
     Object.fromEntries(
-      TEMPLATE_INHERITED_VM_KEYS.flatMap((key) => {
-        const value = (template as unknown as Record<string, unknown>)[key]
+      [...TEMPLATE_INHERITED_VM_KEYS, 'quota'].flatMap((key) => {
+        const value = templateRecord[key]
         return key !== 'cluster' && value !== undefined ? [[key, value]] : []
       }),
     ),
   )
+  if (instanceType) {
+    applyInstanceTypeHardware(config, instanceType)
+    config.instance_type = { id: instanceType.id }
+  }
   const overrides = Object.fromEntries(
     Object.entries(spec.vm ?? {}).filter(([key]) => !POOL_VM_IGNORED_KEYS.includes(key)),
   )
@@ -11606,6 +11663,7 @@ function addPool(body: unknown): unknown {
     template: { id: template.id, name: template.name },
     ...(spec.soundcard_enabled !== undefined ? { soundcard_enabled: spec.soundcard_enabled } : {}),
     ...(spec.tpm_enabled !== undefined ? { tpm_enabled: spec.tpm_enabled } : {}),
+    ...(instanceType ? { instance_type: { id: instanceType.id } } : {}),
   }
   applyPoolSpiceProxy(pool, spec)
   const withTpm = spec.tpm_enabled ?? tpmDevices.has(template.id)
@@ -11650,9 +11708,9 @@ function updatePool(id: string, body: unknown): unknown {
     throw new ApiError(409, 'Operation Failed', 'Cannot decrease the number of VMs in the pool')
   }
   // name/type/stateful/auto_storage_select only reach here when unchanged
-  // (the guards above reject a diff); cluster has no guard and vm is never
-  // read on PUT, so strip them all so a stray patch can never rewrite an
-  // edit-locked field. Everything
+  // (the guards above reject a diff); cluster has no guard and vm and
+  // instance_type are never read on PUT, so strip them all so a stray patch
+  // can never rewrite an edit-locked field. Everything
   // else (description, comment, size, prestarted_vms, max_user_vms)
   // shallow-merges.
   const {
@@ -11663,6 +11721,7 @@ function updatePool(id: string, body: unknown): unknown {
     cluster: _cluster,
     vm: _vm,
     display: _display,
+    instance_type: _instanceType,
     ...mutable
   } = patch
   const grownBy = patch.size !== undefined ? Number(patch.size) - Number(pool.size ?? 0) : 0
