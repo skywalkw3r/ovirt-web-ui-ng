@@ -24,6 +24,7 @@ import { buildFenceAgentPayload } from '../../api/resources/hosts'
 import type { FenceAgent } from '../../api/schemas/fence-agent'
 import { useCreateFenceAgent, useUpdateFenceAgent } from '../../hooks/useHostMutations'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import {
   blankFenceAgentDraft,
   blankOptionRow,
@@ -58,14 +59,27 @@ export function FenceAgentModal({
   const [draft, setDraft] = useState<FenceAgentDraft>(() =>
     agent ? fenceAgentToDraft(agent) : blankFenceAgentDraft(),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'fence-agent-modal-title',
+  })
   // Re-seed when the modal is pointed at a different agent (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker — mirrors
   // AffinityGroupModal.
   const [seededId, setSeededId] = useState(agent?.id)
-  if (seededId !== agent?.id) {
+  if (seededId !== agent?.id || lifecycle.opened) {
     setSeededId(agent?.id)
-    setDraft(agent ? fenceAgentToDraft(agent) : blankFenceAgentDraft())
+    const seeded = agent ? fenceAgentToDraft(agent) : blankFenceAgentDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof FenceAgentDraft>(key: K, value: FenceAgentDraft[K]) => {
@@ -112,7 +126,7 @@ export function FenceAgentModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="fence-agent-modal-title"
       aria-describedby="fence-agent-modal-body"
     >
@@ -325,10 +339,11 @@ export function FenceAgentModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

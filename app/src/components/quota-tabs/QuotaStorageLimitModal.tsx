@@ -20,6 +20,7 @@ import {
   useUpdateQuotaStorageLimit,
 } from '../../hooks/useQuotaMutations'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import {
   blankStorageLimitDraft,
   buildStorageLimitPayload,
@@ -55,10 +56,23 @@ export function QuotaStorageLimitModal({
   const [draft, setDraft] = useState<StorageLimitDraft>(() =>
     limit ? storageLimitToDraft(limit) : blankStorageLimitDraft(),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'quota-storage-limit-title',
+  })
   const [seededId, setSeededId] = useState(limit?.id)
-  if (seededId !== limit?.id) {
+  if (seededId !== limit?.id || lifecycle.opened) {
     setSeededId(limit?.id)
-    setDraft(limit ? storageLimitToDraft(limit) : blankStorageLimitDraft())
+    const seeded = limit ? storageLimitToDraft(limit) : blankStorageLimitDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof StorageLimitDraft>(key: K, value: StorageLimitDraft[K]) => {
@@ -91,7 +105,7 @@ export function QuotaStorageLimitModal({
     <Modal
       variant="small"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="quota-storage-limit-title"
       aria-describedby="quota-storage-limit-body"
     >
@@ -154,10 +168,11 @@ export function QuotaStorageLimitModal({
         <Button variant="primary" onClick={save} isLoading={pending} isDisabled={saveDisabled}>
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

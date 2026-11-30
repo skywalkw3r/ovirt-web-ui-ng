@@ -48,6 +48,7 @@ import {
 } from './networkDraft'
 import { dataCenterKeys } from '../../hooks/useAdminResources'
 import { providerKeys } from '../../hooks/useParityResources'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 
 // The Create/Edit logical network modal. Owns a single flat draft — seeded from
 // the network's read model in edit mode, blank defaults in create mode. Save
@@ -95,13 +96,28 @@ export function NetworkFormModal({
   // the whole chain (the create mutation settles before the attaches do).
   const [applying, setApplying] = useState(false)
 
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft. A ticked cluster in the attach grid is an edit too.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty:
+      draftChanged(draft, baseline) ||
+      clusterChoices.some((choice) => choice.attach || choice.required),
+    onClose,
+    labelId: 'network-form-title',
+  })
   // Re-seed when the modal is pointed at a different network (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(network?.id)
-  if (seededId !== network?.id) {
+  if (seededId !== network?.id || lifecycle.opened) {
     setSeededId(network?.id)
-    setDraft(network ? networkToDraft(network) : blankDraft())
+    const seeded = network ? networkToDraft(network) : blankDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
     setClusterChoices([])
   }
 
@@ -334,7 +350,7 @@ export function NetworkFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="network-form-title"
       aria-describedby="network-form-body"
     >
@@ -934,10 +950,11 @@ export function NetworkFormModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

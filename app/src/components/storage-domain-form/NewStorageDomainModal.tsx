@@ -27,6 +27,7 @@ import { useCreateStorageDomain } from '../../hooks/useStorageDomainMutations'
 import type { MessageId } from '../../i18n/messages/en'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { ConfirmModal } from '../ConfirmModal'
 import { SanStorageSection, type LunVgDataLoss } from './SanStorageSection'
 import { DriverOptionsEditor } from './DriverOptionsEditor'
@@ -465,6 +466,24 @@ export function NewStorageDomainModal({
     onClose()
   }
 
+  // Ask before a cancel discards a dirty draft, and start from the seeded
+  // draft on every open: a cancelled New domain must not come back on the
+  // next one. The sections inside the modal body remount on open on their own.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, seededDraft()) || selectedLuns.length > 0,
+    onClose: close,
+    labelId: 'storage-domain-form-title',
+  })
+  if (lifecycle.opened) {
+    setDraft(seededDraft())
+    setConnectionExpanded(false)
+    setAdvancedExpanded(false)
+    setVgDataLoss([])
+    setSelectedLuns([])
+    setConfirmingVgLoss(false)
+  }
+
   // The advanced thresholds/flags are identical across storage types — the NFS
   // path folds them onto the payload; the block path onto the block spec. Only
   // ride a threshold when it differs from the engine default, and backup only
@@ -636,7 +655,7 @@ export function NewStorageDomainModal({
       <Modal
         variant="medium"
         isOpen={isOpen}
-        onClose={close}
+        onClose={lifecycle.requestClose}
         aria-labelledby="storage-domain-form-title"
         aria-describedby="storage-domain-form-body"
       >
@@ -1310,10 +1329,11 @@ export function NewStorageDomainModal({
           >
             {t('common.action.save')}
           </Button>
-          <Button variant="secondary" onClick={close} isDisabled={pending}>
+          <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
             {t('common.action.cancel')}
           </Button>
         </ModalFooter>
+        {lifecycle.discardConfirm}
       </Modal>
 
       {/* Data-loss gate for block domains whose selected LUNs are still carved

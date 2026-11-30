@@ -19,6 +19,7 @@ import {
 import { FormattedMessage } from 'react-intl'
 import type { DataCenterQos } from '../../api/resources/datacenters'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import type { MessageId } from '../../i18n/messages/en'
 import {
   useCreateDataCenterQos,
@@ -73,6 +74,21 @@ export function DataCenterQosFormModal({
   const [draft, setDraft] = useState<QosDraft>(() =>
     qos ? qosToDraft(qos) : blankDraft(type ?? 'network'),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open (should a caller keep the modal mounted), and ask
+  // before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'qos-form-title',
+  })
+  if (lifecycle.opened) {
+    const seeded = qos ? qosToDraft(qos) : blankDraft(type ?? 'network')
+    setBaseline(seeded)
+    setDraft(seeded)
+  }
 
   const set = <K extends keyof QosDraft>(key: K, value: QosDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -134,7 +150,7 @@ export function DataCenterQosFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="qos-form-title"
       aria-describedby="qos-form-body"
     >
@@ -246,10 +262,11 @@ export function DataCenterQosFormModal({
         <Button variant="primary" onClick={save} isLoading={pending} isDisabled={pending || !valid}>
           <FormattedMessage id="common.action.save" />
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           <FormattedMessage id="common.action.cancel" />
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

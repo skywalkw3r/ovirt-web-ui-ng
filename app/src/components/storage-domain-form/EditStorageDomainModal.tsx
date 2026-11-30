@@ -19,6 +19,7 @@ import type { StorageDomain } from '../../api/schemas/storage-domain'
 import type { StorageDomainEditBody } from '../../api/resources/storageDomains'
 import { useUpdateStorageDomain } from '../../hooks/useStorageDomainMutations'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 
 // Engine defaults for the advanced thresholds — shared with the New Storage
 // Domain modal (webadmin StorageConstants). The edit modal seeds from the
@@ -88,6 +89,21 @@ export function EditStorageDomainModal({
 }) {
   const t = useT()
   const [draft, setDraft] = useState<EditDraft>(() => draftFrom(domain))
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open (should a caller keep the modal mounted), and ask
+  // before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'edit-storage-domain-title',
+  })
+  if (lifecycle.opened) {
+    const seeded = draftFrom(domain)
+    setBaseline(seeded)
+    setDraft(seeded)
+  }
 
   const set = <K extends keyof EditDraft>(key: K, value: EditDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -181,7 +197,7 @@ export function EditStorageDomainModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="edit-storage-domain-title"
       aria-describedby="edit-storage-domain-body"
     >
@@ -326,10 +342,11 @@ export function EditStorageDomainModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

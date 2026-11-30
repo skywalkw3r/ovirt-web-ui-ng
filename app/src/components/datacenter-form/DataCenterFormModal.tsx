@@ -21,6 +21,7 @@ import { useMacPools } from '../../hooks/useMacPools'
 import type { MessageId } from '../../i18n/messages/en'
 import { useT } from '../../i18n/useT'
 import { useGuideMeLauncher } from '../guide-me/guideMeContext'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import {
   QUOTA_MODE_OPTIONS,
   VERSION_OPTIONS,
@@ -58,13 +59,26 @@ export function DataCenterFormModal({
   const [draft, setDraft] = useState<DataCenterDraft>(() =>
     dataCenter ? dataCenterToDraft(dataCenter) : blankDraft(),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'datacenter-form-title',
+  })
   // Re-seed when the modal is pointed at a different data center (or flips
   // between create and edit). Tracking the id we last seeded from and resetting
   // during render keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(dataCenter?.id)
-  if (seededId !== dataCenter?.id) {
+  if (seededId !== dataCenter?.id || lifecycle.opened) {
     setSeededId(dataCenter?.id)
-    setDraft(dataCenter ? dataCenterToDraft(dataCenter) : blankDraft())
+    const seeded = dataCenter ? dataCenterToDraft(dataCenter) : blankDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof DataCenterDraft>(key: K, value: DataCenterDraft[K]) => {
@@ -101,7 +115,7 @@ export function DataCenterFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="datacenter-form-title"
       aria-describedby="datacenter-form-body"
     >
@@ -240,10 +254,11 @@ export function DataCenterFormModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }
