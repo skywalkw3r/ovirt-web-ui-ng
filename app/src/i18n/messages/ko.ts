@@ -2391,6 +2391,20 @@ export const ko: LocaleCatalog = {
   'poolForm.quota.placeholder': '할당량 선택',
   'fieldHelp.pool.quota':
     '풀 VM이 CPU, 메모리, 스토리지를 사용하는 할당량입니다. 데이터 센터에서 할당량을 적용하는 경우에만 표시됩니다.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': '템플릿 버전',
+  'poolForm.templateVersion.latest': '최신 버전',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': '버전 {number}',
+  'poolForm.templateVersion.moveNote': '저장하면 풀의 기존 VM이 이 버전으로 이동합니다.',
+  'poolForm.seal': '봉인',
+  'poolForm.seal.checkboxLabel': '풀이 만드는 VM 봉인 (Linux 전용)',
+  'poolForm.seal.editNote': '이번 저장으로 풀에 추가되는 VM에만 적용됩니다.',
+  'poolForm.seal.windows': 'Windows VM에는 봉인을 사용할 수 없습니다.',
+  'fieldHelp.pool.templateVersion':
+    '풀의 VM을 만드는 데 사용하는 템플릿 버전입니다. 최신 버전을 선택하면 VM이 가장 새로운 버전을 따르며, 다음 시작 시 새 버전을 적용합니다. 상태 저장 풀에는 최신 버전이 제공되지 않습니다.',
+  'fieldHelp.pool.seal':
+    '풀이 만드는 각 VM에서 머신별 데이터(SSH 호스트 키, 네트워크 구성, 로그)를 제거하여 모든 VM이 새 ID를 갖도록 합니다. Linux 전용.',
   'clusters.remove.confirm.title': '{name}을(를) 제거하시겠습니까?',
   'clusters.remove.confirm.body': '클러스터가 영구적으로 제거됩니다. 실행 취소할 수 없습니다.',
   'clusters.remove.confirm.typeLabel': '확인하려면 "{name}" 입력',

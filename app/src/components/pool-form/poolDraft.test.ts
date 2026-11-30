@@ -8,6 +8,7 @@ import {
   dataCenterEnforcesQuota,
   effectiveSpiceProxy,
   instanceTypeFields,
+  LATEST_TEMPLATE_VERSION,
   newPoolPayload,
   poolAllContentFields,
   poolEditPayload,
@@ -18,6 +19,11 @@ import {
   poolVmOverrides,
   poolVmView,
   spiceProxyError,
+  templateVersionChanged,
+  templateVersionFields,
+  templateVersionNumber,
+  templateVersions,
+  templateVersionValue,
   visibleTemplates,
   withInstanceType,
 } from './poolDraft'
@@ -66,9 +72,57 @@ function seeded(overrides: Partial<PoolDraft> = {}): { draft: PoolDraft; baselin
     name: 'qa-pool',
     clusterId: 'cluster-01',
     templateId: 'tpl-02',
+    templateVersionId: 'tpl-02',
   }
   return { baseline, draft: { ...baseline, ...overrides } }
 }
+
+// A version chain as the live list carries it (version_number already
+// coerced): rocky-9 versions 1-3, listed out of order, plus a lone template
+// and Blank.
+const chain = [
+  { id: 'tpl-00', name: 'Blank', version: { version_number: 1 } },
+  {
+    id: 'r2',
+    name: 'rocky-9',
+    version: { version_name: 'hardened', version_number: 2, base_template: { id: 'r1' } },
+  },
+  {
+    id: 'r1',
+    name: 'rocky-9',
+    version: { version_name: 'base version', version_number: 1, base_template: { id: 'r1' } },
+  },
+  { id: 'r3', name: 'rocky-9', version: { version_number: 3, base_template: { id: 'r1' } } },
+  { id: 'c1', name: 'centos-stream-9' },
+]
+
+describe('template version chains', () => {
+  it('offers one template per chain in the template picker', () => {
+    expect(visibleTemplates(chain).map((t) => t.id)).toEqual(['r1', 'c1'])
+  })
+
+  it('keeps a sub-version whose base is not in the list', () => {
+    expect(visibleTemplates([chain[1]!]).map((t) => t.id)).toEqual(['r2'])
+  })
+
+  it('lists a chain newest first, from any of its versions', () => {
+    expect(templateVersions(chain, 'r1').map((t) => t.id)).toEqual(['r3', 'r2', 'r1'])
+    expect(templateVersions(chain, 'r2').map((t) => t.id)).toEqual(['r3', 'r2', 'r1'])
+    // a template without a version block is a chain of one
+    expect(templateVersions(chain, 'c1').map((t) => t.id)).toEqual(['c1'])
+    expect(templateVersionNumber(chain[4]!)).toBe(1)
+  })
+
+  it('resolves "latest" to the newest version and maps it back', () => {
+    const versions = templateVersions(chain, 'r1')
+    const latest = templateVersionFields(LATEST_TEMPLATE_VERSION, versions)
+    expect(latest).toEqual({ templateVersionId: 'r3', useLatestVersion: true })
+    expect(templateVersionValue(latest)).toBe(LATEST_TEMPLATE_VERSION)
+    const pinned = templateVersionFields('r2', versions)
+    expect(pinned).toEqual({ templateVersionId: 'r2', useLatestVersion: false })
+    expect(templateVersionValue(pinned)).toBe('r2')
+  })
+})
 
 describe('visibleTemplates', () => {
   it('drops the Blank system template by its all-zero id (live engine form)', () => {
@@ -120,6 +174,7 @@ describe('newPoolPayload', () => {
       name: 'qa-pool',
       cluster: { id: 'cluster-01' },
       template: { id: 'tpl-02' },
+      use_latest_template_version: false,
       type: 'manual',
       stateful: true,
       auto_storage_select: true,
@@ -135,6 +190,19 @@ describe('newPoolPayload', () => {
     // The engine reads it on create only, so it rides explicitly like stateful.
     const { draft, baseline } = seeded()
     expect(newPoolPayload(draft, baseline).auto_storage_select).toBe(false)
+  })
+
+  it('sends the picked template version and the latest flag, never seal', () => {
+    const { draft, baseline } = seeded({
+      templateVersionId: 'tpl-02-v3',
+      useLatestVersion: true,
+      seal: true,
+    })
+    const payload = newPoolPayload(draft, baseline)
+    expect(payload.template).toEqual({ id: 'tpl-02-v3' })
+    expect(payload.use_latest_template_version).toBe(true)
+    // Sealed rides as the ?seal URL flag
+    expect(payload).not.toHaveProperty('seal')
   })
 
   it('coerces the string-valued numeric fields to numbers', () => {
@@ -292,7 +360,28 @@ describe('poolEditPayload', () => {
     stateful: true,
     cluster: { id: 'cluster-01', name: 'Default' },
     vm: { id: 'vm-09' },
+    template: { id: 'r1' },
+    use_latest_template_version: false,
   }
+
+  it('sends the template version, with the latest flag, only when it moved', () => {
+    const baseline = poolToDraft(pool)
+    expect(templateVersionChanged(baseline, baseline)).toBe(false)
+    expect(poolEditPayload({ ...baseline, templateVersionId: 'r2' }, baseline)).toEqual({
+      template: { id: 'r2' },
+      use_latest_template_version: false,
+    })
+    // "latest" resolving to the same version still moves the selection
+    expect(poolEditPayload({ ...baseline, useLatestVersion: true }, baseline)).toEqual({
+      template: { id: 'r1' },
+      use_latest_template_version: true,
+    })
+    // Sealed alone is not a change: it rides a PUT as a URL flag
+    expect(poolEditPayload({ ...baseline, seal: true }, baseline)).toEqual({})
+    // "latest" kept is no move, even when it now resolves to a newer version
+    const onLatest = { ...baseline, useLatestVersion: true }
+    expect(poolEditPayload({ ...onLatest, templateVersionId: 'r3' }, onLatest)).toEqual({})
+  })
 
   it('sends only the pool fields that moved', () => {
     const baseline = poolToDraft(pool)
@@ -488,6 +577,22 @@ describe('poolToDraft', () => {
       stateful: false,
     })
     expect(Object.values(draft).every((value) => value !== undefined)).toBe(true)
+  })
+
+  it('reads the template version from the pool read, and starts unsealed', () => {
+    expect(
+      poolToDraft({
+        id: 'p',
+        name: 'n',
+        template: { id: 'r2' },
+        use_latest_template_version: true,
+      }),
+    ).toMatchObject({ templateVersionId: 'r2', useLatestVersion: true, seal: false })
+    // a pool without VMs carries neither
+    expect(poolToDraft({ id: 'p', name: 'n' })).toMatchObject({
+      templateVersionId: '',
+      useLatestVersion: false,
+    })
   })
 
   it('reads the coerced stateful boolean from the pool read model', () => {

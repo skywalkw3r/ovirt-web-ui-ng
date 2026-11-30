@@ -183,11 +183,15 @@ describe('mock VM create/delete and catalogs', () => {
     return promise
   }
 
-  it('serves the template catalog (Blank, centos-stream-9, win2022-base)', async () => {
+  it('serves the template catalog (Blank, centos-stream-9, win2022-base, ...)', async () => {
     const { template } = (await call('/templates', { method: 'GET' })) as {
       template: Array<{ name: string }>
     }
-    expect(template.map((t) => t.name)).toEqual(['Blank', 'centos-stream-9', 'win2022-base'])
+    // Containment, not a count pin: the fixture grew a rocky-9 version chain
+    // (two templates sharing one name) for the pool template version picker.
+    expect(template.map((t) => t.name)).toEqual(
+      expect.arrayContaining(['Blank', 'centos-stream-9', 'win2022-base']),
+    )
   })
 
   it('serves the cluster catalog (Default, lab-nested)', async () => {

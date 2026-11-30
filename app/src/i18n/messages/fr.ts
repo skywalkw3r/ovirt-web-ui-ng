@@ -2465,6 +2465,21 @@ export const fr: LocaleCatalog = {
   'poolForm.quota.placeholder': 'Sélectionnez un quota',
   'fieldHelp.pool.quota':
     'Le quota sur lequel les VMs du pool consomment CPU, mémoire et stockage. Affiché uniquement lorsque le centre de données applique les quotas.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Version du modèle',
+  'poolForm.templateVersion.latest': 'Dernière version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote':
+    "L'enregistrement fait passer les VMs existantes du pool à cette version.",
+  'poolForm.seal': 'Scellé',
+  'poolForm.seal.checkboxLabel': 'Sceller les VMs créées par le pool (Linux uniquement)',
+  'poolForm.seal.editNote': "S'applique uniquement aux VMs que cet enregistrement ajoute au pool.",
+  'poolForm.seal.windows': "Le scellement n'est pas disponible pour les VMs Windows.",
+  'fieldHelp.pool.templateVersion':
+    'La version du modèle à partir de laquelle les VMs du pool sont créées. Dernière version leur fait suivre la version la plus récente : elles adoptent une nouvelle version à leur prochain démarrage. Un pool avec état ne propose pas Dernière version.',
+  'fieldHelp.pool.seal':
+    "Supprime les données propres à la machine (clés d'hôte SSH, configuration réseau, journaux) de chaque VM créée par le pool, afin que chaque VM obtienne une nouvelle identité. Linux uniquement.",
   'clusters.remove.confirm.title': 'Supprimer {name} ?',
   'clusters.remove.confirm.body':
     'Le cluster sera supprimé définitivement. Cette action est irréversible.',

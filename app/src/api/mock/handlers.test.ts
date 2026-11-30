@@ -214,7 +214,7 @@ import {
 } from '../resources/diskProfiles'
 import { listStorageDomainDiskSnapshots } from '../resources/diskSnapshots'
 import { listJobs } from '../resources/jobs'
-import { mockRequest, resetMockVms } from './handlers'
+import { mockRequest, poolSealFlag, resetMockVms } from './handlers'
 import { clearSessionToken, setSessionToken } from '../session'
 
 // tracks initialVms in handlers.ts (9 workload VMs + the HostedEngine VM)
@@ -918,6 +918,80 @@ describe('VM pool CRUD (mock)', () => {
     })
     // and the pool is still there
     expect((await settle(listPools())).map((p) => p.id)).toContain('pool-02')
+  })
+
+  // tpl-03 / tpl-04 are versions 1 and 2 of the rocky-9 chain; tpl-04 has
+  // 4 GiB and two monitors, tpl-03 2 GiB and one.
+  it('builds a "latest" pool from the newest version of the chain', async () => {
+    const created = await settle(
+      createPool({
+        name: 'latest-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-03' },
+        use_latest_template_version: true,
+        size: 1,
+      }),
+    )
+    expect(created.template?.id).toBe('tpl-04')
+    expect(created.use_latest_template_version).toBe(true)
+    const member = await settle(getVm(created.vm!.id!))
+    expect(member.memory).toBe(4 * 1024 ** 3)
+    expect(member.template?.id).toBe('tpl-04')
+  })
+
+  it('moves the pool and its VMs to another template version on update', async () => {
+    const created = await settle(
+      createPool({
+        name: 'version-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-03' },
+        use_latest_template_version: false,
+        size: 2,
+      }),
+    )
+    expect(created.template?.id).toBe('tpl-03')
+    expect(created.use_latest_template_version).toBe(false)
+
+    const moved = await settle(
+      updatePool(created.id, { template: { id: 'tpl-04' }, use_latest_template_version: false }),
+    )
+    expect(moved.template?.id).toBe('tpl-04')
+    const members = (await settle(listVms())).filter((vm) => vm.name.startsWith('version-pool-'))
+    expect(members).toHaveLength(2)
+    for (const member of members) {
+      const vm = await settle(getVm(member.id))
+      expect(vm.template?.id).toBe('tpl-04')
+      expect(vm.memory).toBe(4 * 1024 ** 3)
+    }
+
+    // back to version 1, then to "latest", which resolves to version 2 again
+    const back = await settle(
+      updatePool(created.id, { template: { id: 'tpl-03' }, use_latest_template_version: false }),
+    )
+    expect(back.template?.id).toBe('tpl-03')
+    const latest = await settle(
+      updatePool(created.id, { template: { id: 'tpl-04' }, use_latest_template_version: true }),
+    )
+    expect(latest).toMatchObject({ template: { id: 'tpl-04' }, use_latest_template_version: true })
+  })
+
+  it('404s an update naming an unknown template version', async () => {
+    await settleRejection(updatePool('pool-01', { template: { id: 'tpl-99' } }), { status: 404 })
+  })
+
+  it('accepts the seal URL flag on create and update', async () => {
+    const created = await settle(
+      createPool(
+        { name: 'sealed-pool', cluster: { id: 'cluster-01' }, template: { id: 'tpl-03' } },
+        { seal: true },
+      ),
+    )
+    expect(poolSealFlag(created.id)).toBe(true)
+    await settle(updatePool(created.id, { size: 2 }, { seal: false }))
+    expect(poolSealFlag(created.id)).toBe(false)
+    // left out, the engine passes null
+    await settle(updatePool(created.id, { size: 3 }))
+    expect(poolSealFlag(created.id)).toBeNull()
   })
 })
 

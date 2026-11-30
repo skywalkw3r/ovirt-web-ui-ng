@@ -2476,6 +2476,21 @@ export const de: LocaleCatalog = {
   'poolForm.quota.placeholder': 'Kontingent auswählen',
   'fieldHelp.pool.quota':
     'Das Kontingent, aus dem die Pool-VMs CPU, Arbeitsspeicher und Speicher verbrauchen. Wird nur angezeigt, wenn das Rechenzentrum Kontingente erzwingt.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Vorlagenversion',
+  'poolForm.templateVersion.latest': 'Neueste Version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote':
+    'Beim Speichern werden die vorhandenen VMs des Pools auf diese Version umgestellt.',
+  'poolForm.seal': 'Versiegelt',
+  'poolForm.seal.checkboxLabel': 'Vom Pool erstellte VMs versiegeln (nur Linux)',
+  'poolForm.seal.editNote': 'Gilt nur für die VMs, die dieses Speichern dem Pool hinzufügt.',
+  'poolForm.seal.windows': 'Versiegeln ist für Windows-VMs nicht verfügbar.',
+  'fieldHelp.pool.templateVersion':
+    'Die Vorlagenversion, aus der die VMs des Pools erstellt werden. Mit „Neueste Version“ folgen sie der jeweils neuesten Version und übernehmen eine neue Version bei ihrem nächsten Start. Ein zustandsbehafteter Pool bietet „Neueste Version“ nicht an.',
+  'fieldHelp.pool.seal':
+    'Entfernt maschinenspezifische Daten (SSH-Hostschlüssel, Netzwerkkonfiguration, Protokolle) aus jeder VM, die der Pool erstellt, sodass jede VM eine neue Identität erhält. Nur Linux.',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',

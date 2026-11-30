@@ -2452,6 +2452,21 @@ export const ru: LocaleCatalog = {
   'poolForm.quota.placeholder': 'Выберите квоту',
   'fieldHelp.pool.quota':
     'Квота, из которой ВМ пула потребляют ЦП, память и хранилище. Показывается, только если центр обработки данных применяет квоты.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Версия шаблона',
+  'poolForm.templateVersion.latest': 'Последняя версия',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Версия {number}',
+  'poolForm.templateVersion.moveNote':
+    'При сохранении существующие ВМ пула переводятся на эту версию.',
+  'poolForm.seal': 'Запечатанные',
+  'poolForm.seal.checkboxLabel': 'Запечатывать ВМ, создаваемые пулом (только Linux)',
+  'poolForm.seal.editNote': 'Применяется только к ВМ, которые это сохранение добавляет в пул.',
+  'poolForm.seal.windows': 'Запечатывание недоступно для ВМ Windows.',
+  'fieldHelp.pool.templateVersion':
+    'Версия шаблона, из которой создаются ВМ пула. «Последняя версия» заставляет их следовать за самой новой версией: новую версию они получают при следующем запуске. Пулу с сохранением состояния «Последняя версия» не предлагается.',
+  'fieldHelp.pool.seal':
+    'Удаляет данные, привязанные к машине (ключи хоста SSH, сетевую конфигурацию, журналы), из каждой ВМ, создаваемой пулом, чтобы каждая ВМ получила новую идентичность. Только Linux.',
   'clusters.remove.confirm.title': 'Удалить {name}?',
   'clusters.remove.confirm.body':
     'Кластер будет удалён без возможности восстановления. Это действие нельзя отменить.',

@@ -2879,6 +2879,16 @@ export const en = {
   'poolForm.quota.placeholder': 'Select a quota',
   'fieldHelp.pool.quota':
     'The quota the pool VMs consume CPU, memory and storage from. Shown only when the data center enforces quotas.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Template version',
+  'poolForm.templateVersion.latest': 'Latest version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote': "Saving moves the pool's existing VMs to this version.",
+  'poolForm.seal': 'Sealed',
+  'poolForm.seal.checkboxLabel': 'Seal the VMs the pool creates (Linux only)',
+  'poolForm.seal.editNote': 'Applies only to the VMs this save adds to the pool.',
+  'poolForm.seal.windows': 'Sealing is not available for Windows VMs.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3179,6 +3189,10 @@ export const en = {
     'On: for each disk of a pool VM, the engine picks the storage domain with the most free space among those that hold a copy of the template disk. Off: each disk goes to the first active one. Cannot be changed after the pool is created.',
   'fieldHelp.pool.spiceProxy':
     "Route SPICE console connections to this pool's VMs through this proxy instead of the cluster's or the global SPICE proxy. Unlike the other console settings, it can be changed after the pool is created.",
+  'fieldHelp.pool.templateVersion':
+    "The template version the pool's VMs are built from. Latest makes them track the newest version, so they pick up a new version on their next start. A stateful pool is not offered Latest.",
+  'fieldHelp.pool.seal':
+    'Remove machine-specific data (SSH host keys, network configuration, logs) from each VM the pool creates, so every VM gets a fresh identity. Linux only.',
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',

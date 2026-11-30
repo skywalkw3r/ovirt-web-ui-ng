@@ -2330,6 +2330,20 @@ export const zhCN: LocaleCatalog = {
   'poolForm.quota.placeholder': '选择配额',
   'fieldHelp.pool.quota':
     '池中虚拟机消耗 CPU、内存和存储所用的配额。仅当数据中心强制执行配额时显示。',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': '模板版本',
+  'poolForm.templateVersion.latest': '最新版本',
+  'poolForm.templateVersion.option': '{name}（{number}）',
+  'poolForm.templateVersion.numbered': '版本 {number}',
+  'poolForm.templateVersion.moveNote': '保存后，池中现有的虚拟机将迁移到此版本。',
+  'poolForm.seal': '封装',
+  'poolForm.seal.checkboxLabel': '封装池创建的虚拟机（仅限 Linux）',
+  'poolForm.seal.editNote': '仅适用于本次保存添加到池中的虚拟机。',
+  'poolForm.seal.windows': 'Windows 虚拟机不支持封装。',
+  'fieldHelp.pool.templateVersion':
+    '池中虚拟机所基于的模板版本。选择“最新版本”后，它们会跟随最新的版本，并在下次启动时采用新版本。有状态池不提供“最新版本”。',
+  'fieldHelp.pool.seal':
+    '从池创建的每台虚拟机中删除特定于机器的数据（SSH 主机密钥、网络配置、日志），使每台虚拟机获得新的身份。仅限 Linux。',
   'clusters.remove.confirm.title': '移除 {name}？',
   'clusters.remove.confirm.body': '该集群将被永久移除。此操作无法撤消。',
   'clusters.remove.confirm.typeLabel': '输入「{name}」以确认',

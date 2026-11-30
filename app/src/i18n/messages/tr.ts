@@ -2423,6 +2423,20 @@ export const tr: LocaleCatalog = {
   'poolForm.quota.placeholder': 'Bir kota seçin',
   'fieldHelp.pool.quota':
     'Havuz VM’lerinin CPU, bellek ve depolama tükettiği kota. Yalnızca veri merkezi kotaları uyguladığında gösterilir.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Şablon sürümü',
+  'poolForm.templateVersion.latest': 'En son sürüm',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Sürüm {number}',
+  'poolForm.templateVersion.moveNote': 'Kaydetmek, havuzdaki mevcut VM’leri bu sürüme taşır.',
+  'poolForm.seal': 'Mühürlü',
+  'poolForm.seal.checkboxLabel': 'Havuzun oluşturduğu VM’leri mühürle (yalnızca Linux)',
+  'poolForm.seal.editNote': 'Yalnızca bu kaydetmenin havuza eklediği VM’lere uygulanır.',
+  'poolForm.seal.windows': 'Mühürleme Windows VM’leri için kullanılamaz.',
+  'fieldHelp.pool.templateVersion':
+    'Havuzdaki VM’lerin oluşturulduğu şablon sürümü. En son sürüm, VM’lerin en yeni sürümü izlemesini sağlar; yeni bir sürümü bir sonraki başlatmada alırlar. Durum bilgili bir havuzda En son sürüm sunulmaz.',
+  'fieldHelp.pool.seal':
+    'Havuzun oluşturduğu her VM’den makineye özgü verileri (SSH ana bilgisayar anahtarları, ağ yapılandırması, günlükler) kaldırır; böylece her VM yeni bir kimlik alır. Yalnızca Linux.',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',
