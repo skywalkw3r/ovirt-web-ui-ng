@@ -61,17 +61,18 @@ export const hostKeys = {
 // entry and one poll instead of splitting into crown/no-crown variants. It is
 // deliberately NOT part of the query key: the response is a strict superset
 // of the bare read.
-export function useHosts(search = '') {
+export function useHosts(search = '', opts: { enabled?: boolean } = {}) {
   // GET /hosts needs an admin session on the engine — skip the doomed request
   // for user-tier accounts (HostsPage renders <NotPermitted> instead). Gating
   // on isAdmin alone is safe: it stays false until the profile has loaded.
+  // opts.enabled defers the read further (a dialog kept mounted while closed).
   const { isAdmin } = useCapabilities()
   const { refreshIntervalMs } = useSettings()
   return useQuery({
     queryKey: hostKeys.list(search),
     queryFn: () => listHosts({ search: search || undefined, allContent: true }),
     refetchInterval: Math.max(refreshIntervalMs, HOST_POLL_INTERVAL_MS),
-    enabled: isAdmin,
+    enabled: isAdmin && (opts.enabled ?? true),
   })
 }
 
