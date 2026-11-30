@@ -899,7 +899,6 @@ describe('VM pool CRUD (mock)', () => {
     expect(plain.auto_storage_select).toBe(false)
   })
 
-
   it('rejects an auto_storage_select change on update (VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT)', async () => {
     // pool-01 carries auto_storage_select: 'true' (string form) in the fixtures
     await settleRejection(updatePool('pool-01', { auto_storage_select: false }), {
@@ -910,7 +909,6 @@ describe('VM pool CRUD (mock)', () => {
     const updated = await settle(updatePool('pool-01', { auto_storage_select: true }))
     expect(updated.auto_storage_select).toBe(true)
   })
-
 
   it('409s deleting a pool that still has running VMs (delete guard)', async () => {
     // pool-02 (class-lab) carries running_vms: 3 in the fixtures
