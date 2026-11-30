@@ -6696,6 +6696,17 @@ function addVm(body: unknown): unknown {
   return vm
 }
 
+// Drop a VM and everything keyed by it, with no status check (removeVm, and
+// the pool remove's cascade).
+function forgetVm(id: string): void {
+  vms = vms.filter((v) => v.id !== id)
+  tpmDevices.delete(id)
+  snapshots.delete(id)
+  disks.delete(id)
+  nics.delete(id)
+  tagAssignments.delete(id)
+}
+
 function removeVm(id: string): unknown {
   const vm = requireVm(id)
   // Mirrors canRemove: the engine refuses to delete a VM that is not down.
@@ -6706,12 +6717,7 @@ function removeVm(id: string): unknown {
       `Cannot remove VM ${vm.name} while it is ${vm.status}`,
     )
   }
-  vms = vms.filter((v) => v.id !== id)
-  tpmDevices.delete(id)
-  snapshots.delete(id)
-  disks.delete(id)
-  nics.delete(id)
-  tagAssignments.delete(id)
+  forgetVm(id)
   return { status: 'complete' }
 }
 
@@ -11352,12 +11358,14 @@ function requirePool(id: string): MockVmPool {
 const POOL_VM_IGNORED_KEYS = ['usb', 'virtio_scsi', 'soundcard_enabled']
 
 // Add `count` member VMs to `pool`, each a down copy of `config` (the pool's
-// VM configuration). Named like the engine's NameForVmInPoolGenerator
-// (<pool>-<n>), skipping names already taken. Returns the VMs added.
+// VM configuration), with a TPM device when `withTpm`. Named like the engine's
+// NameForVmInPoolGenerator (<pool>-<n>), skipping names already taken. Returns
+// the VMs added.
 function addPoolMembers(
   pool: MockVmPool,
   config: Record<string, unknown>,
   count: number,
+  withTpm: boolean,
 ): MockVm[] {
   const added: MockVm[] = []
   let index = vms.filter((vm) => vm.vm_pool?.id === pool.id).length
@@ -11378,6 +11386,7 @@ function addPoolMembers(
       stateless: pool.stateful !== true && pool.stateful !== 'true',
     } as MockVm
     vms.push(vm)
+    if (withTpm) tpmDevices.add(vm.id)
     snapshots.set(vm.id, [activeSnapshot(vm.id)])
     disks.set(vm.id, [])
     nics.set(vm.id, [])
@@ -11392,9 +11401,9 @@ function addPoolMembers(
 // sub-element mapped over it (VmPoolMapper → VmMapper), so the mock does the
 // same: the template's VmBase keys, then `vm` merged key by key, minus the
 // keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS); a pool-level
-// soundcard_enabled sets the sound card. It then adds `size` member VMs with
-// that configuration and links the first as the pool's vm, as the live read
-// does. Assigns a fresh id derived from the fixture count (no
+// soundcard_enabled sets the sound card, and a pool-level tpm_enabled the TPM
+// device (absent: the template's). It then adds `size` member VMs with that
+// configuration and links the first as the pool's vm, as the live read does. Assigns a fresh id derived from the fixture count (no
 // Date/Math.random, so tests stay deterministic) and returns the new pool so
 // GET /vmpools sees it. Mirrors addCluster.
 function addPool(body: unknown): unknown {
@@ -11466,7 +11475,8 @@ function addPool(body: unknown): unknown {
     ...(spec.soundcard_enabled !== undefined ? { soundcard_enabled: spec.soundcard_enabled } : {}),
     ...(spec.tpm_enabled !== undefined ? { tpm_enabled: spec.tpm_enabled } : {}),
   }
-  const members = addPoolMembers(pool, config, Number(pool.size))
+  const withTpm = spec.tpm_enabled ?? tpmDevices.has(template.id)
+  const members = addPoolMembers(pool, config, Number(pool.size), withTpm)
   if (members[0]) pool.vm = { id: members[0].id }
   pools.push(pool)
   return pool
@@ -11518,7 +11528,7 @@ function updatePool(id: string, body: unknown): unknown {
       status: _vmStatus,
       ...config
     } = source as unknown as Record<string, unknown>
-    addPoolMembers(pool, config, grownBy)
+    addPoolMembers(pool, config, grownBy, tpmDevices.has(source.id))
   }
   return pool
 }
@@ -11526,8 +11536,9 @@ function updatePool(id: string, body: unknown): unknown {
 // DELETE /vmpools/{id} — webadmin-style remove. The live engine has no
 // "must be empty" precondition (it force-stops and cascade-removes member VMs);
 // the mock models a lighter guard so the destructive-confirm UI has a failure
-// path to surface — a pool with running VMs (running_vms > 0) 409s. An unknown
-// id 404s via requirePool. Mirrors removeCluster.
+// path to surface — a pool with running VMs (running_vms > 0) 409s. Otherwise
+// the member VMs go with the pool, as on the engine. An unknown id 404s via
+// requirePool. Mirrors removeCluster.
 function removePool(id: string): unknown {
   const pool = requirePool(id)
   if (Number(pool.running_vms ?? 0) > 0) {
@@ -11535,6 +11546,7 @@ function removePool(id: string): unknown {
   }
   const index = pools.findIndex((p) => p.id === id)
   if (index !== -1) pools.splice(index, 1)
+  for (const member of vms.filter((vm) => vm.vm_pool?.id === id)) forgetVm(member.id)
   return { status: 'complete' }
 }
 

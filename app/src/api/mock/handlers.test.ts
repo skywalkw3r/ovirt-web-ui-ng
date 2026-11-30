@@ -73,7 +73,13 @@ import {
   removeUser,
   removeUserEventSubscription,
 } from '../resources/users'
-import { getVm, listVmPermissions, listVms, updateVm } from '../resources/vms'
+import {
+  getVm,
+  getVmAllContentDevices,
+  listVmPermissions,
+  listVms,
+  updateVm,
+} from '../resources/vms'
 import {
   activateStorageDomain,
   deactivateStorageDomain,
@@ -649,10 +655,31 @@ describe('VM pool CRUD (mock)', () => {
       // the template's display type and cpu shares stay; monitors are overridden
       display: { type: 'spice', monitors: 1 },
       cpu_shares: 1024,
-      virtio_scsi: { enabled: true },
-      soundcard_enabled: false,
     })
     expect(member.usb?.enabled).not.toBe(true)
+    // The devices ride the all_content read only: the template's VirtIO-SCSI
+    // controller and TPM, and the pool-level sound card.
+    expect(await settle(getVmAllContentDevices(created.vm!.id!))).toMatchObject({
+      virtioScsiEnabled: true,
+      soundcardEnabled: false,
+      tpmEnabled: true,
+    })
+  })
+
+  it('removes the member VMs with the pool', async () => {
+    const created = await settle(
+      createPool({
+        name: 'gone-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 2,
+      }),
+    )
+    const named = async () =>
+      (await settle(listVms())).filter((vm) => vm.name.startsWith('gone-pool-'))
+    expect(await named()).toHaveLength(2)
+    await settle(deletePool(created.id))
+    expect(await named()).toHaveLength(0)
   })
 
   it('ignores vm on update and grows the pool with copies of its members', async () => {
