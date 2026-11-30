@@ -72,11 +72,13 @@ export function useClusters(search = '', options: { enabled?: boolean } = {}) {
 
 // The OS catalog for the Edit VM General section's Operating System select.
 // Engine-static, so it shares the catalog staleness; the catalog is small and
-// the modal is the only observer, so no poll.
-export function useOperatingSystems() {
+// the modal is the only observer, so no poll. `enabled` lets a dialog that
+// stays mounted while closed (the pool dialog) defer the read.
+export function useOperatingSystems(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: operatingSystemKeys.all,
     queryFn: () => listOperatingSystems(),
     staleTime: CATALOG_STALE_MS,
+    enabled: options.enabled,
   })
 }
