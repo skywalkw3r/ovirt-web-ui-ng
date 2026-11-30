@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '../../test/env'
 import { useState } from 'react'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { DataCenter } from '../../api/schemas/datacenter'
+import { isSessionAdmin } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
 import { DataCenterFormModal } from './DataCenterFormModal'
 
@@ -12,6 +13,11 @@ import { DataCenterFormModal } from './DataCenterFormModal'
 // DataCenterDetailPage host it: mounted once, opened and closed through isOpen.
 
 const find = { timeout: FIND_TIMEOUT_MS }
+
+// These tests can finish before the sign-in's capability profile lands
+// (~300 ms after login); let it land while the tree is still mounted, so its
+// state update never outlives the jsdom environment.
+afterEach(() => waitFor(() => expect(isSessionAdmin()).toBe(true), find))
 
 const dataCenter = {
   id: 'dc-01',

@@ -3,7 +3,8 @@ import '../../test/env'
 import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { isSessionAdmin } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
 import { ClusterFormModal } from './ClusterFormModal'
 
@@ -13,6 +14,10 @@ import { ClusterFormModal } from './ClusterFormModal'
 // the seed, so it does not count as an edit.
 
 const find = { timeout: FIND_TIMEOUT_MS }
+
+// A short test can finish before the sign-in's capability profile lands; let
+// it land while the tree is mounted, so its update never outlives jsdom.
+afterEach(() => waitFor(() => expect(isSessionAdmin()).toBe(true), find))
 
 const managementNetwork = () =>
   screen.findByRole('combobox', { name: 'Management network' }, find) as Promise<HTMLSelectElement>

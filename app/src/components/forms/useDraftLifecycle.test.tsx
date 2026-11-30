@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '../../test/env'
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import {
   Button,
   Modal,
@@ -16,6 +16,11 @@ import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
 import { draftChanged, useDraftLifecycle } from './useDraftLifecycle'
 
 const find = { timeout: FIND_TIMEOUT_MS }
+
+// The harness dialog reads nothing from the engine, so it renders signed out:
+// a sign-in would resolve the capability tier ~300 ms later, after these short
+// tests and their jsdom environment are gone.
+const render = (ui: ReactElement) => renderWithProviders(ui, { user: null })
 
 // A minimal form dialog wired the way the app's dialogs use the hook: a draft
 // and a baseline seeded from `value`, re-seeded on open, the Modal's onClose
@@ -105,7 +110,7 @@ describe('draftChanged', () => {
 describe('useDraftLifecycle', () => {
   it('closes a clean draft without asking', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<Host />)
+    render(<Host />)
     await screen.findByRole('textbox', { name: 'Name' }, find)
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -115,7 +120,7 @@ describe('useDraftLifecycle', () => {
 
   it('asks before Cancel discards a dirty draft', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<Host />)
+    render(<Host />)
     await user.type(await screen.findByRole('textbox', { name: 'Name' }, find), '-edited')
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -131,7 +136,7 @@ describe('useDraftLifecycle', () => {
 
   it('asks on Escape and on the header close button, and Keep editing keeps the draft', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<Host />)
+    render(<Host />)
     await user.type(await screen.findByRole('textbox', { name: 'Name' }, find), '-edited')
 
     await user.keyboard('{Escape}')
@@ -150,7 +155,7 @@ describe('useDraftLifecycle', () => {
 
   it('Escape on the confirmation returns to the dialog instead of closing it', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<Host />)
+    render(<Host />)
     await user.type(await screen.findByRole('textbox', { name: 'Name' }, find), '-edited')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(confirmHeading()).not.toBeNull()
@@ -164,7 +169,7 @@ describe('useDraftLifecycle', () => {
   it('a save closes without asking', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn()
-    renderWithProviders(<Host onSave={onSave} />)
+    render(<Host onSave={onSave} />)
     await user.type(await screen.findByRole('textbox', { name: 'Name' }, find), '-saved')
 
     await user.click(screen.getByRole('button', { name: 'Save' }))
@@ -175,7 +180,7 @@ describe('useDraftLifecycle', () => {
 
   it('re-seeds on every open: a discarded draft does not come back, a saved value does', async () => {
     const user = userEvent.setup()
-    renderWithProviders(<Host />)
+    render(<Host />)
     await user.type(await screen.findByRole('textbox', { name: 'Name' }, find), '-discarded')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
     await user.click(screen.getByRole('button', { name: 'Discard changes' }))
