@@ -986,6 +986,9 @@ interface MockVmPool {
   // pool-level device flags POST /vmpools reads (BackendVmPoolsResource.add)
   soundcard_enabled?: boolean | string
   tpm_enabled?: boolean | string
+  // The SPICE proxy override (VmPoolMapper: present only when the pool has a
+  // non-blank proxy).
+  display?: { proxy?: string }
 }
 
 interface MockUser {
@@ -11350,6 +11353,24 @@ function requirePool(id: string): MockVmPool {
   return pool
 }
 
+// The pool-level SPICE proxy a body sets: VmPoolMapper reads display.proxy on
+// both POST and PUT and stores an empty string as null (no override). Returns
+// undefined when the body does not mention it, null to clear it.
+function poolSpiceProxyOf(body: { display?: { proxy?: unknown } }): string | null | undefined {
+  const proxy = body.display?.proxy
+  if (proxy === undefined) return undefined
+  return typeof proxy === 'string' && proxy !== '' ? proxy : null
+}
+
+// Apply a body's SPICE proxy to `pool`, the way the read maps it back: the
+// display block rides only while a proxy is set.
+function applyPoolSpiceProxy(pool: MockVmPool, body: { display?: { proxy?: unknown } }): void {
+  const proxy = poolSpiceProxyOf(body)
+  if (proxy === undefined) return
+  if (proxy === null) delete pool.display
+  else pool.display = { proxy }
+}
+
 // The VmBase keys of a pool's `vm` sub-element that POST /vmpools does NOT
 // read: the USB policy and the VirtIO-SCSI controller come from the template
 // (the pool add never resolves them from `vm`), and the sound card is the
@@ -11402,7 +11423,8 @@ function addPoolMembers(
 // same: the template's VmBase keys, then `vm` merged key by key, minus the
 // keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS); a pool-level
 // soundcard_enabled sets the sound card, and a pool-level tpm_enabled the TPM
-// device (absent: the template's). It then adds `size` member VMs with that
+// device (absent: the template's); a pool-level display.proxy sets the SPICE
+// proxy override. It then adds `size` member VMs with that
 // configuration and links the first as the pool's vm, as the live read does. Assigns a fresh id derived from the fixture count (no
 // Date/Math.random, so tests stay deterministic) and returns the new pool so
 // GET /vmpools sees it. Mirrors addCluster.
@@ -11420,6 +11442,7 @@ function addPool(body: unknown): unknown {
     stateful?: boolean
     soundcard_enabled?: boolean
     tpm_enabled?: boolean
+    display?: { proxy?: string }
     vm?: Record<string, unknown>
   }
   if (!spec.name) {
@@ -11475,6 +11498,7 @@ function addPool(body: unknown): unknown {
     ...(spec.soundcard_enabled !== undefined ? { soundcard_enabled: spec.soundcard_enabled } : {}),
     ...(spec.tpm_enabled !== undefined ? { tpm_enabled: spec.tpm_enabled } : {}),
   }
+  applyPoolSpiceProxy(pool, spec)
   const withTpm = spec.tpm_enabled ?? tpmDevices.has(template.id)
   const members = addPoolMembers(pool, config, Number(pool.size), withTpm)
   if (members[0]) pool.vm = { id: members[0].id }
@@ -11487,8 +11511,9 @@ function addPool(body: unknown): unknown {
 // the pool; enforce the same so the edit-lock UI is exercised. The `vm`
 // sub-element is ignored, as BackendVmPoolResource.update rebuilds the VM
 // configuration from an existing pool VM: VMs added by growing the pool copy
-// the linked member's settings. Everything else shallow-merges. Returns the
-// merged pool. Mirrors updateCluster.
+// the linked member's settings. display.proxy sets or ('') clears the SPICE
+// proxy override. Everything else shallow-merges. Returns the merged pool.
+// Mirrors updateCluster.
 function updatePool(id: string, body: unknown): unknown {
   const pool = requirePool(id)
   const patch = (body ?? {}) as Partial<MockVmPool>
@@ -11516,10 +11541,12 @@ function updatePool(id: string, body: unknown): unknown {
     stateful: _stateful,
     cluster: _cluster,
     vm: _vm,
+    display: _display,
     ...mutable
   } = patch
   const grownBy = patch.size !== undefined ? Number(patch.size) - Number(pool.size ?? 0) : 0
   Object.assign(pool, mutable)
+  applyPoolSpiceProxy(pool, patch)
   const source = vms.find((vm) => vm.id === pool.vm?.id)
   if (grownBy > 0 && source) {
     const {

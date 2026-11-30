@@ -26,6 +26,10 @@ export const VmPoolSchema = z.looseObject({
   // after create (UpdateVmPoolCommand: VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION).
   // Live engine serializes it as a JSON string — accept both forms.
   stateful: z.union([z.boolean(), z.stringbool()]).optional(),
+  // The pool's SPICE proxy override (webadmin's Console tab "Override SPICE
+  // proxy"). VmPoolMapper sets display only when the pool has a non-blank
+  // proxy, so an absent display (or proxy) means "no override".
+  display: z.looseObject({ proxy: z.string().optional() }).optional(),
   // link to the pool's base (template) VM
   vm: z.looseObject({ id: z.string().optional() }).optional(),
   // The pool's source template. NOTE: the live engine's VmPoolMapper does NOT
