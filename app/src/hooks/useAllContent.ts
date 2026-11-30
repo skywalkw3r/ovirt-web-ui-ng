@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { getInstanceTypeAllContentDevices } from '../api/resources/instanceTypes'
+import { getPoolAllContent } from '../api/resources/pools'
 import { getTemplateAllContentDevices, getTemplateTpmEnabled } from '../api/resources/templates'
 import { getVmAllContentDevices, type VmAllContentDevices } from '../api/resources/vms'
 
-// The all_content slices nest under the VM / template / instance type detail
-// keys (['vm', id, <slice>], ['template', id, <slice>] and ['instancetype', id,
-// <slice>], the vmKeys / watchdogKeys convention) so a detail invalidation
-// (every VM, template or instance type save) reaches them by prefix.
+// The all_content slices nest under the VM / template / instance type / pool
+// detail keys (['vm', id, <slice>], ['template', id, <slice>], ['instancetype',
+// id, <slice>] and ['pool', id, <slice>], the vmKeys / watchdogKeys
+// convention) so a detail invalidation reaches them by prefix.
 export const allContentKeys = {
   vm: (vmId: string) => ['vm', vmId, 'all-content'] as const,
   templateTpm: (templateId: string) => ['template', templateId, 'tpm'] as const,
   templateDevices: (templateId: string) => ['template', templateId, 'all-content'] as const,
   instanceTypeDevices: (instanceTypeId: string) =>
     ['instancetype', instanceTypeId, 'all-content'] as const,
+  pool: (poolId: string) => ['pool', poolId, 'all-content'] as const,
 }
 
 // The VM's all_content-only device flags (serial console, VirtIO-SCSI, sound
@@ -52,8 +54,8 @@ export function useTemplateTpm(templateId: string | undefined) {
 }
 
 // The template's all_content device flags (serial console, VirtIO-SCSI, sound
-// card), which the Edit Template dialog seeds its switches from. Not polled,
-// like the VM read.
+// card, TPM), which the Edit Template and New Pool dialogs seed their switches
+// from. Not polled, like the VM read.
 export function useTemplateAllContentDevices(templateId: string, enabled = true) {
   return useQuery({
     queryKey: allContentKeys.templateDevices(templateId),
@@ -69,5 +71,17 @@ export function useInstanceTypeAllContentDevices(instanceTypeId: string, enabled
     queryKey: allContentKeys.instanceTypeDevices(instanceTypeId),
     queryFn: () => getInstanceTypeAllContentDevices(instanceTypeId),
     enabled: enabled && instanceTypeId !== '',
+  })
+}
+
+// The pool's all_content read (getPoolAllContent): its `vm` is the pool's VM
+// configuration with the device flags, which Edit pool's read-only VM tabs
+// show. Not polled: the configuration does not move through PUT /vmpools
+// (which ignores `vm`), so one read per open is enough.
+export function usePoolAllContent(poolId: string, enabled = true) {
+  return useQuery({
+    queryKey: allContentKeys.pool(poolId),
+    queryFn: () => getPoolAllContent(poolId),
+    enabled: enabled && poolId !== '',
   })
 }

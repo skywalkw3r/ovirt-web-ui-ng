@@ -5,17 +5,29 @@ import type { Vm } from '../../api/schemas/vm'
 import type { Watchdog } from '../../api/schemas/watchdog'
 import type { MessageId } from '../../i18n/messages/en'
 import { statusKind } from '../../lib/vm-status'
-import { cpuTuneBody, effectiveCpuPinning, formatCpuPinning } from './cpuPinning'
 import { buildExternalHostProvider, vmExternalHostProviderId } from './foremanDraft'
 import type { NumaNodeDraft } from './numaDraft'
 import {
   allContentDeviceFields,
+  applyBootChanges,
+  applyCpuTuneChanges,
+  applyHostChanges,
+  applyInitialRunChanges,
+  applyRngChanges,
   applyVmBaseChanges,
   changed,
+  initializationBody,
   normalizedCustomProperties,
+  videoTypeChange,
+  rngDeviceBody,
+  rngDeviceFields,
+  vmBaseDepthToDraft,
   vmBaseToDraft,
+  type CdFields,
   type DeviceLoadFields,
   type TpmFields,
+  type VideoTypeFields,
+  type VmBaseDepthDraft,
   type VmBaseDraft,
   type WatchdogFields,
 } from './vmBaseDraft'
@@ -29,6 +41,8 @@ export {
   guaranteedForMemory,
   vmMemoryError,
   type CustomPropertyRow,
+  type InitialRunNic,
+  type StartRunningOn,
 } from './vmBaseDraft'
 
 // Memory is stored in bytes on the wire (see schemas/vm.ts) but edited in MiB
@@ -45,7 +59,9 @@ const MIB_PER_GIB = 1024
 // controlled inputs never flip between controlled/uncontrolled — optional wire
 // values collapse to '' / 0 / false / a sensible default here. The VmBase
 // fields the reusable sections edit (System, Console, High Availability,
-// Resource Allocation, Custom Properties, Icon) come from VmBaseDraft; the
+// Resource Allocation, Custom Properties, Icon) come from VmBaseDraft, those of
+// the depth sections (Initial Run, Host with CPU pinning, Boot Options, Random
+// Generator) from VmBaseDepthDraft; the next-boot CD from CdFields, the
 // watchdog device from WatchdogFields and the TPM device from TpmFields (see
 // vmBaseDraft.ts). Only VM-specific fields are declared here.
 //
@@ -57,7 +73,15 @@ const MIB_PER_GIB = 1024
 // (allContentDraftFields) into BOTH draft and baseline. devicesLoaded
 // (DeviceLoadFields) keeps those controls disabled and those keys out of the
 // payload until then, so an unread device is never written.
-export interface EditVmDraft extends VmBaseDraft, WatchdogFields, TpmFields, DeviceLoadFields {
+export interface EditVmDraft
+  extends
+    VmBaseDraft,
+    VmBaseDepthDraft,
+    CdFields,
+    WatchdogFields,
+    TpmFields,
+    VideoTypeFields,
+    DeviceLoadFields {
   // General
   name: string
   description: string
@@ -71,62 +95,10 @@ export interface EditVmDraft extends VmBaseDraft, WatchdogFields, TpmFields, Dev
   // cluster) and webadmin's Start-in-Pause-Mode toggle.
   biosType: string
   startPaused: boolean
-  // Boot Options
-  firstBootDevice: string
-  secondBootDevice: string
-  bootMenuEnabled: boolean
-  // Boot depth — the immutable VM id (lets the CD picker read the current tray),
-  // the ISO to insert on the next boot, and whether the user actually touched
-  // the CD picker (guards an untouched picker from ejecting the current CD). The
-  // attached CD rides the vm cdroms subcollection, NOT the vm PUT body.
+  // The immutable VM id (lets the Boot section's CD picker read the current
+  // tray; the attached CD itself is CdFields and rides the vm cdroms
+  // subcollection, NOT the vm PUT body).
   id: string
-  attachedCdId: string
-  cdTouched: boolean
-  // Boot depth — custom direct-kernel boot (os.kernel / os.initrd / os.cmdline).
-  kernelPath: string
-  initrdPath: string
-  kernelParams: string
-  // Host depth — per-VM migration tuning. Policy '' = cluster default; the
-  // InheritableBoolean trio rides as its string enum ('inherit'|'true'|'false');
-  // downtime is ms with an enable toggle (disabled = engine default).
-  vmMigrationPolicyId: string
-  migrationDowntimeEnabled: boolean
-  migrationDowntime: number
-  migrationAutoConverge: string
-  migrationCompressed: string
-  migrationEncrypted: string
-  parallelMigrationsPolicy: string
-  customParallelMigrations: number
-  // Initial Run — cloud-init (Linux) / sysprep (Windows). The initialization
-  // block is only PUT when initialRunEnabled and a field actually changed, so an
-  // untouched Initial Run never clobbers the engine's write-only secrets.
-  initialRunEnabled: boolean
-  cloudInitHostname: string
-  cloudInitUserName: string
-  cloudInitPassword: string
-  cloudInitSshKeys: string
-  cloudInitRegenerateSsh: boolean
-  cloudInitDnsServers: string
-  cloudInitDnsSearch: string
-  cloudInitTimezone: string
-  cloudInitCustomScript: string
-  cloudInitNics: InitialRunNic[]
-  // Sysprep (Windows OS types)
-  sysprepDomain: string
-  sysprepTimezone: string
-  sysprepAdminPassword: string
-  sysprepCustomScript: string
-  // Host — placement policy + CPU pass-through
-  startRunningOn: StartRunningOn
-  placementHostIds: string[]
-  migrationMode: string
-  hostPassthroughCpu: boolean
-  // Host depth: CPU pinning. The 4.5 policy (api-model CpuPinningPolicy) and,
-  // for Manual, the pinning string in webadmin's format ("0#0_1#1-3"), which
-  // maps 1:1 to cpu.cpu_tune.vcpu_pins (see cpuPinning.ts). '' under every
-  // other policy.
-  cpuPinningPolicy: string
-  cpuPinning: string
   // Host depth: virtual NUMA nodes. They live in the /vms/{id}/numanodes
   // subcollection, not on the vm read, so vmToDraft seeds "not loaded" and the
   // modal folds the nodes into BOTH draft and baseline once the read lands
@@ -134,35 +106,9 @@ export interface EditVmDraft extends VmBaseDraft, WatchdogFields, TpmFields, Dev
   // and the save-time plan so an unread topology is never touched.
   numaLoaded: boolean
   numaNodes: NumaNodeDraft[]
-  // Random Generator — virtio-rng device (enable + entropy source + optional
-  // rate limit; 0 on either rate field means "unlimited / not set")
-  rngEnabled: boolean
-  rngSource: string
-  rngBytes: number
-  rngPeriod: number
   // Foreman/Satellite — the bound external host provider's id ('' = none).
   // external_host_provider.id; see foremanDraft.ts.
   externalHostProviderId: string
-}
-
-// One static NIC row in the Initial Run cloud-init network config. Every field
-// is always a string so the row's inputs stay controlled.
-export interface InitialRunNic {
-  name: string
-  address: string
-  netmask: string
-  gateway: string
-}
-
-// "Start Running On": any host in the cluster vs a pinned subset. Maps to the
-// presence of placement_policy.hosts.
-export type StartRunningOn = 'any' | 'specific'
-
-// Boot devices arrive as vm.os.boot.devices.device: string[]; VmSchema types
-// that inner object loosely, so read it defensively.
-function bootDevices(vm: Vm): string[] {
-  const devices = (vm.os?.boot?.devices as { device?: string[] } | undefined)?.device
-  return Array.isArray(devices) ? devices : []
 }
 
 // Windows OS types (os.type "windows_*") drive the Initial Run tab to sysprep
@@ -171,53 +117,18 @@ export function isWindowsOsType(osType: string | undefined): boolean {
   return (osType ?? '').toLowerCase().startsWith('windows')
 }
 
-// Read the static NIC rows out of a loaded initialization block. The engine
-// only returns configured NICs; each collapses to the four editable strings.
-function initialNics(vm: Vm): InitialRunNic[] {
-  const rows = vm.initialization?.nic_configurations?.nic_configuration
-  if (!Array.isArray(rows)) return []
-  return rows.map((nic) => ({
-    name: nic.name ?? '',
-    address: nic.ip?.address ?? '',
-    netmask: nic.ip?.netmask ?? '',
-    gateway: nic.ip?.gateway ?? '',
-  }))
-}
-
-// Loaded placement host ids (the pinned subset). The engine returns bare
-// { id, href } links; names are resolved client-side in the Host section.
-function placementHostIds(vm: Vm): string[] {
-  const hosts = vm.placement_policy?.hosts?.host
-  if (!Array.isArray(hosts)) return []
-  return hosts.map((host) => host.id ?? '').filter(Boolean)
-}
-
-// The loaded manual pinning as webadmin's string (the engine's own stored form).
-function loadedCpuPinning(vm: Vm): string {
-  const pins = vm.cpu?.cpu_tune?.vcpu_pins?.vcpu_pin ?? []
-  return formatCpuPinning(
-    pins.flatMap((pin) =>
-      pin.vcpu !== undefined && pin.cpu_set !== undefined
-        ? [{ vcpu: pin.vcpu, cpuSet: pin.cpu_set }]
-        : [],
-    ),
-  )
-}
-
 // Vm read model → fully-populated draft. Every optional wire field is given a
 // concrete fallback so the returned draft has no undefined members.
 export function vmToDraft(vm: Vm): EditVmDraft {
-  const devices = bootDevices(vm)
-  const init = vm.initialization
-  const hostIds = placementHostIds(vm)
-  const cpuPinning = loadedCpuPinning(vm)
-  // An engine that predates cpu_pinning_policy (4.4) derives it the same way:
-  // a pinning string means Manual, none means None.
-  const cpuPinningPolicy = vm.cpu_pinning_policy ?? (cpuPinning !== '' ? 'manual' : 'none')
   return {
     // The VmBase slice the shared sections edit (vmBaseDraft.ts). The VM's
     // large-icon reference is a bare { id } link on a plain read.
     ...vmBaseToDraft(vm, vmLargeIconId(vm) ?? ''),
+    // Console depth (VM only): '' when the engine does not report it.
+    videoType: (vm.display?.video_type ?? '').toLowerCase(),
+    // Initial Run, Host, CPU pinning and Boot Options (vmBaseDraft.ts). The
+    // RNG fields it seeds are the all_content placeholders below.
+    ...vmBaseDepthToDraft(vm),
     name: vm.name ?? '',
     description: vm.description ?? '',
     comment: vm.comment ?? '',
@@ -228,27 +139,11 @@ export function vmToDraft(vm: Vm): EditVmDraft {
     deleteProtected: vm.delete_protected ?? false,
     biosType: vm.bios?.type ?? 'cluster_default',
     startPaused: vm.start_paused ?? false,
-    firstBootDevice: devices[0] ?? '',
-    secondBootDevice: devices[1] ?? '',
-    bootMenuEnabled: vm.bios?.boot_menu?.enabled ?? false,
     id: vm.id ?? '',
     // The vm read carries no cdroms subcollection, so the current tray is
     // unknown until the Boot section fetches it; default to '' (untouched).
     attachedCdId: '',
     cdTouched: false,
-    kernelPath: vm.os?.kernel ?? '',
-    initrdPath: vm.os?.initrd ?? '',
-    kernelParams: vm.os?.cmdline ?? '',
-    vmMigrationPolicyId: vm.migration?.policy?.id ?? '',
-    // A positive stored downtime is an explicit override; absent/non-positive
-    // means the engine default applies.
-    migrationDowntimeEnabled: (vm.migration_downtime ?? 0) > 0,
-    migrationDowntime: vm.migration_downtime !== undefined ? Math.max(vm.migration_downtime, 0) : 0,
-    migrationAutoConverge: vm.migration?.auto_converge ?? 'inherit',
-    migrationCompressed: vm.migration?.compressed ?? 'inherit',
-    migrationEncrypted: vm.migration?.encrypted ?? 'inherit',
-    parallelMigrationsPolicy: vm.migration?.parallel_migrations_policy ?? 'inherit',
-    customParallelMigrations: vm.migration?.custom_parallel_migrations ?? 0,
     // Seeded from the watchdogs subcollection later (watchdogDraftFields).
     watchdogLoaded: false,
     watchdogId: '',
@@ -258,33 +153,6 @@ export function vmToDraft(vm: Vm): EditVmDraft {
     // (the engine fills them on an all_content read only), so they start as
     // "not loaded" and the modal folds the all_content read in later.
     ...allContentDraftFields(undefined),
-    // Initial Run: treat a VM that already carries an initialization block as
-    // "enabled". root_password/authorized_ssh_keys are write-only on the wire,
-    // so they seed to '' and are only PUT when the user types a new value.
-    initialRunEnabled: init !== undefined,
-    cloudInitHostname: init?.host_name ?? '',
-    cloudInitUserName: init?.user_name ?? '',
-    cloudInitPassword: '',
-    cloudInitSshKeys: init?.authorized_ssh_keys ?? '',
-    cloudInitRegenerateSsh: init?.regenerate_ssh_keys ?? false,
-    cloudInitDnsServers: init?.dns_servers ?? '',
-    cloudInitDnsSearch: init?.dns_search ?? '',
-    cloudInitTimezone: init?.timezone ?? '',
-    cloudInitCustomScript: init?.custom_script ?? '',
-    cloudInitNics: initialNics(vm),
-    sysprepDomain: init?.domain ?? '',
-    sysprepTimezone: init?.timezone ?? '',
-    sysprepAdminPassword: '',
-    sysprepCustomScript: init?.custom_script ?? '',
-    startRunningOn: hostIds.length > 0 ? 'specific' : 'any',
-    placementHostIds: hostIds,
-    // Default migration affinity is 'migratable' when the engine omits it.
-    migrationMode: vm.placement_policy?.affinity ?? 'migratable',
-    hostPassthroughCpu: vm.cpu?.mode === 'host_passthrough',
-    cpuPinningPolicy,
-    // Webadmin only shows the string under Manual
-    // (CpuPinningVmBaseToUnitBuilder).
-    cpuPinning: cpuPinningPolicy === 'manual' ? cpuPinning : '',
     // Seeded from the numanodes subcollection later (numaDraftFields).
     numaLoaded: false,
     numaNodes: [],
@@ -350,19 +218,14 @@ export type AllContentDraftFields = Pick<
 // The draft fields for the all_content device read, folded into draft and
 // baseline by the modal; undefined (not read yet) gives the "not loaded"
 // placeholders vmToDraft starts from. Random Generator: a present rng_device
-// means "enabled". urandom is the engine default source (RANDOM was retired in
-// 4.1); absent rate fields collapse to 0 = unlimited.
+// means "enabled" (rngDeviceFields).
 export function allContentDraftFields(
   devices: VmAllContentDevices | undefined,
 ): AllContentDraftFields {
-  const rng = devices?.rngDevice
   return {
     ...allContentDeviceFields(devices),
     tpmEnabled: devices?.tpmEnabled ?? false,
-    rngEnabled: rng !== undefined,
-    rngSource: rng?.source ?? 'urandom',
-    rngBytes: rng?.rate?.bytes ?? 0,
-    rngPeriod: rng?.rate?.period ?? 0,
+    ...rngDeviceFields(devices?.rngDevice),
   }
 }
 
@@ -586,61 +449,16 @@ export function baselineAfterVmSave(draft: EditVmDraft, baseline: EditVmDraft): 
   }
 }
 
-// Build the initialization (cloud-init / sysprep) body from the draft. Empty
-// fields are omitted so a PUT never blanks the engine's write-only secrets
-// (root_password / authorized_ssh_keys never come back on a GET). Returns
-// undefined when Initial Run is disabled. Windows OS types emit the sysprep
-// subset; everything else emits cloud-init.
+// The VM's initialization (cloud-init / sysprep) body, or undefined when
+// Initial Run is off: vmBaseDraft.initializationBody for the VM's guest OS.
 export function buildInitialization(draft: EditVmDraft): Record<string, unknown> | undefined {
-  if (!draft.initialRunEnabled) return undefined
-  const init: Record<string, unknown> = {}
-  if (isWindowsOsType(draft.osType)) {
-    if (draft.sysprepDomain) init.domain = draft.sysprepDomain
-    if (draft.sysprepTimezone) init.timezone = draft.sysprepTimezone
-    if (draft.sysprepAdminPassword) init.root_password = draft.sysprepAdminPassword
-    if (draft.sysprepCustomScript) init.custom_script = draft.sysprepCustomScript
-    return init
-  }
-  if (draft.cloudInitHostname) init.host_name = draft.cloudInitHostname
-  if (draft.cloudInitUserName) init.user_name = draft.cloudInitUserName
-  if (draft.cloudInitPassword) init.root_password = draft.cloudInitPassword
-  if (draft.cloudInitSshKeys) init.authorized_ssh_keys = draft.cloudInitSshKeys
-  init.regenerate_ssh_keys = draft.cloudInitRegenerateSsh
-  if (draft.cloudInitDnsServers) init.dns_servers = draft.cloudInitDnsServers
-  if (draft.cloudInitDnsSearch) init.dns_search = draft.cloudInitDnsSearch
-  if (draft.cloudInitTimezone) init.timezone = draft.cloudInitTimezone
-  if (draft.cloudInitCustomScript) init.custom_script = draft.cloudInitCustomScript
-  const nics = draft.cloudInitNics.filter((nic) => nic.name.trim() !== '')
-  if (nics.length > 0) {
-    init.nic_configurations = {
-      nic_configuration: nics.map((nic) => ({
-        name: nic.name,
-        on_boot: true,
-        boot_protocol: 'static',
-        ip: {
-          address: nic.address,
-          netmask: nic.netmask,
-          gateway: nic.gateway,
-          version: 'v4',
-        },
-      })),
-    }
-  }
-  return init
+  return initializationBody(draft, isWindowsOsType(draft.osType))
 }
 
-// Build the rng_device body from the draft. Returns undefined when the device
-// is disabled. The optional rate limit is only emitted when a positive value
-// is set, and only the set fields ride (0 = unlimited = absent, the engine
-// default).
+// The VM's rng_device body, or undefined when the device is off
+// (vmBaseDraft.rngDeviceBody).
 export function buildRngDevice(draft: EditVmDraft): Record<string, unknown> | undefined {
-  if (!draft.rngEnabled) return undefined
-  const device: Record<string, unknown> = { source: draft.rngSource }
-  const rate: Record<string, unknown> = {}
-  if (draft.rngBytes > 0) rate.bytes = draft.rngBytes
-  if (draft.rngPeriod > 0) rate.period = draft.rngPeriod
-  if (Object.keys(rate).length > 0) device.rate = rate
-  return device
+  return rngDeviceBody(draft)
 }
 
 // The ISO file id the Boot section's CD picker should insert for the next boot,
@@ -673,58 +491,25 @@ function applyChangedSections(
   draft: EditVmDraft,
   baseline: EditVmDraft,
 ): void {
-  // Initial Run — emit the whole block only when it differs from the loaded one.
-  const init = buildInitialization(draft)
-  if (init !== undefined && changed(init, buildInitialization(baseline))) {
-    payload.initialization = init
-  }
-
-  // Host — placement policy. affinity (migration mode) and the pinned host set
-  // are independent axes; each is only sent when it moved. "Any host" clears the
-  // pinned subset with a present-but-empty list.
-  const placement: Record<string, unknown> = {}
-  if (draft.migrationMode && draft.migrationMode !== baseline.migrationMode) {
-    placement.affinity = draft.migrationMode
-  }
-  if (
-    draft.startRunningOn !== baseline.startRunningOn ||
-    changed(draft.placementHostIds, baseline.placementHostIds)
-  ) {
-    placement.hosts =
-      draft.startRunningOn === 'specific'
-        ? { host: draft.placementHostIds.map((id) => ({ id })) }
-        : { host: [] }
-  }
-  if (Object.keys(placement).length > 0) payload.placement_policy = placement
-
-  // Host — Pass-Through Host CPU rides on the cpu block the base body already
-  // emits, so add mode there rather than sending a second cpu object.
-  if (draft.hostPassthroughCpu !== baseline.hostPassthroughCpu) {
-    ;(payload.cpu as Record<string, unknown>).mode = draft.hostPassthroughCpu
-      ? 'host_passthrough'
-      : 'custom'
-  }
-
   // The all_content device flags (VirtIO-SCSI, TPM, RNG, sound card, serial
   // console) are sent only once the all_content read seeded them into both
   // sides: before that the draft holds placeholders, not the VM's devices.
   const devicesRead = draft.devicesLoaded && baseline.devicesLoaded
 
-  // Host depth: CPU pinning. The policy is its own top-level key; the manual
-  // string rides the cpu block as cpu_tune (see cpuPinning.ts). Leaving Manual
-  // must also CLEAR the stored string: the engine rejects a string under any
-  // other policy, and its REST layer flips a None policy that still has a
-  // string back to Manual (BackendVmsResource.updateCpuPinningFields). So a
-  // policy change to anything but Manual always sends the clearing cpu_tune.
-  const policyMoved = draft.cpuPinningPolicy !== baseline.cpuPinningPolicy
-  if (policyMoved) payload.cpu_pinning_policy = draft.cpuPinningPolicy
-  const pinning = effectiveCpuPinning(draft)
-  if (
-    pinning !== effectiveCpuPinning(baseline) ||
-    (policyMoved && draft.cpuPinningPolicy !== 'manual')
-  ) {
-    ;(payload.cpu as Record<string, unknown>).cpu_tune = cpuTuneBody(pinning)
-  }
+  // Initial Run, Host (placement, Pass-Through Host CPU, migration tuning), CPU
+  // pinning, Boot Options and Random Generator: the shared depth helpers
+  // (vmBaseDraft.ts), same omit-unchanged rule. Edit VM keeps their defaults:
+  // the moved placement axis only, and a disabled Initial Run leaves the
+  // stored block alone. The pinning and Pass-Through keys ride the cpu block
+  // the base body already emits; the boot keys its os and bios blocks.
+  applyInitialRunChanges(payload, draft, baseline, {
+    windows: isWindowsOsType(draft.osType),
+    baselineWindows: isWindowsOsType(baseline.osType),
+  })
+  applyHostChanges(payload, draft, baseline)
+  applyCpuTuneChanges(payload, draft, baseline)
+  applyBootChanges(payload, draft, baseline)
+  applyRngChanges(payload, draft, baseline, { devicesRead })
 
   // Resource Allocation depth: the TPM device. Sent only when the device was
   // read and the toggle moved (BackendVmResource applies tpm_enabled when set
@@ -734,25 +519,6 @@ function applyChangedSections(
     payload.tpm_enabled = draft.tpmEnabled
   }
 
-  // Random Generator — enabling or re-tuning sends the device object; DISABLING
-  // sends the EMPTY object. The API model documents no removal semantics for
-  // rng_device at all; the empty object mirrors the clear-by-empty-tag
-  // convention the model documents for `initialization` (4.1.8+). This is
-  // UNVERIFIED against a live engine and behavior may vary by version — the
-  // RngSection shows an explicit warning telling the user to verify the device
-  // actually detached after saving (vm.edit.rng.removalWarning.*).
-  const rng = buildRngDevice(draft)
-  if (devicesRead && changed(rng, buildRngDevice(baseline))) {
-    payload.rng_device = rng ?? {}
-  }
-
-  // Boot depth — custom direct-kernel boot rides the `os` block the base body
-  // already emits. '' clears the stored value back to no custom kernel.
-  const os = payload.os as Record<string, unknown>
-  if (draft.kernelPath !== baseline.kernelPath) os.kernel = draft.kernelPath
-  if (draft.initrdPath !== baseline.initrdPath) os.initrd = draft.initrdPath
-  if (draft.kernelParams !== baseline.kernelParams) os.cmdline = draft.kernelParams
-
   // General depth — chipset/firmware rides the `bios` block the base body
   // already emits (beside boot_menu). 'cluster_default' is a real BiosType
   // value on a VM, so switching back to the cluster's default is expressible.
@@ -761,51 +527,15 @@ function applyChangedSections(
   }
   if (draft.startPaused !== baseline.startPaused) payload.start_paused = draft.startPaused
 
-  // Host depth — per-VM migration tuning. Only the touched keys ride inside a
-  // single migration object; an untouched section sends nothing. Clearing the
-  // per-VM policy back to "cluster default" sends policy: {} (the empty-object
-  // removal convention lease/rng use — UNVERIFIED against a live engine, same
-  // caveat as those).
-  const migration: Record<string, unknown> = {}
-  if (draft.vmMigrationPolicyId !== baseline.vmMigrationPolicyId) {
-    migration.policy = draft.vmMigrationPolicyId === '' ? {} : { id: draft.vmMigrationPolicyId }
-  }
-  if (draft.migrationAutoConverge !== baseline.migrationAutoConverge) {
-    migration.auto_converge = draft.migrationAutoConverge
-  }
-  if (draft.migrationCompressed !== baseline.migrationCompressed) {
-    migration.compressed = draft.migrationCompressed
-  }
-  if (draft.migrationEncrypted !== baseline.migrationEncrypted) {
-    migration.encrypted = draft.migrationEncrypted
-  }
-  if (
-    draft.parallelMigrationsPolicy !== baseline.parallelMigrationsPolicy ||
-    (draft.parallelMigrationsPolicy === 'custom' &&
-      draft.customParallelMigrations !== baseline.customParallelMigrations)
-  ) {
-    migration.parallel_migrations_policy = draft.parallelMigrationsPolicy
-    if (draft.parallelMigrationsPolicy === 'custom' && draft.customParallelMigrations > 0) {
-      migration.custom_parallel_migrations = draft.customParallelMigrations
-    }
-  }
-  if (Object.keys(migration).length > 0) payload.migration = migration
-
-  // Host depth — custom migration downtime (ms). Disabling the override sends
-  // -1, the engine's stored sentinel for "use the engine default"
-  // (DefaultMaximumMigrationDowntime); webadmin sends null, which a JSON body
-  // cannot express. UNVERIFIED against a live engine, same caveat as lease/rng.
-  if (
-    draft.migrationDowntimeEnabled !== baseline.migrationDowntimeEnabled ||
-    (draft.migrationDowntimeEnabled && draft.migrationDowntime !== baseline.migrationDowntime)
-  ) {
-    payload.migration_downtime = draft.migrationDowntimeEnabled ? draft.migrationDowntime : -1
-  }
-
   // The VmBase depth fields the shared sections edit (Resource Allocation,
   // Console, System and High Availability depth, Custom Properties, Icon):
   // vmBaseDraft.applyVmBaseChanges, same omit-unchanged rule.
   applyVmBaseChanges(payload, draft, baseline, { devicesRead })
+  // Console depth, VM only: the video device (vmBaseDraft videoTypeChange).
+  const videoType = videoTypeChange(draft, baseline)
+  if (videoType !== undefined) {
+    ;(payload.display as Record<string, unknown>).video_type = videoType
+  }
 
   // Foreman/Satellite — the bound provider, only when the pick moved.
   const provider = buildExternalHostProvider(
@@ -913,6 +643,11 @@ const NEXT_RUN_KEYS: (keyof EditVmDraft)[] = [
   'ssoEnabled',
   'spiceFileTransfer',
   'spiceCopyPaste',
+  // Console/System depth: the engine edits the video device and the custom
+  // compatibility version on a Down VM only (VmBase @EditableVmField(onStatuses
+  // = VMStatus.Down)). Strict user checking and the shutdown delay are hot.
+  'videoType',
+  'customCompatibilityVersion',
   // Host/HA depth — migration tuning + resume behavior; conservative next-run
   // (the engine hot-applies some of these, but offering the dialog is safe).
   'vmMigrationPolicyId',
@@ -1249,6 +984,28 @@ export const HARDWARE_CLOCK_TIMEZONES: string[] = [
   'Asia/Seoul',
   'Australia/Sydney',
 ]
+
+// Custom compatibility versions the System section offers: the engine's
+// Version.ALL (4.2-4.8, ovirt-engine compat Version). Webadmin narrows it to
+// the data center's supported versions (getDataCenterVersions); this list is
+// static, so the engine validates the pick (documented divergence). '' (the
+// cluster's level) is prepended by the section, and a loaded value outside
+// the list is folded in there.
+export const CUSTOM_COMPATIBILITY_VERSIONS: string[] = [
+  '4.8',
+  '4.7',
+  '4.6',
+  '4.5',
+  '4.4',
+  '4.3',
+  '4.2',
+]
+
+// Bochs needs UEFI firmware (webadmin's getSupportedDisplayTypes). False only
+// when the chipset is known to be BIOS; cluster default could be either.
+export function bochsAllowed(biosType: string): boolean {
+  return !biosType.endsWith('_sea_bios')
+}
 
 // Serial-number policy options — '' (cluster default → policy 'none' on the
 // wire) plus the three api-model SerialNumberPolicy values the System section

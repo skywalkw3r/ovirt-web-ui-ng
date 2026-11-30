@@ -59,6 +59,7 @@ import chart_color_orange_300 from '@patternfly/react-tokens/dist/esm/chart_colo
 import chart_color_blue_200 from '@patternfly/react-tokens/dist/esm/chart_color_blue_200'
 import { Link } from '@tanstack/react-router'
 import type { Host } from '../api/schemas/host'
+import type { ApiSummary } from '../api/schemas/system'
 import { useAuth } from '../auth/context'
 import { useCapabilities } from '../auth/capabilities'
 import { ListPageHeader } from '../components/ListPageHeader'
@@ -335,6 +336,9 @@ interface InventoryRowSpec {
   to?: string
   query: InventoryQuery
   total: number
+  // the engine's API-root summary total, shown while the list is still
+  // pending; the list-derived total replaces it once the list lands
+  summaryTotal?: number
   // undefined: the engine reports no status for this collection (clusters,
   // pools), rendered as an em dash rather than an empty cell
   buckets?: InventoryBucket[]
@@ -387,7 +391,9 @@ function InventoryTableRow({ row }: { row: InventoryRowSpec }) {
         </Flex>
       </Td>
       <Td dataLabel={t('dashboard.inventory.column.total')} textCenter>
-        {query.isPending ? (
+        {query.isPending && row.summaryTotal !== undefined ? (
+          <strong>{row.summaryTotal}</strong>
+        ) : query.isPending ? (
           <Skeleton
             width="2rem"
             screenreaderText={t('dashboard.inventory.loading', { title: row.title })}
@@ -400,7 +406,17 @@ function InventoryTableRow({ row }: { row: InventoryRowSpec }) {
       </Td>
       <Td dataLabel={t('dashboard.inventory.column.status')}>
         {query.isPending ? (
-          <Skeleton width="80%" />
+          // the summary carries no per-status breakdown, so the status cell
+          // stays a skeleton until the list lands; it takes over the loading
+          // announcement when the total cell already shows the summary
+          <Skeleton
+            width="80%"
+            screenreaderText={
+              row.summaryTotal !== undefined
+                ? t('dashboard.inventory.loadingStatus', { title: row.title })
+                : undefined
+            }
+          />
         ) : query.isError ? (
           <Flex
             alignItems={{ default: 'alignItemsCenter' }}
@@ -508,14 +524,21 @@ function InventoryCard({
   dataCenters,
   clusters,
   storageDomains,
+  summary,
   isAdmin,
 }: Pick<
   DashboardQueries,
   'vms' | 'pools' | 'hosts' | 'dataCenters' | 'clusters' | 'storageDomains'
 > & {
+  // GET /api's summary block, when the engine sent one
+  summary?: ApiSummary
   isAdmin: boolean
 }) {
   const t = useT()
+  // The summary counts the whole engine, while a user-tier session's lists are
+  // permission-filtered, so only an admin's rows take totals from it.
+  const summaryTotal = (item: 'vms' | 'hosts' | 'storage_domains'): number | undefined =>
+    isAdmin ? summary?.[item]?.total : undefined
   // Gluster volumes aren't part of the shared useDashboard composition (owned
   // elsewhere); the row reuses the same ['glustervolumes'] cache VolumesPage
   // observes. { poll: false } makes this a probe — the Dashboard reads the
@@ -533,6 +556,7 @@ function InventoryCard({
       to: '/vms-templates',
       query: vms,
       total: vms.data?.length ?? 0,
+      summaryTotal: summaryTotal('vms'),
       buckets: vmBuckets(vms.data ?? []),
     },
     ...(isAdmin
@@ -544,6 +568,7 @@ function InventoryCard({
             to: '/hosts',
             query: hosts,
             total: hosts.data?.length ?? 0,
+            summaryTotal: summaryTotal('hosts'),
             buckets: hostBuckets(hosts.data ?? []),
           },
           {
@@ -572,6 +597,7 @@ function InventoryCard({
       to: isAdmin ? '/storage' : undefined,
       query: storageDomains,
       total: domains.length,
+      summaryTotal: summaryTotal('storage_domains'),
       buckets: storageBuckets(domains),
     },
     {
@@ -1334,6 +1360,7 @@ export function DashboardPage() {
             dataCenters={dataCenters}
             clusters={clusters}
             storageDomains={storageDomains}
+            summary={apiInfo.data?.summary}
             isAdmin={isAdmin}
           />
         </GridItem>

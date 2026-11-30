@@ -50,7 +50,14 @@ import {
   updateRole,
   USER_ROLE_ID,
 } from '../resources/roles'
-import { createPool, deletePool, listPools, updatePool } from '../resources/pools'
+import {
+  createPool,
+  deletePool,
+  getPool,
+  getPoolAllContent,
+  listPools,
+  updatePool,
+} from '../resources/pools'
 import {
   createInstanceType,
   deleteInstanceType,
@@ -207,7 +214,7 @@ import {
 } from '../resources/diskProfiles'
 import { listStorageDomainDiskSnapshots } from '../resources/diskSnapshots'
 import { listJobs } from '../resources/jobs'
-import { mockRequest, resetMockVms } from './handlers'
+import { mockRequest, poolSealFlag, resetMockVms } from './handlers'
 import { clearSessionToken, setSessionToken } from '../session'
 
 // tracks initialVms in handlers.ts (9 workload VMs + the HostedEngine VM)
@@ -666,6 +673,55 @@ describe('VM pool CRUD (mock)', () => {
     })
   })
 
+  it('applies a pool-level instance type over the template, then vm over that', async () => {
+    const created = await settle(
+      createPool({
+        name: 'typed-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        instance_type: { id: 'instance-type-large' },
+        vm: {
+          cpu: { topology: { sockets: 1, cores: 1, threads: 1 } },
+          os: { type: 'rhel_9x64' },
+          bios: { type: 'q35_ovmf' },
+          type: 'server',
+          delete_protected: true,
+          quota: { id: 'quota-02' },
+        },
+      }),
+    )
+    expect(created.instance_type?.id).toBe('instance-type-large')
+    const member = await settle(getVm(created.vm!.id!))
+    expect(member).toMatchObject({
+      // the instance type's memory and monitors replace the template's
+      memory: 4 * 1024 ** 3,
+      memory_policy: { guaranteed: 2 * 1024 ** 3 },
+      // vm wins over the instance type
+      cpu: { topology: { sockets: 1, cores: 1, threads: 1 } },
+      // the template's graphics stay
+      display: { type: 'spice', monitors: 2 },
+      os: { type: 'rhel_9x64' },
+      bios: { type: 'q35_ovmf' },
+      type: 'server',
+      delete_protected: true,
+      quota: { id: 'quota-02' },
+    })
+    await settle(deletePool(created.id))
+  })
+
+  it('404s a create naming an unknown instance type', async () => {
+    await settleRejection(
+      createPool({
+        name: 'ghost-type',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        instance_type: { id: 'instance-type-99' },
+      }),
+      { status: 404 },
+    )
+  })
+
   it('removes the member VMs with the pool', async () => {
     const created = await settle(
       createPool({
@@ -700,12 +756,158 @@ describe('VM pool CRUD (mock)', () => {
     }
   })
 
+  it('takes a pool-level tpm_enabled over the template device on create', async () => {
+    // tpl-02 carries a TPM device and tpl-01 none (initialTpmDevices)
+    const without = await settle(
+      createPool({
+        name: 'no-tpm-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        tpm_enabled: false,
+      }),
+    )
+    const added = await settle(
+      createPool({
+        name: 'tpm-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        tpm_enabled: true,
+      }),
+    )
+    expect((await settle(getVmAllContentDevices(without.vm!.id!))).tpmEnabled).toBe(false)
+    expect((await settle(getVmAllContentDevices(added.vm!.id!))).tpmEnabled).toBe(true)
+    await settle(deletePool(without.id))
+    await settle(deletePool(added.id))
+  })
+
+  it('sets, changes and clears the SPICE proxy override (display.proxy)', async () => {
+    const created = await settle(
+      createPool({
+        name: 'proxy-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        display: { proxy: 'http://proxy.example.com:3128' },
+      }),
+    )
+    expect(created.display?.proxy).toBe('http://proxy.example.com:3128')
+    // PUT reads it too; a body without it keeps the stored proxy
+    await settle(updatePool(created.id, { description: 'kept' }))
+    expect((await settle(getPool(created.id))).display?.proxy).toBe('http://proxy.example.com:3128')
+    await settle(updatePool(created.id, { display: { proxy: 'spice://other:3129' } }))
+    expect((await settle(getPool(created.id))).display?.proxy).toBe('spice://other:3129')
+    // an empty string clears it, and the read then omits display
+    await settle(updatePool(created.id, { display: { proxy: '' } }))
+    expect((await settle(getPool(created.id))).display).toBeUndefined()
+    await settle(deletePool(created.id))
+  })
+
+  it('stores no override for an empty proxy on create', async () => {
+    const created = await settle(
+      createPool({
+        name: 'no-proxy-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        size: 1,
+        display: { proxy: '' },
+      }),
+    )
+    expect(created.display).toBeUndefined()
+    await settle(deletePool(created.id))
+  })
+
   it('rejects a stateful change on update (VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION)', async () => {
     // pool-01 is stateful in the fixtures
     await settleRejection(updatePool('pool-01', { stateful: false }), {
       status: 409,
       message: expect.stringContaining('stateful'),
     })
+  })
+
+  it('serves the pool VM configuration on the pool read, its devices on all_content', async () => {
+    // deprecatedPopulate: the member's VM with cluster/template/vm_pool
+    // cleared, the template as a bare link, the latest-version flag
+    const plain = await settle(getPool('pool-01'))
+    expect(plain.template).toEqual({ id: 'tpl-01' })
+    expect(plain.use_latest_template_version).toBe(false)
+    expect(plain.vm).toMatchObject({ id: 'vm-03', name: 'db-01', memory: 16 * 1024 ** 3 })
+    for (const key of ['cluster', 'template', 'vm_pool', 'console', 'soundcard_enabled']) {
+      expect(plain.vm).not.toHaveProperty(key)
+    }
+    // the list read is populated the same way
+    const listed = (await settle(listPools())).find((pool) => pool.id === 'pool-01')
+    expect(listed?.vm?.id).toBe('vm-03')
+
+    // doPopulate: the same VM with its links and device flags
+    const full = await settle(getPoolAllContent('pool-01'))
+    expect(full.vm).toMatchObject({
+      id: 'vm-03',
+      vm_pool: { id: 'pool-01' },
+      console: { enabled: false },
+      virtio_scsi: { enabled: false },
+      soundcard_enabled: false,
+      tpm_enabled: false,
+    })
+  })
+
+  it('serves no VM configuration or template for a pool without VMs', async () => {
+    // pool-02 links no member VM
+    for (const pool of [
+      await settle(getPool('pool-02')),
+      await settle(getPoolAllContent('pool-02')),
+    ]) {
+      expect(pool.vm).toBeUndefined()
+      expect(pool.template).toBeUndefined()
+    }
+  })
+
+  it('serves a created pool with its template link and its members’ devices', async () => {
+    const created = await settle(
+      createPool({
+        name: 'read-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        soundcard_enabled: false,
+      }),
+    )
+    expect(created.template).toEqual({ id: 'tpl-02' })
+    const full = await settle(getPoolAllContent(created.id))
+    expect(full.vm).toMatchObject({
+      id: created.vm?.id,
+      soundcard_enabled: false,
+      virtio_scsi: { enabled: true },
+    })
+  })
+
+  it('stores auto_storage_select on create, off when the body omits it', async () => {
+    const auto = await settle(
+      createPool({
+        name: 'auto-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        auto_storage_select: true,
+      }),
+    )
+    expect(auto.auto_storage_select).toBe(true)
+    expect((await settle(getPool(auto.id))).auto_storage_select).toBe(true)
+    const plain = await settle(
+      createPool({ name: 'plain-pool', cluster: { id: 'cluster-01' }, template: { id: 'tpl-01' } }),
+    )
+    expect(plain.auto_storage_select).toBe(false)
+  })
+
+  it('rejects an auto_storage_select change on update (VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT)', async () => {
+    // pool-01 carries auto_storage_select: 'true' (string form) in the fixtures
+    await settleRejection(updatePool('pool-01', { auto_storage_select: false }), {
+      status: 409,
+      message: expect.stringContaining('auto storage select'),
+    })
+    // the same value is not a change
+    const updated = await settle(updatePool('pool-01', { auto_storage_select: true }))
+    expect(updated.auto_storage_select).toBe(true)
   })
 
   it('409s deleting a pool that still has running VMs (delete guard)', async () => {
@@ -716,6 +918,80 @@ describe('VM pool CRUD (mock)', () => {
     })
     // and the pool is still there
     expect((await settle(listPools())).map((p) => p.id)).toContain('pool-02')
+  })
+
+  // tpl-03 / tpl-04 are versions 1 and 2 of the rocky-9 chain; tpl-04 has
+  // 4 GiB and two monitors, tpl-03 2 GiB and one.
+  it('builds a "latest" pool from the newest version of the chain', async () => {
+    const created = await settle(
+      createPool({
+        name: 'latest-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-03' },
+        use_latest_template_version: true,
+        size: 1,
+      }),
+    )
+    expect(created.template?.id).toBe('tpl-04')
+    expect(created.use_latest_template_version).toBe(true)
+    const member = await settle(getVm(created.vm!.id!))
+    expect(member.memory).toBe(4 * 1024 ** 3)
+    expect(member.template?.id).toBe('tpl-04')
+  })
+
+  it('moves the pool and its VMs to another template version on update', async () => {
+    const created = await settle(
+      createPool({
+        name: 'version-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-03' },
+        use_latest_template_version: false,
+        size: 2,
+      }),
+    )
+    expect(created.template?.id).toBe('tpl-03')
+    expect(created.use_latest_template_version).toBe(false)
+
+    const moved = await settle(
+      updatePool(created.id, { template: { id: 'tpl-04' }, use_latest_template_version: false }),
+    )
+    expect(moved.template?.id).toBe('tpl-04')
+    const members = (await settle(listVms())).filter((vm) => vm.name.startsWith('version-pool-'))
+    expect(members).toHaveLength(2)
+    for (const member of members) {
+      const vm = await settle(getVm(member.id))
+      expect(vm.template?.id).toBe('tpl-04')
+      expect(vm.memory).toBe(4 * 1024 ** 3)
+    }
+
+    // back to version 1, then to "latest", which resolves to version 2 again
+    const back = await settle(
+      updatePool(created.id, { template: { id: 'tpl-03' }, use_latest_template_version: false }),
+    )
+    expect(back.template?.id).toBe('tpl-03')
+    const latest = await settle(
+      updatePool(created.id, { template: { id: 'tpl-04' }, use_latest_template_version: true }),
+    )
+    expect(latest).toMatchObject({ template: { id: 'tpl-04' }, use_latest_template_version: true })
+  })
+
+  it('404s an update naming an unknown template version', async () => {
+    await settleRejection(updatePool('pool-01', { template: { id: 'tpl-99' } }), { status: 404 })
+  })
+
+  it('accepts the seal URL flag on create and update', async () => {
+    const created = await settle(
+      createPool(
+        { name: 'sealed-pool', cluster: { id: 'cluster-01' }, template: { id: 'tpl-03' } },
+        { seal: true },
+      ),
+    )
+    expect(poolSealFlag(created.id)).toBe(true)
+    await settle(updatePool(created.id, { size: 2 }, { seal: false }))
+    expect(poolSealFlag(created.id)).toBe(false)
+    // left out, the engine passes null
+    await settle(updatePool(created.id, { size: 3 }))
+    expect(poolSealFlag(created.id)).toBeNull()
   })
 })
 
@@ -4291,5 +4567,50 @@ describe('wave endpoints (mock)', () => {
   it('data center: clean-finished-tasks settles and 404s an unknown DC', async () => {
     await expect(settle(cleanFinishedTasks('dc-01'))).resolves.toBeUndefined()
     await settleRejection(cleanFinishedTasks('dc-nope'), { status: 404 })
+  })
+})
+
+describe('VmBase console and compatibility fields (mock)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setSessionToken('tok-123')
+  })
+  afterEach(() => {
+    resetMockVms()
+    clearSessionToken()
+    vi.useRealTimers()
+  })
+
+  async function call(path: string, method: 'GET' | 'PUT' = 'GET', body?: unknown) {
+    const promise = mockRequest(path, method === 'GET' ? {} : { method, body })
+    await vi.advanceTimersByTimeAsync(500)
+    return (await promise) as Record<string, unknown>
+  }
+
+  it('a VM video type replaces the graphics device it implies; the display block merges', async () => {
+    await call('/vms/vm-01', 'PUT', { display: { video_type: 'qxl', allow_override: true } })
+    expect((await call('/vms/vm-01')).display).toMatchObject({
+      type: 'spice',
+      video_type: 'qxl',
+      allow_override: true,
+      keyboard_layout: 'en-us',
+    })
+  })
+
+  it('an empty custom_compatibility_version clears it, on VMs and templates', async () => {
+    await call('/vms/vm-01', 'PUT', { custom_compatibility_version: {} })
+    expect(await call('/vms/vm-01')).not.toHaveProperty('custom_compatibility_version')
+    await call('/templates/tpl-01', 'PUT', { custom_compatibility_version: {} })
+    expect(await call('/templates/tpl-01')).not.toHaveProperty('custom_compatibility_version')
+  })
+
+  it('a template keeps its video type: the template update path does not map it', async () => {
+    await call('/templates/tpl-01', 'PUT', {
+      display: { video_type: 'vga', disconnect_action_delay: 7 },
+    })
+    expect((await call('/templates/tpl-01')).display).toMatchObject({
+      video_type: 'bochs',
+      disconnect_action_delay: 7,
+    })
   })
 })

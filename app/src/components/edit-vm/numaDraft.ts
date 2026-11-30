@@ -161,6 +161,26 @@ export function distributeNuma(input: {
   return nodes
 }
 
+// Edit VM's onPolicyChange for CpuPinningFields: leaving a loaded Resize and
+// Pin NUMA starts from unpinned default nodes; going back to it restores the
+// loaded (engine-made) nodes, which a save under that policy never touches.
+// Only while the topology is loaded and the VM is down (numaEditable).
+export function resizeAndPinNumaReset(
+  baseline: EditVmDraft,
+  numaEditable: boolean,
+  set: <K extends keyof EditVmDraft>(key: K, value: EditVmDraft[K]) => void,
+): (policy: string) => void {
+  return (policy) => {
+    if (!numaEditable || baseline.cpuPinningPolicy !== 'resize_and_pin_numa') return
+    set(
+      'numaNodes',
+      policy === 'resize_and_pin_numa'
+        ? baseline.numaNodes
+        : freshNumaNodes(baseline.numaNodes.length),
+    )
+  }
+}
+
 // Everything the distribution reads off the draft.
 function distributionInputs(draft: EditVmDraft) {
   return {

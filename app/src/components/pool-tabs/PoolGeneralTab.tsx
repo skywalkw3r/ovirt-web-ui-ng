@@ -41,15 +41,23 @@ function Fact({ term, value }: { term: string; value: ReactNode }) {
 
 // The pool's General facts. `clusterName` is resolved by the page against the
 // clusters inventory (VmPoolMapper returns cluster as an id-only link on the
-// live read), falling back to whatever the read carries. The Template fact is
-// best-effort: the live read populates neither template nor vm (VmPoolMapper
-// maps neither), so it degrades to the base VM id / em dash — the mock detail
-// fixture inlines a template link so the fact renders in dev.
-export function PoolGeneralTab({ pool, clusterName }: { pool: VmPool; clusterName?: string }) {
+// live read), falling back to whatever the read carries. `templateName` the
+// same way: the engine links the template (the version the pool's VMs use)
+// by id only (BackendVmPoolsResource.deprecatedPopulate, when the pool has
+// VMs), so an unresolved one shows that id, and an empty pool an em dash.
+export function PoolGeneralTab({
+  pool,
+  clusterName,
+  templateName,
+}: {
+  pool: VmPool
+  clusterName?: string
+  templateName?: string
+}) {
   const t = useT()
 
   const cluster = clusterName ?? pool.cluster?.name ?? pool.cluster?.id ?? DASH
-  const template = pool.template?.name ?? pool.template?.id ?? pool.vm?.id ?? DASH
+  const template = templateName ?? pool.template?.name ?? pool.template?.id ?? DASH
   const size = pool.size !== undefined ? String(pool.size) : DASH
   const prestarted = pool.prestarted_vms !== undefined ? String(pool.prestarted_vms) : DASH
   const maxUserVms = pool.max_user_vms !== undefined ? String(pool.max_user_vms) : DASH

@@ -326,6 +326,7 @@ export const zhCN: LocaleCatalog = {
   'dashboard.inventory.title': '清单',
   'dashboard.inventory.ariaLabel': '资源清单',
   'dashboard.inventory.loading': '正在加载{title}',
+  'dashboard.inventory.loadingStatus': '正在加载{title}状态',
   'dashboard.inventory.unavailable': '{title}不可用',
   'dashboard.inventory.vms': '虚拟机',
   'dashboard.inventory.pools': '池',
@@ -2279,7 +2280,6 @@ export const zhCN: LocaleCatalog = {
   'poolForm.cluster.placeholder': '选择一个集群',
   'poolForm.template': '模板',
   'poolForm.template.placeholder': '选择一个模板',
-  'poolForm.baseVm': '基础虚拟机',
   'poolForm.aria.description': '池描述',
   'poolForm.aria.comment': '池注释',
   'poolForm.aria.type': '池类型',
@@ -2298,9 +2298,55 @@ export const zhCN: LocaleCatalog = {
   'poolForm.template.loading': '正在加载模板配置',
   'poolForm.template.error': '无法加载模板配置。',
   'poolForm.fromTemplate': '来自模板。池无法更改此项。',
+  'poolForm.numa.fromTemplate': '虚拟 NUMA 节点来自模板。池无法更改它们。',
+  'poolForm.rng.removalLocked': '模板的随机数生成器设备将保留。池无法移除它。',
+  'poolForm.initialRun.storedPassword': '模板中已存储密码。将此处留空即可保留该密码。',
   'poolForm.vmSettings.readOnly': '虚拟机设置在创建池时确定。扩大池时添加的虚拟机会复制这些设置。',
   'poolForm.vmSettings.loading': '正在加载池的虚拟机设置',
   'poolForm.vmSettings.error': '无法加载池的虚拟机设置。',
+  'poolForm.storage.title': '存储分配',
+  'poolForm.storage.autoSelect': '自动选择目标',
+  'poolForm.storage.autoSelect.switchLabel': '引擎根据可用空间为每个磁盘选择存储域',
+  'poolForm.storage.disks.hint.manual':
+    '每个磁盘都创建在第一个包含模板磁盘副本的活动存储域上。无法为单个磁盘选择目标。',
+  'poolForm.storage.disks.hint.auto': '对于每个磁盘，引擎从所示存储域中选择可用空间最多的一个。',
+  'poolForm.storage.disks.ariaLabel': '模板磁盘及其存储域',
+  'poolForm.storage.disks.loading': '正在加载模板磁盘',
+  'poolForm.storage.disks.error': '无法加载模板磁盘。',
+  'poolForm.storage.disks.empty': '该模板没有磁盘。',
+  'poolForm.storage.disks.noActive': '没有活动存储域包含此磁盘',
+  'poolForm.storage.disks.oneOf': '以下之一：{domains}',
+  'poolForm.spiceProxyEnabled': '覆盖 SPICE 代理',
+  'poolForm.spiceProxy': '覆盖用的 SPICE 代理地址',
+  'poolForm.spiceProxy.headless': '池虚拟机没有图形控制台时不可用。',
+  'poolForm.spiceProxy.error.required': '请输入 SPICE 代理地址，或关闭覆盖。',
+  'poolForm.spiceProxy.error.format':
+    '请按 [协议://]主机[:端口] 的格式输入地址，例如 http://proxy.example.com:3128。',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': '实例类型',
+  'poolForm.instanceType.custom': '自定义',
+  'poolForm.instanceType.hint':
+    '选择实例类型后，内存、CPU、显示器、智能卡和 IO 线程将取自该实例类型。之后所做的更改会覆盖它。',
+  'fieldHelp.pool.instanceType':
+    '预定义的硬件配置。池中的虚拟机将使用其内存、CPU 拓扑、显示器、智能卡和 IO 线程，而不是模板的设置。“自定义”保留模板的设置。',
+  'poolForm.quota': '配额',
+  'poolForm.quota.placeholder': '选择配额',
+  'fieldHelp.pool.quota':
+    '池中虚拟机消耗 CPU、内存和存储所用的配额。仅当数据中心强制执行配额时显示。',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': '模板版本',
+  'poolForm.templateVersion.latest': '最新版本',
+  'poolForm.templateVersion.option': '{name}（{number}）',
+  'poolForm.templateVersion.numbered': '版本 {number}',
+  'poolForm.templateVersion.moveNote': '保存后，池中现有的虚拟机将迁移到此版本。',
+  'poolForm.seal': '封装',
+  'poolForm.seal.checkboxLabel': '封装池创建的虚拟机（仅限 Linux）',
+  'poolForm.seal.editNote': '仅适用于本次保存添加到池中的虚拟机。',
+  'poolForm.seal.windows': 'Windows 虚拟机不支持封装。',
+  'fieldHelp.pool.templateVersion':
+    '池中虚拟机所基于的模板版本。选择“最新版本”后，它们会跟随最新的版本，并在下次启动时采用新版本。有状态池不提供“最新版本”。',
+  'fieldHelp.pool.seal':
+    '从池创建的每台虚拟机中删除特定于机器的数据（SSH 主机密钥、网络配置、日志），使每台虚拟机获得新的身份。仅限 Linux。',
   'clusters.remove.confirm.title': '移除 {name}？',
   'clusters.remove.confirm.body': '该集群将被永久移除。此操作无法撤消。',
   'clusters.remove.confirm.typeLabel': '输入「{name}」以确认',
@@ -2562,6 +2608,10 @@ export const zhCN: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     '引擎保持开机就绪的池内虚拟机数量，使用户可即时获得虚拟机而无需等待启动。不能超过池大小。',
   'fieldHelp.pool.maxUser': '单个用户一次可从此池获取的最大虚拟机数量。',
+  'fieldHelp.pool.autoStorageSelect':
+    '开启：对于池内虚拟机的每个磁盘，引擎从包含模板磁盘副本的存储域中选择可用空间最多的一个。关闭：每个磁盘放在第一个活动存储域上。创建池后无法更改。',
+  'fieldHelp.pool.spiceProxy':
+    '通过此代理（而不是集群或全局的 SPICE 代理）路由到此池虚拟机的 SPICE 控制台连接。与其他控制台设置不同，创建池后仍可更改。',
   'fieldHelp.vm.cpuProfile':
     '应用于此虚拟机的 CPU 配置文件（诸如 vCPU 上限之类的 QoS 限制），取自其所在集群。',
   'fieldHelp.vm.cpuShares':
@@ -4040,6 +4090,7 @@ export const zhCN: LocaleCatalog = {
   'vm.edit.section.bootOptions': '引导选项',
   'vm.edit.section.console': '控制台',
   'vm.edit.section.general': '常规',
+  'vm.edit.section.hasErrors': '{title}（有错误）',
   'vm.edit.section.highAvailability': '高可用性',
   'vm.edit.section.icon': '图标',
   'vm.edit.section.system': '系统',
@@ -4290,6 +4341,19 @@ export const zhCN: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': '自定义模拟机器',
   'vm.edit.system.customCpuModel': '自定义 CPU 型号',
   'vm.edit.system.clusterDefault.placeholder': '集群默认',
+  'vm.edit.console.videoType': '视频类型',
+  'fieldHelp.vm.videoType':
+    '模拟的显卡。SPICE 控制台使用 QXL；VNC 控制台使用 VGA 或 Bochs（Bochs 需要 UEFI 固件）。在虚拟机下次启动时生效。',
+  'vm.edit.console.strictUser.field': '严格用户检查',
+  'vm.edit.console.allowReconnect': '禁用严格用户检查',
+  'fieldHelp.vm.allowReconnect':
+    '启用严格用户检查（默认）时，自虚拟机启动后一旦有用户打开过控制台，引擎会拒绝其他所有用户，直到虚拟机重启。禁用后，其他用户可以接管控制台会话。',
+  'vm.edit.console.disconnectActionDelay': '断开操作延迟（分钟）',
+  'fieldHelp.vm.disconnectActionDelay':
+    '最后一个控制台会话关闭后，关闭虚拟机前等待的分钟数。仅用于“关机”断开操作。',
+  'vm.edit.system.customCompatibilityVersion': '自定义兼容性版本',
+  'fieldHelp.vm.customCompatibilityVersion':
+    '使用自己的兼容性级别而不是集群的级别运行，例如在集群升级后保留较旧的级别。数据中心必须支持所选级别。',
   'vm.edit.console.sso.field': '单点登录',
   'vm.edit.console.sso': '使用客户机代理单点登录',
   'vm.edit.console.fileTransfer.field': 'SPICE 文件传输',
@@ -4451,6 +4515,8 @@ export const zhCN: LocaleCatalog = {
     '客户机看到的虚拟 NUMA 节点数量。vCPU 和内存会分配到这些节点上；将节点固定到主机 NUMA 节点可使其内存保持本地。仅可在虚拟机关机时更改。',
   'vm.edit.numa.title': '虚拟 NUMA',
   'vm.edit.numa.count': 'NUMA 节点数',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {没有虚拟 NUMA 节点} other {# 个虚拟 NUMA 节点}}',
   'vm.edit.numa.loading': '正在加载虚拟 NUMA 节点',
   'vm.edit.numa.loadError': '无法加载虚拟 NUMA 节点；它们保持不变',
   'vm.edit.numa.hint.running': '只有在虚拟机关机时才能更改虚拟 NUMA 节点。',

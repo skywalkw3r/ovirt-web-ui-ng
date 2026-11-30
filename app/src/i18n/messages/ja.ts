@@ -332,6 +332,7 @@ export const ja: LocaleCatalog = {
   'dashboard.inventory.title': 'インベントリ',
   'dashboard.inventory.ariaLabel': '資源インベントリ',
   'dashboard.inventory.loading': '{title}を読み込んでいます',
+  'dashboard.inventory.loadingStatus': '{title}のステータスを読み込んでいます',
   'dashboard.inventory.unavailable': '{title}はご利用いただけません',
   'dashboard.inventory.vms': '仮想マシン',
   'dashboard.inventory.pools': 'プール',
@@ -2375,7 +2376,6 @@ export const ja: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'クラスターを選択',
   'poolForm.template': 'テンプレート',
   'poolForm.template.placeholder': 'テンプレートを選択',
-  'poolForm.baseVm': 'ベースVM',
   'poolForm.aria.description': 'プールの説明',
   'poolForm.aria.comment': 'プールのコメント',
   'poolForm.aria.type': 'プールタイプ',
@@ -2395,10 +2395,62 @@ export const ja: LocaleCatalog = {
   'poolForm.template.loading': 'テンプレートの構成を読み込んでいます',
   'poolForm.template.error': 'テンプレートの構成を読み込めませんでした。',
   'poolForm.fromTemplate': 'テンプレートから引き継がれます。プールでは変更できません。',
+  'poolForm.numa.fromTemplate':
+    '仮想 NUMA ノードはテンプレートから引き継がれます。プールでは変更できません。',
+  'poolForm.rng.removalLocked':
+    'テンプレートの乱数ジェネレーターデバイスは保持されます。プールでは削除できません。',
+  'poolForm.initialRun.storedPassword':
+    'テンプレートにはパスワードが保存されています。保持するには空欄のままにしてください。',
   'poolForm.vmSettings.readOnly':
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
   'poolForm.vmSettings.error': 'プールのVM設定を読み込めませんでした。',
+  'poolForm.storage.title': 'ストレージの割り当て',
+  'poolForm.storage.autoSelect': 'ターゲットを自動選択',
+  'poolForm.storage.autoSelect.switchLabel':
+    'エンジンが空き容量に基づいて各ディスクのストレージドメインを選択します',
+  'poolForm.storage.disks.hint.manual':
+    '各ディスクは、テンプレートディスクのコピーを持つ最初のアクティブなストレージドメインに作成されます。ディスクごとにターゲットを選択することはできません。',
+  'poolForm.storage.disks.hint.auto':
+    '各ディスクについて、エンジンは表示されたストレージドメインの中から空き容量が最も多いものを選択します。',
+  'poolForm.storage.disks.ariaLabel': 'テンプレートディスクとそのストレージドメイン',
+  'poolForm.storage.disks.loading': 'テンプレートディスクを読み込んでいます',
+  'poolForm.storage.disks.error': 'テンプレートディスクを読み込めませんでした。',
+  'poolForm.storage.disks.empty': 'このテンプレートにはディスクがありません。',
+  'poolForm.storage.disks.noActive': 'このディスクを持つアクティブなストレージドメインがありません',
+  'poolForm.storage.disks.oneOf': '次のいずれか: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICEプロキシを上書き',
+  'poolForm.spiceProxy': '上書きするSPICEプロキシのアドレス',
+  'poolForm.spiceProxy.headless': 'プールのVMにグラフィカルコンソールがない間は使用できません。',
+  'poolForm.spiceProxy.error.required':
+    'SPICEプロキシのアドレスを入力するか、上書きをオフにしてください。',
+  'poolForm.spiceProxy.error.format':
+    'アドレスは [プロトコル://]ホスト[:ポート] の形式で入力してください（例: http://proxy.example.com:3128）。',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'インスタンスタイプ',
+  'poolForm.instanceType.custom': 'カスタム',
+  'poolForm.instanceType.hint':
+    'インスタンスタイプを選択すると、メモリー、CPU、モニター数、スマートカード、IOスレッドがそこから設定されます。その後の変更はインスタンスタイプより優先されます。',
+  'fieldHelp.pool.instanceType':
+    '定義済みのハードウェアプロファイルです。プールのVMはテンプレートの値ではなく、そのメモリー、CPUトポロジー、モニター数、スマートカード、IOスレッドを使います。カスタムではテンプレートの値が維持されます。',
+  'poolForm.quota': 'クォータ',
+  'poolForm.quota.placeholder': 'クォータを選択',
+  'fieldHelp.pool.quota':
+    'プールのVMがCPU、メモリー、ストレージを消費するクォータです。データセンターがクォータを適用している場合にのみ表示されます。',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'テンプレートのバージョン',
+  'poolForm.templateVersion.latest': '最新バージョン',
+  'poolForm.templateVersion.option': '{name}（{number}）',
+  'poolForm.templateVersion.numbered': 'バージョン {number}',
+  'poolForm.templateVersion.moveNote': '保存すると、プールの既存のVMはこのバージョンに移行します。',
+  'poolForm.seal': 'シール',
+  'poolForm.seal.checkboxLabel': 'プールが作成するVMをシール（Linuxのみ）',
+  'poolForm.seal.editNote': 'この保存でプールに追加されるVMにのみ適用されます。',
+  'poolForm.seal.windows': 'Windows VMではシールを使用できません。',
+  'fieldHelp.pool.templateVersion':
+    'プールのVMの作成元となるテンプレートのバージョン。「最新バージョン」を選ぶと、VMは最新のバージョンを追跡し、次回の起動時に新しいバージョンを取り込みます。ステートフルなプールでは「最新バージョン」は選べません。',
+  'fieldHelp.pool.seal':
+    'プールが作成する各VMからマシン固有のデータ（SSHホストキー、ネットワーク設定、ログ）を削除し、各VMに新しいIDを持たせます。Linuxのみ。',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',
@@ -2671,6 +2723,10 @@ export const ja: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     'ユーザーが起動を待たずに即座にVMを取得できるように、エンジンが電源オンで待機させておくプールVMの数。プールサイズを超えることはできません。',
   'fieldHelp.pool.maxUser': '単一のユーザーがこのプールから一度に取得できるVMの最大数。',
+  'fieldHelp.pool.autoStorageSelect':
+    'オン: プールVMの各ディスクについて、エンジンはテンプレートディスクのコピーを持つストレージドメインの中から空き容量が最も多いものを選択します。オフ: 各ディスクは最初のアクティブなストレージドメインに配置されます。プールの作成後は変更できません。',
+  'fieldHelp.pool.spiceProxy':
+    'このプールのVMへのSPICEコンソール接続を、クラスターまたはグローバルのSPICEプロキシではなくこのプロキシ経由でルーティングします。他のコンソール設定とは異なり、プールの作成後も変更できます。',
   'fieldHelp.vm.cpuProfile':
     'このVMに適用されるCPUプロファイル（vCPU上限などのQoS制限）。クラスターから取得されます。',
   'fieldHelp.vm.cpuShares':
@@ -4230,6 +4286,7 @@ export const ja: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'ブートオプション',
   'vm.edit.section.console': 'コンソール',
   'vm.edit.section.general': '一般',
+  'vm.edit.section.hasErrors': '{title}（エラーあり）',
   'vm.edit.section.highAvailability': '高可用性',
   'vm.edit.section.icon': 'アイコン',
   'vm.edit.section.system': 'システム',
@@ -4492,6 +4549,19 @@ export const ja: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'カスタムエミュレートマシン',
   'vm.edit.system.customCpuModel': 'カスタムCPUモデル',
   'vm.edit.system.clusterDefault.placeholder': 'クラスターのデフォルト',
+  'vm.edit.console.videoType': 'ビデオタイプ',
+  'fieldHelp.vm.videoType':
+    'エミュレートされるビデオカード。SPICE コンソールは QXL、VNC コンソールは VGA または Bochs を使用します（Bochs には UEFI ファームウェアが必要です）。VM の次回起動時に反映されます。',
+  'vm.edit.console.strictUser.field': '厳密なユーザーチェック',
+  'vm.edit.console.allowReconnect': '厳密なユーザーチェックを無効化',
+  'fieldHelp.vm.allowReconnect':
+    '厳密なユーザーチェック（デフォルト）では、VM の起動後にいずれかのユーザーがコンソールを開くと、VM が再起動されるまでエンジンは他のすべてのユーザーを拒否します。無効にすると、別のユーザーがコンソールセッションを引き継げます。',
+  'vm.edit.console.disconnectActionDelay': '切断アクションの遅延（分）',
+  'fieldHelp.vm.disconnectActionDelay':
+    '最後のコンソールセッションが閉じてから VM をシャットダウンするまでの待機時間（分）。切断アクションがシャットダウンの場合のみ使用されます。',
+  'vm.edit.system.customCompatibilityVersion': 'カスタム互換バージョン',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'クラスターの互換レベルではなく独自の互換レベルで実行します。たとえば、クラスターのアップグレード後も古いレベルを維持する場合に使用します。選択したレベルはデータセンターでサポートされている必要があります。',
   'vm.edit.console.sso.field': 'シングルサインオン',
   'vm.edit.console.sso': 'ゲストエージェントのシングルサインオンを使用',
   'vm.edit.console.fileTransfer.field': 'SPICEファイル転送',
@@ -4661,6 +4731,8 @@ export const ja: LocaleCatalog = {
     'ゲストに見える仮想 NUMA ノードの数。vCPU とメモリーはこれらに分配されます。ノードをホストの NUMA ノードに固定すると、そのメモリーをローカルに保てます。電源オフの VM でのみ変更できます。',
   'vm.edit.numa.title': '仮想 NUMA',
   'vm.edit.numa.count': 'NUMA ノード数',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {仮想 NUMA ノードなし} other {# 個の仮想 NUMA ノード}}',
   'vm.edit.numa.loading': '仮想 NUMA ノードを読み込み中',
   'vm.edit.numa.loadError': '仮想 NUMA ノードを読み込めませんでした。変更されません',
   'vm.edit.numa.hint.running': '仮想 NUMA ノードは VM の停止中にのみ変更できます。',

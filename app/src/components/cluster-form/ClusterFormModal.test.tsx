@@ -92,8 +92,21 @@ vi.mock('@patternfly/react-core', () => ({
   // section labels land in the static markup even though only General's body
   // renders in the panel.
   Tabs: ({ children }: { children?: ReactNode }) => <div role="tablist">{children}</div>,
-  Tab: ({ title, id }: { title?: ReactNode; id?: string }) => <div data-tab={id}>{title}</div>,
+  Tab: ({
+    title,
+    id,
+    'aria-label': ariaLabel,
+  }: {
+    title?: ReactNode
+    id?: string
+    'aria-label'?: string
+  }) => (
+    <div data-tab={id} aria-label={ariaLabel}>
+      {title}
+    </div>
+  ),
   TabTitleText: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
+  TabTitleIcon: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   TextInput: ({
     value,
     'aria-label': ariaLabel,
@@ -259,6 +272,17 @@ describe('ClusterFormModal — layout', () => {
     expect(html).toContain('Fencing policy')
     expect(html).toContain('Console')
     expect(html).toContain('MAC address pool')
+  })
+
+  // A blank create draft fails the name and data center gates, both General
+  // fields, so only General carries the has-errors marker.
+  it('flags only the General tab while its required fields are empty', () => {
+    const html = renderCreate()
+
+    expect(html).toContain('data-tab="cluster-form-tab-general" aria-label="General (has errors)"')
+    expect(html).toContain('data-testid="cluster-form-tab-general-error"')
+    expect(html).not.toContain('cluster-form-tab-migration-error')
+    expect(html).not.toContain('Migration (has errors)')
   })
 
   it('titles New cluster in create mode with a Save action', () => {

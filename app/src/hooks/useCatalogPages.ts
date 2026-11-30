@@ -90,12 +90,14 @@ export function useVnicProfiles() {
 // Instance types are a compute-catalog config entity (siblings of Templates).
 // Search-key rationale as useTemplatesList: the committed engine-DSL search
 // rides in the query key so each query caches and polls separately, and no-arg
-// callers share the '' entry. /instancetypes supports ?search.
-export function useInstanceTypes(search = '') {
+// callers share the '' entry. /instancetypes supports ?search. `enabled` lets a
+// dialog that stays mounted while closed (the pool dialog) defer the read.
+export function useInstanceTypes(search = '', options: { enabled?: boolean } = {}) {
   const refetchInterval = useCatalogPollInterval()
   return useQuery({
     queryKey: instanceTypeKeys.list(search),
     queryFn: () => listInstanceTypes({ search: search || undefined }),
+    enabled: options.enabled,
     refetchInterval,
   })
 }

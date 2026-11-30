@@ -334,6 +334,7 @@ export const ptBR: LocaleCatalog = {
   'dashboard.inventory.title': 'Inventário',
   'dashboard.inventory.ariaLabel': 'Inventário de recursos',
   'dashboard.inventory.loading': 'Carregando {title}',
+  'dashboard.inventory.loadingStatus': 'Carregando o status de {title}',
   'dashboard.inventory.unavailable': '{title} indisponível',
   'dashboard.inventory.vms': 'Máquinas virtuais',
   'dashboard.inventory.pools': 'Pools',
@@ -2393,7 +2394,6 @@ export const ptBR: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Selecione um cluster',
   'poolForm.template': 'Modelo',
   'poolForm.template.placeholder': 'Selecione um modelo',
-  'poolForm.baseVm': 'VM base',
   'poolForm.aria.description': 'Descrição do pool',
   'poolForm.aria.comment': 'Comentário do pool',
   'poolForm.aria.type': 'Tipo de pool',
@@ -2413,10 +2413,63 @@ export const ptBR: LocaleCatalog = {
   'poolForm.template.loading': 'Carregando a configuração do modelo',
   'poolForm.template.error': 'Não foi possível carregar a configuração do modelo.',
   'poolForm.fromTemplate': 'Vem do modelo. Um pool não pode alterá-lo.',
+  'poolForm.numa.fromTemplate': 'Os nós NUMA virtuais vêm do modelo. Um pool não pode alterá-los.',
+  'poolForm.rng.removalLocked':
+    'O dispositivo Gerador Aleatório do modelo permanece. Um pool não pode removê-lo.',
+  'poolForm.initialRun.storedPassword':
+    'O modelo tem uma senha armazenada. Deixe este campo vazio para mantê-la.',
   'poolForm.vmSettings.readOnly':
     'As configurações de VM são definidas na criação do pool. As VMs adicionadas ao aumentar o pool as copiam.',
   'poolForm.vmSettings.loading': 'Carregando as configurações de VM do pool',
   'poolForm.vmSettings.error': 'Não foi possível carregar as configurações de VM do pool.',
+  'poolForm.storage.title': 'Alocação de armazenamento',
+  'poolForm.storage.autoSelect': 'Selecionar destino automaticamente',
+  'poolForm.storage.autoSelect.switchLabel':
+    'O engine escolhe o domínio de armazenamento de cada disco pelo espaço livre',
+  'poolForm.storage.disks.hint.manual':
+    'Cada disco é criado no primeiro domínio de armazenamento ativo que tem uma cópia do disco do modelo. Os destinos não podem ser escolhidos por disco.',
+  'poolForm.storage.disks.hint.auto':
+    'Para cada disco, o engine escolhe, entre os mostrados, o domínio de armazenamento com mais espaço livre.',
+  'poolForm.storage.disks.ariaLabel': 'Discos do modelo e seus domínios de armazenamento',
+  'poolForm.storage.disks.loading': 'Carregando os discos do modelo',
+  'poolForm.storage.disks.error': 'Não foi possível carregar os discos do modelo.',
+  'poolForm.storage.disks.empty': 'O modelo não tem discos.',
+  'poolForm.storage.disks.noActive': 'Nenhum domínio de armazenamento ativo tem este disco',
+  'poolForm.storage.disks.oneOf': 'Um de: {domains}',
+  'poolForm.spiceProxyEnabled': 'Substituir proxy do SPICE',
+  'poolForm.spiceProxy': 'Endereço do proxy do SPICE substituto',
+  'poolForm.spiceProxy.headless':
+    'Indisponível enquanto as VMs do pool não tiverem console gráfico.',
+  'poolForm.spiceProxy.error.required':
+    'Informe o endereço do proxy do SPICE ou desative a substituição.',
+  'poolForm.spiceProxy.error.format':
+    'Informe o endereço como [protocolo://]host[:porta], por exemplo http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Tipo de instância',
+  'poolForm.instanceType.custom': 'Personalizado',
+  'poolForm.instanceType.hint':
+    'Ao escolher um tipo de instância, a memória, as CPUs, os monitores, o smartcard e as threads de E/S vêm dele. O que você alterar depois o substitui.',
+  'fieldHelp.pool.instanceType':
+    'Um perfil de hardware predefinido. As VMs do pool recebem a memória, a topologia de CPU, os monitores, o smartcard e as threads de E/S dele em vez dos do modelo. Personalizado mantém os do modelo.',
+  'poolForm.quota': 'Cota',
+  'poolForm.quota.placeholder': 'Selecione uma cota',
+  'fieldHelp.pool.quota':
+    'A cota da qual as VMs do pool consomem CPU, memória e armazenamento. Exibida apenas quando o centro de processamento de dados aplica cotas.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Versão do modelo',
+  'poolForm.templateVersion.latest': 'Versão mais recente',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Versão {number}',
+  'poolForm.templateVersion.moveNote':
+    'Ao salvar, as VMs existentes do pool passam para esta versão.',
+  'poolForm.seal': 'Selada',
+  'poolForm.seal.checkboxLabel': 'Selar as VMs que o pool cria (somente Linux)',
+  'poolForm.seal.editNote': 'Aplica-se somente às VMs que este salvamento adiciona ao pool.',
+  'poolForm.seal.windows': 'A selagem não está disponível para VMs Windows.',
+  'fieldHelp.pool.templateVersion':
+    'A versão do modelo a partir da qual as VMs do pool são criadas. Versão mais recente faz com que elas acompanhem a versão mais nova, adotando uma nova versão na próxima inicialização. Um pool com estado não oferece Versão mais recente.',
+  'fieldHelp.pool.seal':
+    'Remove dados específicos da máquina (chaves de host SSH, configuração de rede, logs) de cada VM que o pool cria, para que cada VM receba uma nova identidade. Somente Linux.',
   'clusters.remove.confirm.title': 'Remover {name}?',
   'clusters.remove.confirm.body':
     'O cluster será removido permanentemente. Isso não pode ser desfeito.',
@@ -2690,6 +2743,10 @@ export const ptBR: LocaleCatalog = {
     'Quantas VMs do pool o engine mantém ligadas e prontas, para que os usuários obtenham uma VM instantânea em vez de esperar por uma inicialização. Não pode exceder o tamanho do pool.',
   'fieldHelp.pool.maxUser':
     'O número máximo de VMs que um único usuário pode obter deste pool ao mesmo tempo.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Ativado: para cada disco de uma VM do pool, o engine escolhe o domínio de armazenamento com mais espaço livre entre os que têm uma cópia do disco do modelo. Desativado: cada disco vai para o primeiro ativo. Não pode ser alterado depois que o pool é criado.',
+  'fieldHelp.pool.spiceProxy':
+    'Roteia as conexões de console SPICE para as VMs deste pool por meio deste proxy em vez do proxy SPICE do cluster ou do global. Ao contrário das demais configurações de console, pode ser alterado depois que o pool é criado.',
   'fieldHelp.vm.cpuProfile':
     'O perfil de CPU (limites de QoS, como um teto de vCPU) aplicado a esta VM, obtido de seu cluster.',
   'fieldHelp.vm.cpuShares':
@@ -4267,6 +4324,7 @@ export const ptBR: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Opções de Boot',
   'vm.edit.section.console': 'Console',
   'vm.edit.section.general': 'Geral',
+  'vm.edit.section.hasErrors': '{title} (contém erros)',
   'vm.edit.section.highAvailability': 'Alta Disponibilidade',
   'vm.edit.section.icon': 'Ícone',
   'vm.edit.section.system': 'Sistema',
@@ -4529,6 +4587,19 @@ export const ptBR: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Máquina emulada personalizada',
   'vm.edit.system.customCpuModel': 'Modelo de CPU personalizado',
   'vm.edit.system.clusterDefault.placeholder': 'Padrão do cluster',
+  'vm.edit.console.videoType': 'Tipo de vídeo',
+  'fieldHelp.vm.videoType':
+    'A placa de vídeo emulada. Consoles SPICE usam QXL; consoles VNC usam VGA ou Bochs (Bochs exige firmware UEFI). Entra em vigor na próxima vez que a VM for iniciada.',
+  'vm.edit.console.strictUser.field': 'Verificação estrita de usuários',
+  'vm.edit.console.allowReconnect': 'Desativar verificação estrita de usuários',
+  'fieldHelp.vm.allowReconnect':
+    'Com a verificação estrita de usuários (padrão), depois que um usuário abre o console desde o início da VM, o mecanismo recusa qualquer outro usuário até a VM ser reiniciada. Desative-a para permitir que outro usuário assuma a sessão de console.',
+  'vm.edit.console.disconnectActionDelay': 'Atraso da ação de desconexão (minutos)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Quantos minutos aguardar após o fechamento da última sessão de console antes de desligar a VM. Usado apenas com a ação de desconexão Desligar.',
+  'vm.edit.system.customCompatibilityVersion': 'Versão de compatibilidade personalizada',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Executar com seu próprio nível de compatibilidade em vez do nível do cluster, por exemplo para manter um nível anterior após uma atualização do cluster. O data center precisa oferecer suporte ao nível escolhido.',
   'vm.edit.console.sso.field': 'Logon único',
   'vm.edit.console.sso': 'Usar logon único via agente convidado',
   'vm.edit.console.fileTransfer.field': 'Transferência de arquivos SPICE',
@@ -4703,6 +4774,8 @@ export const ptBR: LocaleCatalog = {
     'Quantos nós NUMA virtuais o convidado vê. As vCPUs e a memória são distribuídas entre eles; fixe um nó a um nó NUMA do host para manter a memória dele local. Alterado apenas com a VM desligada.',
   'vm.edit.numa.title': 'NUMA virtual',
   'vm.edit.numa.count': 'Quantidade de nós NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Nenhum nó NUMA virtual} one {# nó NUMA virtual} other {# nós NUMA virtuais}}',
   'vm.edit.numa.loading': 'Carregando nós NUMA virtuais',
   'vm.edit.numa.loadError':
     'Não foi possível carregar os nós NUMA virtuais; eles ficam inalterados',

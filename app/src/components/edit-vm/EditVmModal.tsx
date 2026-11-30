@@ -33,19 +33,21 @@ import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
 import { OptionsHelper } from '../forms/OptionsSelect'
 import { BootOptionsSection } from './BootOptionsSection'
 import { ConsoleSection } from './ConsoleSection'
-import { cpuPinningDraftError, draftHasSpecificHost } from './cpuPinning'
+import { clusterSupportsDedicated, cpuPinningDraftError, draftHasSpecificHost } from './cpuPinning'
 import { CustomPropertiesSection } from './CustomPropertiesSection'
 import {
   allContentDraftFields,
   buildCdromChange,
   baselineAfterVmSave,
   baselineWithWatchdog,
+  bochsAllowed,
   buildWatchdogChange,
   draftToPayload,
   editRequiresRestart,
   editTpmGate,
   effectiveTpmEnabled,
   gatedTpmDraft,
+  isWindowsOsType,
   tpmAvailability,
   tpmLevelWarning,
   tpmRemovalPending,
@@ -64,7 +66,14 @@ import { HostSection } from './HostSection'
 import { IconSection } from './IconSection'
 import { InitialRunSection } from './InitialRunSection'
 import { NextRunDialog } from './NextRunDialog'
-import { baselineWithNuma, buildNumaPlan, numaDraftFields, numaError } from './numaDraft'
+import {
+  baselineWithNuma,
+  buildNumaPlan,
+  numaDraftFields,
+  numaError,
+  resizeAndPinNumaReset,
+} from './numaDraft'
+import { NumaFields } from './PinningFields'
 import { ResourceAllocationSection } from './ResourceAllocationSection'
 import { RngSection } from './RngSection'
 import { SystemSection } from './SystemSection'
@@ -72,14 +81,6 @@ import { useCpuProfileOptions } from './vmBaseQueries'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
-}
-
-// Dedicated / Isolate Threads need engine config IsDedicatedSupported, which
-// is on from cluster compatibility 4.7 (FeatureSupported.isDedicatePolicySupported).
-function clusterSupportsDedicated(version: { major?: number; minor?: number } | undefined) {
-  const major = version?.major ?? 0
-  const minor = version?.minor ?? 0
-  return major > 4 || (major === 4 && minor >= 7)
 }
 
 // Runs vNUMA calls, then re-reads the nodes whether or not they all landed, so
@@ -563,6 +564,7 @@ export function EditVmModal({
             {
               key: 'general',
               title: t('vm.edit.section.general'),
+              invalid: nameInvalid,
               content: (
                 <>
                   {/* Loading / error / empty lines for the two catalog reads
@@ -587,6 +589,7 @@ export function EditVmModal({
             {
               key: 'system',
               title: t('vm.edit.section.system'),
+              invalid: memoryInvalid,
               content: (
                 <SystemSection
                   draft={draft}
@@ -599,7 +602,13 @@ export function EditVmModal({
             {
               key: 'initial-run',
               title: t('vm.edit.section.initialRun'),
-              content: <InitialRunSection draft={draft} set={set} />,
+              content: (
+                <InitialRunSection
+                  draft={draft}
+                  onChange={patch}
+                  windows={isWindowsOsType(draft.osType)}
+                />
+              ),
             },
             {
               key: 'icon',
@@ -626,6 +635,14 @@ export function EditVmModal({
                   draft={draft}
                   onChange={patch}
                   allContent={{ loaded: draft.devicesLoaded, failed: devicesFailed }}
+                  // Only when the read reported the video type: an engine
+                  // without the field (before 4.5.7) would not accept it, and
+                  // a headless VM's read has no display block to carry it.
+                  videoType={
+                    baseline.videoType !== ''
+                      ? { draft, onChange: patch, bochs: bochsAllowed(draft.biosType) }
+                      : undefined
+                  }
                 />
               ),
             },
@@ -637,18 +654,31 @@ export function EditVmModal({
                   {
                     key: 'host',
                     title: t('vm.edit.section.host'),
+                    invalid: pinningInvalid,
                     content: (
                       <HostSection
                         draft={draft}
-                        baseline={baseline}
-                        set={set}
+                        onChange={patch}
                         hosts={hosts}
                         clusterId={draft.clusterId}
-                        numaNodes={numaNodes}
-                        hostNuma={hostNuma}
-                        vmIsDown={vmIsDown}
                         dedicatedSupported={clusterSupportsDedicated(draftCluster?.version)}
-                        numaError={numaDraftError}
+                        numaPinned={draft.numaNodes.some((node) => node.pins.length > 0)}
+                        onPinningPolicyChange={resizeAndPinNumaReset(
+                          baseline,
+                          vmIsDown && draft.numaLoaded,
+                          set,
+                        )}
+                        numa={
+                          <NumaFields
+                            draft={draft}
+                            baseline={baseline}
+                            set={set}
+                            numaNodes={numaNodes}
+                            hostNuma={hostNuma}
+                            vmIsDown={vmIsDown}
+                            error={numaDraftError}
+                          />
+                        }
                       />
                     ),
                   },
@@ -692,7 +722,13 @@ export function EditVmModal({
             {
               key: 'boot-options',
               title: t('vm.edit.section.bootOptions'),
-              content: <BootOptionsSection draft={draft} set={set} />,
+              content: (
+                <BootOptionsSection
+                  draft={draft}
+                  onChange={patch}
+                  cd={{ vmId: draft.id, draft, onChange: patch }}
+                />
+              ),
             },
             {
               key: 'rng',
@@ -700,9 +736,9 @@ export function EditVmModal({
               content: (
                 <RngSection
                   draft={draft}
-                  set={set}
+                  onChange={patch}
                   baselineEnabled={baseline.rngEnabled}
-                  devicesFailed={devicesFailed}
+                  allContent={{ loaded: draft.devicesLoaded, failed: devicesFailed }}
                 />
               ),
             },
