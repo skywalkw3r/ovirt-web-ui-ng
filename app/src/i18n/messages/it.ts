@@ -2427,6 +2427,21 @@ export const it: LocaleCatalog = {
     'Le impostazioni delle VM sono fissate alla creazione del pool. Le VM aggiunte ampliando il pool le copiano.',
   'poolForm.vmSettings.loading': 'Caricamento delle impostazioni VM del pool',
   'poolForm.vmSettings.error': 'Impossibile caricare le impostazioni VM del pool.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Versione del template',
+  'poolForm.templateVersion.latest': 'Ultima versione',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Versione {number}',
+  'poolForm.templateVersion.moveNote':
+    'Al salvataggio le VM esistenti del pool passano a questa versione.',
+  'poolForm.seal': 'Sigillato',
+  'poolForm.seal.checkboxLabel': 'Sigilla le VM create dal pool (solo Linux)',
+  'poolForm.seal.editNote': 'Si applica solo alle VM che questo salvataggio aggiunge al pool.',
+  'poolForm.seal.windows': 'La sigillatura non è disponibile per le VM Windows.',
+  'fieldHelp.pool.templateVersion':
+    'La versione del template da cui vengono create le VM del pool. Ultima versione fa sì che seguano la versione più recente, adottando una nuova versione al prossimo avvio. Un pool con stato non offre Ultima versione.',
+  'fieldHelp.pool.seal':
+    "Rimuove i dati specifici della macchina (chiavi host SSH, configurazione di rete, log) da ogni VM creata dal pool, così che ogni VM ottenga un'identità nuova. Solo Linux.",
   'clusters.remove.confirm.title': 'Rimuovere {name}?',
   'clusters.remove.confirm.body':
     'Il cluster verrà rimosso definitivamente. Questa operazione non può essere annullata.',

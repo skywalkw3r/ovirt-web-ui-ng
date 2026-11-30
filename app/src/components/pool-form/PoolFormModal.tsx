@@ -4,6 +4,7 @@ import {
   Alert,
   AlertActionLink,
   Button,
+  Checkbox,
   Form,
   FormGroup,
   FormHelperText,
@@ -28,6 +29,7 @@ import { ConsoleSection } from '../edit-vm/ConsoleSection'
 import { CustomPropertiesSection } from '../edit-vm/CustomPropertiesSection'
 import { ResourceAllocationSection } from '../edit-vm/ResourceAllocationSection'
 import { SystemSection } from '../edit-vm/SystemSection'
+import { isWindowsOsType } from '../edit-vm/editVmDraft'
 import {
   allContentDeviceFields,
   vmMemoryError,
@@ -45,11 +47,17 @@ import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
 import { vmKeys } from '../../hooks/useVms'
 import {
   blankDraft,
+  LATEST_TEMPLATE_VERSION,
   newPoolPayload,
   POOL_TYPES,
   poolEditPayload,
   poolToDraft,
   poolVmBaseDraft,
+  templateVersionChanged,
+  templateVersionFields,
+  templateVersionNumber,
+  templateVersions,
+  templateVersionValue,
   visibleTemplates,
   type PoolDraft,
 } from './poolDraft'
@@ -97,6 +105,11 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 // sub-element. Edit: the pool's own fields are diffed the same way; the VM
 // tabs show the pool VM's settings read-only (the engine does not read them on
 // PUT, and webadmin's Edit Pool disables them too).
+//
+// Two General fields stay editable in edit, as in webadmin's Edit Pool
+// (PoolEditPopupWidget.enableEditPoolFields): the template version (create
+// picks it too, a specific version or "latest") and Sealed, which rides both
+// the POST and the PUT as the ?seal URL flag.
 //
 // Serial console, sound card and VirtIO-SCSI are on neither the template read
 // nor the VM read (the engine fills them on an all_content read only), so they
@@ -150,46 +163,56 @@ export function PoolFormModal({
   // shared key demands an identical queryFn — a bare listTemplates() here
   // used to overwrite the follow=tags payload those views rely on (template
   // folders blanked until the next poll). Deferred until the picker shows.
+  // Edit reads the template list too, for the version picker's chain, when
+  // the pool read names its template version (a pool with VMs).
   const pickersEnabled = isOpen && !isEdit
+  const editVersionId = isEdit ? baseline.templateVersionId : ''
   const clusters = useClusters('', { enabled: pickersEnabled })
-  const templates = useTemplates('', { enabled: pickersEnabled })
+  const templates = useTemplates('', {
+    enabled: pickersEnabled || (isOpen && editVersionId !== ''),
+  })
 
-  // ── Create: the picked template's full read seeds the VM tabs. Same key
-  // and queryFn as the template detail page (useTemplate).
+  // The template version the pool is built from: the version picker's choice
+  // (create) or the pool read's (edit).
+  const versionId = draft.templateVersionId
+
+  // ── Create: the picked template version's full read seeds the VM tabs.
+  // Same key and queryFn as the template detail page (useTemplate).
   const template = useQuery({
-    queryKey: templateKeys.detail(draft.templateId),
-    queryFn: () => getTemplate(draft.templateId),
-    enabled: pickersEnabled && draft.templateId !== '',
+    queryKey: templateKeys.detail(versionId),
+    queryFn: () => getTemplate(versionId),
+    enabled: pickersEnabled && versionId !== '',
   })
   if (
     !isEdit &&
     template.isSuccess &&
-    template.data.id === draft.templateId &&
-    seededTemplateId !== draft.templateId
+    template.data.id === versionId &&
+    seededTemplateId !== versionId
   ) {
-    // Picking (another) template re-seeds every VM tab from it; the pool's
-    // own fields (General) are kept. The device flags go back to "not loaded"
-    // until that template's all_content read is folded in below.
-    setSeededTemplateId(draft.templateId)
+    // Picking (another) template or version re-seeds every VM tab from it, as
+    // webadmin does; the pool's own fields (General) are kept. The device
+    // flags go back to "not loaded" until that version's all_content read is
+    // folded in below.
+    setSeededTemplateId(versionId)
     setDevicesSeededFor('')
     const vmBase = poolVmBaseDraft(template.data, template.data.large_icon?.id ?? '')
     setBaseline({ ...draft, ...vmBase })
     setDraft({ ...draft, ...vmBase })
   }
-  const templateSeeded = !isEdit && draft.templateId !== '' && seededTemplateId === draft.templateId
+  const templateSeeded = !isEdit && versionId !== '' && seededTemplateId === versionId
 
   // The template's serial console, sound card and VirtIO-SCSI, folded into
   // BOTH draft and baseline once the tabs are seeded. The seed waits out a
   // fetch in flight. A failed read leaves the switches disabled and their keys
   // out of the POST, so the engine takes the devices from the template.
-  const templateDevices = useTemplateAllContentDevices(draft.templateId, pickersEnabled)
+  const templateDevices = useTemplateAllContentDevices(versionId, pickersEnabled)
   if (
     templateSeeded &&
     templateDevices.isSuccess &&
     !templateDevices.isFetching &&
-    devicesSeededFor !== draft.templateId
+    devicesSeededFor !== versionId
   ) {
-    setDevicesSeededFor(draft.templateId)
+    setDevicesSeededFor(versionId)
     const fields = allContentDeviceFields(templateDevices.data)
     setBaseline((current) => ({ ...current, ...fields }))
     setDraft((current) => ({ ...current, ...fields }))
@@ -227,6 +250,41 @@ export function PoolFormModal({
   const showVmTabs = templateSeeded || vmView !== undefined
   const cpuProfiles = useCpuProfileOptions(showVmTabs ? clusterId : '')
 
+  // ── Template version (webadmin's template-with-version field): the versions
+  // in the chain of the picked template (create) or of the pool's version
+  // (edit), newest first, behind a "latest" entry. Webadmin's
+  // NewPoolModelBehavior offers "latest" only while Stateful is off; a pool
+  // that already uses it keeps it on offer.
+  const chainAnchor = isEdit ? editVersionId : draft.templateId
+  const showVersionPicker = chainAnchor !== ''
+  const versions =
+    templates.data && chainAnchor !== '' ? templateVersions(templates.data, chainAnchor) : []
+  const versionLabel = (version: (typeof versions)[number]) => {
+    const number = templateVersionNumber(version)
+    const name = version.version?.version_name
+    return name
+      ? t('poolForm.templateVersion.option', { name, number })
+      : t('poolForm.templateVersion.numbered', { number })
+  }
+  const versionOptions: { value: string; label: string }[] = [
+    ...(!draft.stateful || baseline.useLatestVersion
+      ? [{ value: LATEST_TEMPLATE_VERSION, label: t('poolForm.templateVersion.latest') }]
+      : []),
+    ...versions.map((version) => ({ value: version.id, label: versionLabel(version) })),
+  ]
+  // The pool's own version stays selectable even when the list does not show
+  // it, so the picker never reads as a different version than the pool's.
+  if (isEdit && editVersionId !== '' && !versions.some((version) => version.id === editVersionId)) {
+    versionOptions.push({ value: editVersionId, label: editVersionId })
+  }
+  const versionMoved = isEdit && templateVersionChanged(draft, baseline)
+
+  // Sealed is unavailable for a Windows OS (webadmin's updateSeal), read from
+  // the template version (create) or the pool VM (edit).
+  const osType = isEdit ? poolVm.data?.os?.type : template.data?.os?.type
+  const sealUnavailable = isWindowsOsType(osType)
+  const seal = draft.seal && !sealUnavailable
+
   const create = useCreatePool()
   const update = useUpdatePool()
   const pending = create.isPending || update.isPending
@@ -234,14 +292,18 @@ export function PoolFormModal({
   const save = () => {
     if (isEdit) {
       const payload = poolEditPayload(draft, baseline)
-      // nothing moved: there is nothing to send
+      // nothing moved: there is nothing to send (Sealed alone changes nothing,
+      // as it applies only to the VMs a save adds)
       if (Object.keys(payload).length === 0) {
         onClose()
         return
       }
-      update.mutate({ id: pool.id, payload }, { onSuccess: () => onClose() })
+      update.mutate({ id: pool.id, payload, opts: { seal } }, { onSuccess: () => onClose() })
     } else {
-      create.mutate({ payload: newPoolPayload(draft, baseline) }, { onSuccess: () => onClose() })
+      create.mutate(
+        { payload: newPoolPayload(draft, baseline), opts: { seal } },
+        { onSuccess: () => onClose() },
+      )
     }
   }
 
@@ -345,7 +407,11 @@ export function PoolFormModal({
               id="pool-template"
               ariaLabel={t('poolForm.template')}
               value={draft.templateId}
-              onChange={(value) => set('templateId', value)}
+              // A new template starts at its base version, webadmin's default
+              // pick (computeNewTemplateWithVersionToSelect).
+              onChange={(value) =>
+                patch({ templateId: value, templateVersionId: value, useLatestVersion: false })
+              }
               query={templates}
               placeholder={{ label: t('poolForm.template.placeholder'), isDisabled: true }}
             >
@@ -405,6 +471,45 @@ export function PoolFormModal({
           </FormHelperText>
         )}
       </FormGroup>
+
+      {/* Editable in edit too (webadmin's enableEditPoolFields): PUT moves
+          the pool's existing VMs to the picked version. */}
+      {showVersionPicker && (
+        <FormGroup
+          label={t('poolForm.templateVersion')}
+          isRequired={!isEdit}
+          fieldId="pool-template-version"
+          labelHelp={
+            <FieldHelp
+              field={t('poolForm.templateVersion')}
+              content={t('fieldHelp.pool.templateVersion')}
+            />
+          }
+        >
+          <OptionsSelect
+            id="pool-template-version"
+            ariaLabel={t('poolForm.templateVersion')}
+            value={templateVersionValue(draft)}
+            onChange={(value) => patch(templateVersionFields(value, versions))}
+            query={templates}
+          >
+            {() =>
+              versionOptions.map((option) => (
+                <FormSelectOption key={option.value} value={option.value} label={option.label} />
+              ))
+            }
+          </OptionsSelect>
+          {versionMoved && (
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem variant="warning" data-testid="pool-form-version-moved">
+                  {t('poolForm.templateVersion.moveNote')}
+                </HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          )}
+        </FormGroup>
+      )}
 
       <FormGroup label={t('common.field.description')} fieldId="pool-description">
         <TextInput
@@ -478,8 +583,42 @@ export function PoolFormModal({
             label={t('poolForm.stateful.switchLabel')}
             aria-label={t('poolForm.stateful')}
             isChecked={draft.stateful}
-            onChange={(_event, checked) => set('stateful', checked)}
+            // a stateful pool is not offered "latest": fall back to the
+            // version it resolved to
+            onChange={(_event, checked) =>
+              patch(
+                checked && draft.useLatestVersion
+                  ? { stateful: checked, useLatestVersion: false }
+                  : { stateful: checked },
+              )
+            }
           />
+        )}
+      </FormGroup>
+
+      {/* Sealed is not stored on the pool: it rides each POST/PUT as the
+          ?seal URL flag (setupSealing), and the engine seals only the VMs
+          that request adds, so it starts off on every open. */}
+      <FormGroup
+        label={t('poolForm.seal')}
+        fieldId="pool-seal"
+        labelHelp={<FieldHelp field={t('poolForm.seal')} content={t('fieldHelp.pool.seal')} />}
+      >
+        <Checkbox
+          id="pool-seal"
+          label={t('poolForm.seal.checkboxLabel')}
+          isChecked={seal}
+          isDisabled={sealUnavailable}
+          onChange={(_event, checked) => set('seal', checked)}
+        />
+        {(sealUnavailable || isEdit) && (
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>
+                {sealUnavailable ? t('poolForm.seal.windows') : t('poolForm.seal.editNote')}
+              </HelperTextItem>
+            </HelperText>
+          </FormHelperText>
         )}
       </FormGroup>
 

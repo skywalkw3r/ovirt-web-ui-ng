@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { getPool, listPools } from '../../api/resources/pools'
+import { createPool, getPool, listPools } from '../../api/resources/pools'
 import { getVm, getVmAllContentDevices } from '../../api/resources/vms'
 import { setSessionToken } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
@@ -25,11 +25,16 @@ vi.mock('../../api/transport', async (importOriginal) => {
   return { ...actual, request: requestSpy }
 })
 
-// The body of every write to `path` with `method`, in order.
+// Every write to `path` (whatever its URL flags) with `method`, in order.
+const writesTo = (method: string, path: string) =>
+  requestSpy.mock.calls.filter(
+    ([p, opts]) => p.split('?')[0] === path && (opts as { method?: string })?.method === method,
+  )
+// The body of every such write.
 const bodiesOf = (method: string, path: string) =>
-  requestSpy.mock.calls
-    .filter(([p, opts]) => p === path && (opts as { method?: string })?.method === method)
-    .map(([, opts]) => (opts as { body?: unknown }).body)
+  writesTo(method, path).map(([, opts]) => (opts as { body?: unknown }).body)
+// The full request path (with its URL flags) of every such write.
+const urlsOf = (method: string, path: string) => writesTo(method, path).map(([p]) => p)
 
 afterEach(() => {
   requestSpy.mockReset()
@@ -82,6 +87,14 @@ describe('PoolFormModal (create)', () => {
     await user.selectOptions(template, 'tpl-02')
     await user.clear(screen.getByRole('spinbutton', { name: 'Number of VMs' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Number of VMs' }), '2')
+    // a Windows template cannot be sealed
+    await waitFor(
+      () =>
+        expect(
+          (screen.getByRole('checkbox', { name: /Seal the VMs/ }) as HTMLInputElement).disabled,
+        ).toBe(true),
+      find,
+    )
 
     // the template seeds Console: two monitors, USB locked to the template
     await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
@@ -112,11 +125,13 @@ describe('PoolFormModal (create)', () => {
     await user.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
 
+    expect(urlsOf('POST', '/vmpools')).toEqual(['/vmpools?seal=false'])
     expect(bodiesOf('POST', '/vmpools')).toEqual([
       {
         name: 'qa-pool',
         cluster: { id: 'cluster-01' },
         template: { id: 'tpl-02' },
+        use_latest_template_version: false,
         type: 'automatic',
         stateful: false,
         description: '',
@@ -179,6 +194,63 @@ describe('PoolFormModal (create)', () => {
     expect(body).not.toHaveProperty('vm')
   })
 
+  // rocky-9 is a two-version chain in the fixtures: tpl-03 (base version, 1)
+  // and tpl-04 (hardened, 2).
+  it('picks a template version or "latest" and sends Sealed as a URL flag', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+
+    await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'rocky-pool')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'rocky-9' })).toBeTruthy(), find)
+    // one entry per chain in the template picker
+    expect(screen.getAllByRole('option', { name: 'rocky-9' })).toHaveLength(1)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), 'tpl-03')
+
+    // the base version is picked first, "latest" and the versions are offered
+    const version = screen.getByRole('combobox', { name: 'Template version' }) as HTMLSelectElement
+    expect(version.value).toBe('tpl-03')
+    expect(Array.from(version.options).map((option) => option.text)).toEqual([
+      'Latest version',
+      'hardened (2)',
+      'base version (1)',
+    ])
+    await user.selectOptions(version, 'latest')
+
+    // a stateful pool is not offered "latest": it falls back to the version
+    await user.click(screen.getByRole('switch', { name: 'Stateful' }))
+    expect(version.value).toBe('tpl-04')
+    expect(Array.from(version.options).map((option) => option.value)).not.toContain('latest')
+    await user.click(screen.getByRole('switch', { name: 'Stateful' }))
+    await user.selectOptions(version, 'latest')
+
+    // the VM tabs are seeded from the version "latest" resolves to (4 GiB)
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    await waitFor(
+      () =>
+        expect(
+          (screen.getByRole('spinbutton', { name: 'Memory Size (GB)' }) as HTMLInputElement).value,
+        ).toBe('4'),
+      find,
+    )
+    await user.click(screen.getByRole('tab', { name: 'General' }))
+    await user.click(screen.getByRole('checkbox', { name: /Seal the VMs/ }))
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    expect(urlsOf('POST', '/vmpools')).toEqual(['/vmpools?seal=true'])
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body).toMatchObject({
+      template: { id: 'tpl-04' },
+      use_latest_template_version: true,
+      stateful: false,
+    })
+    expect(body).not.toHaveProperty('seal')
+    expect(body).not.toHaveProperty('vm')
+  })
+
   it('starts from a blank draft every time it opens', async () => {
     // The pages keep the dialog mounted while closed.
     const user = userEvent.setup()
@@ -229,6 +301,61 @@ describe('PoolFormModal (edit)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
 
     expect(bodiesOf('PUT', '/vmpools/pool-01')).toEqual([{ size: 6 }])
+    expect(urlsOf('PUT', '/vmpools/pool-01')).toEqual(['/vmpools/pool-01?seal=false'])
+  })
+
+  it('moves the pool to another template version, sending it only when changed', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const created = await asTest(() =>
+      createPool({
+        name: 'rocky-edit',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-03' },
+        use_latest_template_version: false,
+        size: 2,
+      }),
+    )
+    const pool = await asTest(() => getPool(created.id))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={onClose} />)
+
+    // seeded from the pool read; the chain is offered, with "latest"
+    const version = (await screen.findByRole(
+      'combobox',
+      { name: 'Template version' },
+      find,
+    )) as HTMLSelectElement
+    await waitFor(() => expect(version.disabled).toBe(false), find)
+    expect(version.value).toBe('tpl-03')
+    expect(Array.from(version.options).map((option) => option.value)).toEqual([
+      'latest',
+      'tpl-04',
+      'tpl-03',
+    ])
+    expect(screen.queryByTestId('pool-form-version-moved')).toBeNull()
+
+    await user.selectOptions(version, 'tpl-04')
+    expect(screen.getByTestId('pool-form-version-moved').textContent).toContain(
+      "Saving moves the pool's existing VMs to this version.",
+    )
+    // back to the pool's own version: nothing to move
+    await user.selectOptions(version, 'tpl-03')
+    expect(screen.queryByTestId('pool-form-version-moved')).toBeNull()
+    await user.selectOptions(version, 'tpl-04')
+    await user.click(screen.getByRole('checkbox', { name: /Seal the VMs/ }))
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    expect(bodiesOf('PUT', `/vmpools/${created.id}`)).toEqual([
+      { template: { id: 'tpl-04' }, use_latest_template_version: false },
+    ])
+    expect(urlsOf('PUT', `/vmpools/${created.id}`)).toEqual([`/vmpools/${created.id}?seal=true`])
+
+    // the mock moved the pool's VMs too
+    const moved = await asTest(() => getPool(created.id))
+    expect(moved.template?.id).toBe('tpl-04')
+    const member = await asTest(() => getVm(moved.vm!.id!))
+    expect(member.template?.id).toBe('tpl-04')
   })
 
   it('closes without a request when nothing changed', async () => {

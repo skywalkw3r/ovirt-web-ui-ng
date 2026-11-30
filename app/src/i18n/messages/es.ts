@@ -2425,6 +2425,21 @@ export const es: LocaleCatalog = {
     'Los ajustes de VM se fijan al crear el pool. Las VMs que se añaden al ampliar el pool los copian.',
   'poolForm.vmSettings.loading': 'Cargando los ajustes de VM del pool',
   'poolForm.vmSettings.error': 'No se pudieron cargar los ajustes de VM del pool.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Versión de la plantilla',
+  'poolForm.templateVersion.latest': 'Última versión',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Versión {number}',
+  'poolForm.templateVersion.moveNote':
+    'Al guardar, las VM existentes del pool pasan a esta versión.',
+  'poolForm.seal': 'Sellada',
+  'poolForm.seal.checkboxLabel': 'Sellar las VM que crea el pool (solo Linux)',
+  'poolForm.seal.editNote': 'Solo se aplica a las VM que este guardado añade al pool.',
+  'poolForm.seal.windows': 'El sellado no está disponible para VM Windows.',
+  'fieldHelp.pool.templateVersion':
+    'La versión de la plantilla a partir de la que se crean las VM del pool. Última versión hace que sigan la versión más reciente, de modo que adoptan una nueva versión en su próximo arranque. Un pool con estado no ofrece Última versión.',
+  'fieldHelp.pool.seal':
+    'Elimina los datos propios de la máquina (claves de host SSH, configuración de red, registros) de cada VM que crea el pool, para que cada VM tenga una identidad nueva. Solo Linux.',
   'clusters.remove.confirm.title': '¿Eliminar {name}?',
   'clusters.remove.confirm.body':
     'El clúster se eliminará de forma permanente. Esto no se puede deshacer.',

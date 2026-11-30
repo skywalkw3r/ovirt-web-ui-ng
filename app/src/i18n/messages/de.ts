@@ -2437,6 +2437,21 @@ export const de: LocaleCatalog = {
     'VM-Einstellungen werden beim Erstellen des Pools festgelegt. VMs, die beim Vergrößern des Pools hinzukommen, übernehmen sie.',
   'poolForm.vmSettings.loading': 'VM-Einstellungen des Pools werden geladen',
   'poolForm.vmSettings.error': 'Die VM-Einstellungen des Pools konnten nicht geladen werden.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Vorlagenversion',
+  'poolForm.templateVersion.latest': 'Neueste Version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote':
+    'Beim Speichern werden die vorhandenen VMs des Pools auf diese Version umgestellt.',
+  'poolForm.seal': 'Versiegelt',
+  'poolForm.seal.checkboxLabel': 'Vom Pool erstellte VMs versiegeln (nur Linux)',
+  'poolForm.seal.editNote': 'Gilt nur für die VMs, die dieses Speichern dem Pool hinzufügt.',
+  'poolForm.seal.windows': 'Versiegeln ist für Windows-VMs nicht verfügbar.',
+  'fieldHelp.pool.templateVersion':
+    'Die Vorlagenversion, aus der die VMs des Pools erstellt werden. Mit „Neueste Version“ folgen sie der jeweils neuesten Version und übernehmen eine neue Version bei ihrem nächsten Start. Ein zustandsbehafteter Pool bietet „Neueste Version“ nicht an.',
+  'fieldHelp.pool.seal':
+    'Entfernt maschinenspezifische Daten (SSH-Hostschlüssel, Netzwerkkonfiguration, Protokolle) aus jeder VM, die der Pool erstellt, sodass jede VM eine neue Identität erhält. Nur Linux.',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',

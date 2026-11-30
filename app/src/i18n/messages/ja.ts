@@ -2393,6 +2393,20 @@ export const ja: LocaleCatalog = {
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
   'poolForm.vmSettings.error': 'プールのVM設定を読み込めませんでした。',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'テンプレートのバージョン',
+  'poolForm.templateVersion.latest': '最新バージョン',
+  'poolForm.templateVersion.option': '{name}（{number}）',
+  'poolForm.templateVersion.numbered': 'バージョン {number}',
+  'poolForm.templateVersion.moveNote': '保存すると、プールの既存のVMはこのバージョンに移行します。',
+  'poolForm.seal': 'シール',
+  'poolForm.seal.checkboxLabel': 'プールが作成するVMをシール（Linuxのみ）',
+  'poolForm.seal.editNote': 'この保存でプールに追加されるVMにのみ適用されます。',
+  'poolForm.seal.windows': 'Windows VMではシールを使用できません。',
+  'fieldHelp.pool.templateVersion':
+    'プールのVMの作成元となるテンプレートのバージョン。「最新バージョン」を選ぶと、VMは最新のバージョンを追跡し、次回の起動時に新しいバージョンを取り込みます。ステートフルなプールでは「最新バージョン」は選べません。',
+  'fieldHelp.pool.seal':
+    'プールが作成する各VMからマシン固有のデータ（SSHホストキー、ネットワーク設定、ログ）を削除し、各VMに新しいIDを持たせます。Linuxのみ。',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',

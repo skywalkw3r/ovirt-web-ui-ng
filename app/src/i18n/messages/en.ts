@@ -2841,6 +2841,16 @@ export const en = {
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
   'poolForm.vmSettings.error': 'The pool VM settings could not be loaded.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Template version',
+  'poolForm.templateVersion.latest': 'Latest version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote': "Saving moves the pool's existing VMs to this version.",
+  'poolForm.seal': 'Sealed',
+  'poolForm.seal.checkboxLabel': 'Seal the VMs the pool creates (Linux only)',
+  'poolForm.seal.editNote': 'Applies only to the VMs this save adds to the pool.',
+  'poolForm.seal.windows': 'Sealing is not available for Windows VMs.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3137,6 +3147,10 @@ export const en = {
     'How many pool VMs the engine keeps powered on and ready, so users get an instant VM instead of waiting for a boot. Cannot exceed the pool size.',
   'fieldHelp.pool.maxUser':
     'The maximum number of VMs a single user may take from this pool at once.',
+  'fieldHelp.pool.templateVersion':
+    "The template version the pool's VMs are built from. Latest makes them track the newest version, so they pick up a new version on their next start. A stateful pool is not offered Latest.",
+  'fieldHelp.pool.seal':
+    'Remove machine-specific data (SSH host keys, network configuration, logs) from each VM the pool creates, so every VM gets a fresh identity. Linux only.',
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',
