@@ -986,6 +986,9 @@ interface MockVmPool {
   // pool-level device flags POST /vmpools reads (BackendVmPoolsResource.add)
   soundcard_enabled?: boolean | string
   tpm_enabled?: boolean | string
+  // Auto select target (storage allocation). VmPoolMapper always maps it on
+  // the read; immutable after create (VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT).
+  auto_storage_select?: boolean | string
 }
 
 interface MockUser {
@@ -3985,6 +3988,8 @@ const pools: MockVmPool[] = [
     // live VmPoolMapper read leaves template unset). String form on stateful.
     stateful: 'true',
     template: { id: 'tpl-01', name: 'centos-stream-9' },
+    // string form exercises the schema's stringbool branch
+    auto_storage_select: 'true',
   },
   {
     id: 'pool-02',
@@ -11420,6 +11425,7 @@ function addPool(body: unknown): unknown {
     stateful?: boolean
     soundcard_enabled?: boolean
     tpm_enabled?: boolean
+    auto_storage_select?: boolean
     vm?: Record<string, unknown>
   }
   if (!spec.name) {
@@ -11471,6 +11477,8 @@ function addPool(body: unknown): unknown {
     prestarted_vms: spec.prestarted_vms ?? 0,
     max_user_vms: spec.max_user_vms ?? 1,
     stateful: spec.stateful ?? false,
+    // VmPool.autoStorageSelect defaults to false when the body omits it
+    auto_storage_select: spec.auto_storage_select ?? false,
     template: { id: template.id, name: template.name },
     ...(spec.soundcard_enabled !== undefined ? { soundcard_enabled: spec.soundcard_enabled } : {}),
     ...(spec.tpm_enabled !== undefined ? { tpm_enabled: spec.tpm_enabled } : {}),
@@ -11483,7 +11491,7 @@ function addPool(body: unknown): unknown {
 }
 
 // PUT /vmpools/{id} — webadmin-style edit. The engine (UpdateVmPoolCommand)
-// treats name, type, stateful and cluster as immutable and refuses to shrink
+// treats name, type, stateful, auto_storage_select and cluster as immutable and refuses to shrink
 // the pool; enforce the same so the edit-lock UI is exercised. The `vm`
 // sub-element is ignored, as BackendVmPoolResource.update rebuilds the VM
 // configuration from an existing pool VM: VMs added by growing the pool copy
@@ -11502,18 +11510,30 @@ function updatePool(id: string, body: unknown): unknown {
   if (patch.stateful !== undefined && isStateful(patch.stateful) !== isStateful(pool.stateful)) {
     throw new ApiError(409, 'Operation Failed', 'Cannot change the VM pool stateful option')
   }
+  if (
+    patch.auto_storage_select !== undefined &&
+    isStateful(patch.auto_storage_select) !== isStateful(pool.auto_storage_select)
+  ) {
+    throw new ApiError(
+      409,
+      'Operation Failed',
+      'Cannot change the VM pool auto storage select option',
+    )
+  }
   if (patch.size !== undefined && Number(patch.size) < Number(pool.size ?? 0)) {
     throw new ApiError(409, 'Operation Failed', 'Cannot decrease the number of VMs in the pool')
   }
-  // name/type/stateful only reach here when unchanged (the guards above reject
-  // a diff); cluster has no guard and vm is never read on PUT, so strip them
-  // all so a stray patch can never rewrite an edit-locked field. Everything
+  // name/type/stateful/auto_storage_select only reach here when unchanged
+  // (the guards above reject a diff); cluster has no guard and vm is never
+  // read on PUT, so strip them all so a stray patch can never rewrite an
+  // edit-locked field. Everything
   // else (description, comment, size, prestarted_vms, max_user_vms)
   // shallow-merges.
   const {
     name: _name,
     type: _type,
     stateful: _stateful,
+    auto_storage_select: _autoStorageSelect,
     cluster: _cluster,
     vm: _vm,
     ...mutable
