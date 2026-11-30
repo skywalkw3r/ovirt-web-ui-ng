@@ -28,13 +28,16 @@ export const VmPoolSchema = z.looseObject({
   stateful: z.union([z.boolean(), z.stringbool()]).optional(),
   // link to the pool's base (template) VM
   vm: z.looseObject({ id: z.string().optional() }).optional(),
-  // The pool's source template. NOTE: the live engine's VmPoolMapper does NOT
-  // populate this on the GET read (it maps neither template nor vm) — the field
-  // rides only when a caller inlines it (e.g. the mock detail fixture) or a
-  // future ?follow= path fills it. The detail General tab reads it optimistically
-  // and falls back to the base VM id / em dash. Live engine returns it as a bare
-  // { id } link, so keep both optional.
+  // The pool's template version. A plain GET read carries it when the pool has
+  // VMs (BackendVmPoolsResource.deprecatedPopulate sets it from a pool VM's
+  // template); a pool without VMs has none, so the detail General tab falls
+  // back to the base VM id / em dash. Live engine returns it as a bare { id }
+  // link, so keep both optional.
   template: z.looseObject({ id: z.string().optional(), name: z.string().optional() }).optional(),
+  // Whether the pool's VMs follow the latest version of the template. Set by
+  // the same deprecatedPopulate, so only when the pool has VMs. Live engine
+  // serializes it as a JSON string, so accept both forms.
+  use_latest_template_version: z.union([z.boolean(), z.stringbool()]).optional(),
 })
 
 // JSON quirk: the "vm_pool" key is omitted when the list is empty.

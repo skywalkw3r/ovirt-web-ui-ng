@@ -108,6 +108,40 @@ describe('updatePool', () => {
     expect(init.method).toBe('PUT')
     expect(pool.size).toBe(8)
   })
+
+  it('sends seal as a URL parameter, never in the body', async () => {
+    const fetchMock = mockFetch(200, { id: 'pool-01', name: 'dev-pool' })
+    await updatePool('pool 01', { size: 8 }, { seal: false })
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/ovirt-engine/api/vmpools/pool%2001?seal=false')
+    expect(JSON.parse(init.body as string)).toEqual({ size: 8 })
+  })
+})
+
+describe('pool seal flag', () => {
+  it('adds ?seal=true to the create URL only when given', async () => {
+    const fetchMock = mockFetch(201, { id: 'pool-new-2', name: 'qa-pool' })
+    await createPool({ name: 'qa-pool' }, { seal: true })
+    await createPool({ name: 'qa-pool' })
+    expect(fetchMock.mock.calls.map(([url]) => url as string)).toEqual([
+      '/ovirt-engine/api/vmpools?seal=true',
+      '/ovirt-engine/api/vmpools',
+    ])
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(init.body as string)).toEqual({ name: 'qa-pool' })
+  })
+
+  it('parses use_latest_template_version in either wire form', async () => {
+    mockFetch(200, {
+      id: 'pool-01',
+      name: 'dev-pool',
+      template: { id: 'tpl-01' },
+      use_latest_template_version: 'true',
+    })
+    const pool = await getPool('pool-01')
+    expect(pool.use_latest_template_version).toBe(true)
+    expect(pool.template?.id).toBe('tpl-01')
+  })
 })
 
 describe('deletePool', () => {

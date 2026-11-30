@@ -241,7 +241,7 @@ export function PoolFormModal({
       }
       update.mutate({ id: pool.id, payload }, { onSuccess: () => onClose() })
     } else {
-      create.mutate(newPoolPayload(draft, baseline), { onSuccess: () => onClose() })
+      create.mutate({ payload: newPoolPayload(draft, baseline) }, { onSuccess: () => onClose() })
     }
   }
 
