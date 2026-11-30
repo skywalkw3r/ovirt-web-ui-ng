@@ -13,9 +13,11 @@ import {
   applyVmBaseChanges,
   changed,
   normalizedCustomProperties,
+  videoTypeChange,
   vmBaseToDraft,
   type DeviceLoadFields,
   type TpmFields,
+  type VideoTypeFields,
   type VmBaseDraft,
   type WatchdogFields,
 } from './vmBaseDraft'
@@ -57,7 +59,8 @@ const MIB_PER_GIB = 1024
 // (allContentDraftFields) into BOTH draft and baseline. devicesLoaded
 // (DeviceLoadFields) keeps those controls disabled and those keys out of the
 // payload until then, so an unread device is never written.
-export interface EditVmDraft extends VmBaseDraft, WatchdogFields, TpmFields, DeviceLoadFields {
+export interface EditVmDraft
+  extends VmBaseDraft, WatchdogFields, TpmFields, VideoTypeFields, DeviceLoadFields {
   // General
   name: string
   description: string
@@ -218,6 +221,8 @@ export function vmToDraft(vm: Vm): EditVmDraft {
     // The VmBase slice the shared sections edit (vmBaseDraft.ts). The VM's
     // large-icon reference is a bare { id } link on a plain read.
     ...vmBaseToDraft(vm, vmLargeIconId(vm) ?? ''),
+    // Console depth (VM only): '' when the engine does not report it.
+    videoType: (vm.display?.video_type ?? '').toLowerCase(),
     name: vm.name ?? '',
     description: vm.description ?? '',
     comment: vm.comment ?? '',
@@ -806,6 +811,11 @@ function applyChangedSections(
   // Console, System and High Availability depth, Custom Properties, Icon):
   // vmBaseDraft.applyVmBaseChanges, same omit-unchanged rule.
   applyVmBaseChanges(payload, draft, baseline, { devicesRead })
+  // Console depth, VM only: the video device (vmBaseDraft videoTypeChange).
+  const videoType = videoTypeChange(draft, baseline)
+  if (videoType !== undefined) {
+    ;(payload.display as Record<string, unknown>).video_type = videoType
+  }
 
   // Foreman/Satellite — the bound provider, only when the pick moved.
   const provider = buildExternalHostProvider(
@@ -913,6 +923,11 @@ const NEXT_RUN_KEYS: (keyof EditVmDraft)[] = [
   'ssoEnabled',
   'spiceFileTransfer',
   'spiceCopyPaste',
+  // Console/System depth: the engine edits the video device and the custom
+  // compatibility version on a Down VM only (VmBase @EditableVmField(onStatuses
+  // = VMStatus.Down)). Strict user checking and the shutdown delay are hot.
+  'videoType',
+  'customCompatibilityVersion',
   // Host/HA depth — migration tuning + resume behavior; conservative next-run
   // (the engine hot-applies some of these, but offering the dialog is safe).
   'vmMigrationPolicyId',
@@ -1249,6 +1264,28 @@ export const HARDWARE_CLOCK_TIMEZONES: string[] = [
   'Asia/Seoul',
   'Australia/Sydney',
 ]
+
+// Custom compatibility versions the System section offers: the engine's
+// Version.ALL (4.2-4.8, ovirt-engine compat Version). Webadmin narrows it to
+// the data center's supported versions (getDataCenterVersions); this list is
+// static, so the engine validates the pick (documented divergence). '' (the
+// cluster's level) is prepended by the section, and a loaded value outside
+// the list is folded in there.
+export const CUSTOM_COMPATIBILITY_VERSIONS: string[] = [
+  '4.8',
+  '4.7',
+  '4.6',
+  '4.5',
+  '4.4',
+  '4.3',
+  '4.2',
+]
+
+// Bochs needs UEFI firmware (webadmin's getSupportedDisplayTypes). False only
+// when the chipset is known to be BIOS; cluster default could be either.
+export function bochsAllowed(biosType: string): boolean {
+  return !biosType.endsWith('_sea_bios')
+}
 
 // Serial-number policy options — '' (cluster default → policy 'none' on the
 // wire) plus the three api-model SerialNumberPolicy values the System section

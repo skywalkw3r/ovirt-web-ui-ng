@@ -10,6 +10,7 @@ import {
   buildSerialNumber,
   baselineAfterVmSave,
   baselineWithWatchdog,
+  bochsAllowed,
   buildWatchdogChange,
   deriveMemoryOnCommit,
   draftToPayload,
@@ -1565,5 +1566,88 @@ describe('CPU pinning and vNUMA draft fields', () => {
     const saved = baselineAfterVmSave({ ...baseline, numaNodes: nodes, name: 'n' }, baseline)
     expect(saved.name).toBe('n')
     expect(saved.numaNodes).toEqual([])
+  })
+})
+
+describe('video type, strict user checking, delay and compatibility version (Edit VM)', () => {
+  // As the live engine sends them: an upper-case video type enum value.
+  const vm: Vm = {
+    id: 'vm-01',
+    name: 'web-01',
+    memory: 1 * GiB,
+    display: {
+      type: 'vnc',
+      monitors: 1,
+      disconnect_action: 'SHUTDOWN',
+      disconnect_action_delay: 5,
+      allow_override: false,
+      video_type: 'VGA',
+    },
+    custom_compatibility_version: { major: 4, minor: 7 },
+  }
+  const baseline = vmToDraft(vm)
+
+  it('seeds every field from the read, video type in lower case', () => {
+    expect(baseline).toMatchObject({
+      videoType: 'vga',
+      allowConsoleReconnect: false,
+      disconnectActionDelay: 5,
+      customCompatibilityVersion: '4.7',
+    })
+    // an engine that does not report it (or a headless VM)
+    expect(vmToDraft({ id: 'vm-02', name: 'x' }).videoType).toBe('')
+  })
+
+  it('sends none of them when untouched', () => {
+    const payload = draftToPayload(baseline, baseline)
+    expect(payload.display).toEqual({ monitors: 1, disconnect_action: 'SHUTDOWN' })
+    expect(payload.custom_compatibility_version).toBeUndefined()
+    expect(vmFieldsChanged(baseline, baseline)).toBe(false)
+  })
+
+  it('adds the moved ones to the display block the base body carries', () => {
+    const payload = draftToPayload(
+      {
+        ...baseline,
+        videoType: 'bochs',
+        allowConsoleReconnect: true,
+        disconnectActionDelay: 15,
+        customCompatibilityVersion: '',
+      },
+      baseline,
+    )
+    expect(payload.display).toEqual({
+      monitors: 1,
+      disconnect_action: 'SHUTDOWN',
+      video_type: 'bochs',
+      allow_override: true,
+      disconnect_action_delay: 15,
+    })
+    expect(payload.custom_compatibility_version).toEqual({})
+  })
+
+  it('sends the protocol and the video type it implies together', () => {
+    const payload = draftToPayload(
+      { ...baseline, graphicsProtocol: 'spice', videoType: 'qxl' },
+      baseline,
+    )
+    expect(payload.display).toMatchObject({ type: 'spice', video_type: 'qxl' })
+  })
+
+  it('stages the video type and compatibility version for the next run only', () => {
+    expect(editRequiresRestart({ ...baseline, videoType: 'bochs' }, baseline)).toBe(true)
+    expect(editRequiresRestart({ ...baseline, customCompatibilityVersion: '4.8' }, baseline)).toBe(
+      true,
+    )
+    // VmBase @EditableVmField with no status: applied to a running VM
+    expect(editRequiresRestart({ ...baseline, allowConsoleReconnect: true }, baseline)).toBe(false)
+    expect(editRequiresRestart({ ...baseline, disconnectActionDelay: 1 }, baseline)).toBe(false)
+  })
+
+  it('knows Bochs needs UEFI firmware', () => {
+    expect(bochsAllowed('q35_ovmf')).toBe(true)
+    expect(bochsAllowed('cluster_default')).toBe(true)
+    expect(bochsAllowed('q35_sea_bios')).toBe(false)
+    expect(bochsAllowed('i440fx_sea_bios')).toBe(false)
   })
 })

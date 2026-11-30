@@ -40,9 +40,12 @@ export interface InstanceTypeDraft extends VmBaseDraft, DeviceLoadFields {
 //     console.enabled, virtio_scsi.enabled, soundcard_enabled, and usb on
 //     UPDATE only (the add path never reads usb).
 // Everything mapVmBaseModelToEntity alone handles (time zone, serial number,
-// SSO, VNC keyboard, SPICE channels, disconnect action, resume behaviour, CPU
-// profile and shares, queue settings, custom properties, icon) is dropped
-// silently, so the dialog does not offer it. Webadmin's InstanceTypesPopupWidget
+// SSO, VNC keyboard, SPICE channels, disconnect action and its delay, strict
+// user checking, resume behaviour, CPU profile and shares, queue settings,
+// custom properties, icon) is dropped silently, so the dialog does not offer
+// it. custom_compatibility_version is mapped (mapCommonModelToEntity), but
+// InstanceTypesPopupWidget hides it (as it hides the delay and strict user
+// checking), so it stays hidden here too. Webadmin's InstanceTypesPopupWidget
 // hides the same fields, plus the lease row (kept hidden here too).
 const REST_KEYS = new Set([
   'name',
@@ -70,13 +73,20 @@ export const INSTANCE_TYPE_HIDDEN_FIELDS: {
   highAvailability: readonly (keyof HighAvailabilityFields)[]
   resourceAllocation: readonly (keyof ResourceAllocationFields)[]
 } = {
-  system: ['hardwareClockTimezone', 'serialNumberPolicy', 'customSerialNumber'],
+  system: [
+    'hardwareClockTimezone',
+    'serialNumberPolicy',
+    'customSerialNumber',
+    'customCompatibilityVersion',
+  ],
   console: [
     'vncKeyboardLayout',
     'ssoEnabled',
     'spiceFileTransfer',
     'spiceCopyPaste',
     'disconnectAction',
+    'disconnectActionDelay',
+    'allowConsoleReconnect',
   ],
   highAvailability: ['leaseStorageDomainId', 'storageErrorResumeBehaviour'],
   resourceAllocation: [
