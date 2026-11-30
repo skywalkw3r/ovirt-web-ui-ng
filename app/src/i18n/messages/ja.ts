@@ -1050,6 +1050,41 @@ export const ja: LocaleCatalog = {
   'permissions.add.role.none': 'このエンジンで利用できる割り当て可能な役割はありません。',
   'permissions.add.role.userGroup': 'ユーザーの役割',
   'permissions.add.role.adminGroup': '管理者の役割',
+  // Add Permission picker depth (issue #31): multi-select, My groups,
+  // Everyone, and directory search.
+  'permissions.add.kind.myGroups': 'マイグループ',
+  'permissions.add.kind.everyone': '全員',
+  'permissions.add.source.label': '検索対象',
+  'permissions.add.source.engine': 'エンジンデータベース',
+  'permissions.add.source.directory': 'ディレクトリ: {domain}',
+  'permissions.add.source.domainsLoading': 'ディレクトリを読み込み中...',
+  'permissions.add.source.domainsError': 'ディレクトリを読み込めませんでした: {message}',
+  'permissions.add.source.directoryHint':
+    'ディレクトリで見つかったプリンシパルのうちエンジンに未登録のものは、役割の付与時にエンジンに追加されます。',
+  'permissions.add.empty.directory.users': 'このディレクトリはユーザーを返しませんでした。',
+  'permissions.add.empty.directory.groups': 'このディレクトリはグループを返しませんでした。',
+  'permissions.add.myGroups.loading': 'グループを読み込み中...',
+  'permissions.add.myGroups.error': 'グループを読み込めませんでした: {message}',
+  'permissions.add.myGroups.empty.title': 'グループがありません',
+  'permissions.add.myGroups.empty.body':
+    'このアカウントはどのディレクトリグループのメンバーでもありません。',
+  'permissions.add.myGroups.table.ariaLabel': 'マイグループ',
+  'permissions.add.everyone.body':
+    '役割は組み込みの Everyone グループに付与されるため、すべてのユーザーがこの{noun}でその役割を持ちます。',
+  'permissions.add.selectMany.user': '役割を付与するユーザーを 1 人以上選択します。',
+  'permissions.add.selectMany.group': '役割を付与するグループを 1 つ以上選択します。',
+  'permissions.add.selected.count': '{count, plural, other {# 件のプリンシパルを選択済み}}',
+  'permissions.add.selected.ariaLabel': '選択したプリンシパル',
+  'permissions.add.selected.remove': '{name} を選択から削除',
+  'permissions.add.result.failed.title':
+    '{count, plural, other {# 件のプリンシパルに役割を付与できませんでした}}',
+  'permissions.add.result.failed.body':
+    '失敗したプリンシパルは選択されたままです。原因を解決して再試行するか、選択から削除してください。',
+  'permissions.add.result.failed.item': '{name}: {message}',
+  'permissions.add.submit.retry': '失敗分を再試行',
+  'permissions.add.toast.granted': '{role} を {name} に付与しました',
+  'permissions.add.toast.grantedMany':
+    '{role} を {count, plural, other {# 件のプリンシパル}}に付与しました',
   'users.notPermitted': 'ユーザー',
   'users.title': 'ユーザー',
   'users.search.hint': 'usrname = jdoe * —またはプレーンテキスト',
@@ -1745,6 +1780,11 @@ export const ja: LocaleCatalog = {
     'noVNCおよびほとんどのデスクトップビューアーで動作します。',
   'settings.pref.console.spiceDescription': 'virt-viewerを介したよりリッチなリモート体験。',
   'settings.pref.language': '言語',
+  // Roaming note (components/UserMenu, settings/RoamingSettingsProvider)
+  'settings.pref.roaming.synced':
+    'oVirt ユーザープロファイルに保存されるため、他のブラウザーでも同じ設定が使われます。',
+  'settings.pref.roaming.local':
+    'このブラウザーにのみ保存されます。oVirt ユーザープロファイルには保存できません。',
   'settings.refresh.seconds': '{count, plural, other {# 秒}}',
   'settings.timeout.minutes': '{count, plural, other {# 分}}',
   'settings.timeout.hours': '{count, plural, other {# 時間}}',
@@ -2277,24 +2317,9 @@ export const ja: LocaleCatalog = {
   'templateForm.stateless': 'ステートレス',
   'templateForm.deleteProtection': '削除保護',
   'templateForm.aria.deleteProtection': '削除保護',
-  'templateForm.section.system': 'システム',
-  'templateForm.memory': 'メモリサイズ（MB）',
-  'templateForm.guaranteedMemory': '物理メモリ保証（MB）',
-  'templateForm.maxMemory': '最大メモリ（MB）',
   'templateForm.sockets': '仮想ソケット',
   'templateForm.cores': '仮想ソケットあたりのコア数',
   'templateForm.threads': 'コアあたりのスレッド数',
-  'templateForm.section.ha': '高可用性',
-  'templateForm.ha': '高可用性',
-  'templateForm.ha.priority': '優先度',
-  'templateForm.aria.haPriority': '高可用性の優先度',
-  'templateForm.ha.priorityHelp':
-    '値が大きいほど先に再起動されます（webadminではLow 1、Medium 50、High 100に分類）。',
-  'templateForm.section.console': 'コンソール',
-  'templateForm.monitors': 'モニター数',
-  'templateForm.usb': 'USBを有効化',
-  'templateForm.smartcard': 'スマートカードを有効化',
-  'templateForm.soundcard': 'サウンドカードを有効化',
   'templateForm.memory.error.positive': 'メモリサイズは0より大きくする必要があります',
   'templateForm.memory.error.guaranteed': '物理メモリ保証はメモリサイズを超えることはできません',
   'templateForm.memory.error.max': '最大メモリはメモリサイズより小さくすることはできません',
@@ -3333,6 +3358,9 @@ export const ja: LocaleCatalog = {
   'hostForm.field.rootPassword': 'Rootパスワード',
   'hostForm.field.sshPort': 'SSHポート',
   'hostForm.field.sshUser': 'SSHユーザー',
+  'hostForm.firewall.configure': 'ホストのファイアウォールを自動的に設定',
+  'hostForm.firewall.configure.help':
+    'インストール時に、クラスターのファイアウォールタイプを使用して、oVirt に必要なポートをホストのファイアウォールで開きます。ホストのファイアウォールを自分で管理している場合にのみオフにしてください。その場合、必要なポートは手動で開く必要があります。',
   'hostForm.hostedEngine.deploy': 'Hosted engineをデプロイ',
   'hostForm.hostedEngine.deploy.help':
     'インストールでは、self-hosted engineコンポーネントもデプロイされるため、このホストは既存のhosted-engineホストと並んでエンジンVMを実行できます。通常の仮想化ホストの場合はオフのままにします。',
@@ -3459,11 +3487,7 @@ export const ja: LocaleCatalog = {
   'importStorage.domainId.label': 'ストレージドメインID',
   'instanceTypeForm.aria.description': 'インスタンスタイプの説明',
   'instanceTypeForm.aria.name': 'インスタンスタイプ名',
-  'instanceTypeForm.memory.error.guaranteed':
-    '物理メモリ保証はメモリサイズを超えることはできません',
-  'instanceTypeForm.memory.error.max': '最大メモリはメモリサイズより小さくすることはできません',
-  'instanceTypeForm.memory.error.positive': 'メモリサイズは0より大きくする必要があります',
-  'instanceTypeForm.section.cpu': '仮想CPU',
+  'instanceTypeForm.sections.ariaLabel': 'インスタンスタイプのセクション',
   'instanceTypeForm.title.edit': 'インスタンスタイプを編集 — {name}',
   'instanceTypeForm.title.new': '新規インスタンスタイプ',
   'instanceTypes.column.guaranteed': '保証メモリ',
@@ -4879,4 +4903,158 @@ export const ja: LocaleCatalog = {
     '部分的なセットアップの取り消しが停止しました: {error}',
   'host.configureLocalStorage.outcome.rerunHint':
     '完了するには、必要に応じてホストをメンテナンスモードにし、「ローカルストレージを設定」をもう一度実行してください。空のローカルデータセンターが再利用されます。',
+  // Guide Me (data center and cluster next steps)
+  'guideMe.action': 'ガイド',
+  'guideMe.title': 'ガイド: {name}',
+  'guideMe.loading': '次の手順を読み込み中',
+  'guideMe.error.title': '次の手順を読み込めませんでした',
+  'guideMe.dataCenter.created': 'データセンターを作成しました。',
+  'guideMe.dataCenter.configured': 'データセンターは完全に設定され、使用できる状態です。',
+  'guideMe.cluster.created': 'クラスターを作成しました。',
+  'guideMe.cluster.configured': 'クラスターは完全に設定され、使用できる状態です。',
+  'guideMe.configured.title': '設定が完了しました',
+  'guideMe.unconfigured': 'まだ設定が必要なエンティティがあります。',
+  'guideMe.section.required': '必須の手順',
+  'guideMe.section.optional': '任意の手順',
+  'guideMe.configureLater': '後で設定',
+  'guideMe.step.configureCluster': 'クラスターを設定',
+  'guideMe.step.addAnotherCluster': '別のクラスターを追加',
+  'guideMe.step.configureHost': 'ホストを設定',
+  'guideMe.step.addAnotherHost': '別のホストを追加',
+  'guideMe.step.configureStorage': 'ストレージを設定',
+  'guideMe.step.addMoreStorage': 'ストレージを追加',
+  'guideMe.step.attachStorage': 'ストレージを接続',
+  'guideMe.step.attachMoreStorage': 'さらにストレージを接続',
+  'guideMe.step.configureIsoLibrary': 'ISO ライブラリーを設定',
+  'guideMe.step.attachIsoLibrary': 'ISO ライブラリーを接続',
+  'guideMe.step.addLocalStorage': 'ローカルストレージを追加',
+  'guideMe.reason.noUpHost': 'データセンターには少なくとも 1 台のアクティブなホストが必要です。',
+  'guideMe.reason.noCluster': '先にデータセンターにクラスターを追加してください。',
+  'guideMe.reason.noUnattachedData': '接続可能な未接続のデータドメインがありません。',
+  'guideMe.reason.noActiveMaster':
+    'データセンターには先にアクティブなマスターデータドメインが必要です。',
+  'guideMe.reason.noIsoDomain': '接続可能な ISO ドメインがありません。',
+  'guideMe.reason.localDcHasHost':
+    'ローカルデータセンターに置けるホストは 1 台だけで、このデータセンターにはすでにあります。',
+  'guideMe.reason.dcInitialized': 'データセンターはすでに初期化されています。',
+  'guideMe.reason.clusterLocalHasHost':
+    'このクラスターは、唯一のホストをすでに持つローカルデータセンターに属しています。',
+  'guideMe.note.localStorage':
+    'データセンターを完全に設定するには、ローカルストレージドメインを少なくとも 1 つ接続して有効化してください。',
+  'guideMe.note.clusterNoActions':
+    'このクラスターで使用できる操作はありません: どのデータセンターにも接続されていません。',
+  // Configure aggregate entry point (pages/ConfigurePage.tsx): the webadmin
+  // Administration › Configure index linking to its five surfaces.
+  'nav.configure': '構成',
+  'configure.title': '構成',
+  'configure.intro':
+    'すべてのデータセンターとクラスターで共有される、エンジン全体の定義です。それぞれ専用のページで開きます。',
+  'configure.loading': '構成領域を読み込んでいます',
+  'configure.notPermitted': 'システム構成',
+  'configure.list.ariaLabel': '構成領域',
+  'configure.card.roles': 'ロールと、各ロールがユーザーおよび管理者に付与する権限を定義します。',
+  'configure.card.systemPermissions': 'システム全体でユーザーとグループにロールを割り当てます。',
+  'configure.card.schedulingPolicies':
+    'クラスターがVMの配置に使用するフィルター、重み付け、負荷分散のルールを管理します。',
+  'configure.card.instanceTypes':
+    '新しい仮想マシン用の再利用可能なハードウェアプロファイルを定義します。',
+  'configure.card.macPools': '仮想NICに割り当てるMACアドレスの範囲を管理します。',
+  // EDIT VM: Foreman/Satellite section (provider picker)
+  'vm.edit.section.foreman': 'Foreman/Satellite',
+  'vm.edit.foreman.provider': 'プロバイダー',
+  'vm.edit.foreman.none': 'プロバイダーなし',
+  'vm.edit.foreman.unknown': '不明なプロバイダー ({id})',
+  'vm.edit.foreman.loading': 'Foreman/Satellite プロバイダーを読み込んでいます',
+  'vm.edit.foreman.empty':
+    'Foreman/Satellite プロバイダーが登録されていません。この VM をバインドするには、プロバイダーページで追加してください。',
+  'vm.edit.foreman.help':
+    'エンジンは、選択した Foreman/Satellite プロバイダーからこの VM の正誤表を取得します。',
+  // Template Storage tab + scoped Events tabs (issue #33) ----------------
+  'scopedEvents.loading': 'イベントを読み込んでいます',
+  'scopedEvents.error.title': 'イベントを読み込めませんでした',
+  'scopedEvents.empty.title': 'イベントがありません',
+  'templateDetail.tab.storage': 'ストレージ',
+  'templateDetail.tab.events': 'イベント',
+  'templateEvents.empty.body': 'このテンプレートのエンジン監査ログイベントがここに表示されます。',
+  'templateEvents.table.ariaLabel': 'このテンプレートのイベント',
+  'templateStorage.empty.body':
+    'このテンプレートのディスクはどのストレージドメインにもありません。',
+  'templateStorage.table.ariaLabel': 'このテンプレートのディスクを保持するストレージドメイン',
+  'templateStorage.column.used': '使用領域',
+  'templateStorage.column.disks': 'ディスク',
+  'templateStorage.expand.ariaLabel': 'ディスクを表示',
+  'templateStorage.disks.ariaLabel': '{name} 上のテンプレートディスク',
+  'clusterDetail.tab.events': 'イベント',
+  'clusterEvents.empty.body': 'このクラスターのエンジン監査ログイベントがここに表示されます。',
+  'clusterEvents.table.ariaLabel': 'このクラスターのイベント',
+  'dcDetail.tab.events': 'イベント',
+  'dcEvents.empty.body': 'このデータセンターのエンジン監査ログイベントがここに表示されます。',
+  'dcEvents.table.ariaLabel': 'このデータセンターのイベント',
+  'storageDetail.tab.events': 'イベント',
+  'storageEvents.empty.body':
+    'このストレージドメインのエンジン監査ログイベントがここに表示されます。',
+  'storageEvents.table.ariaLabel': 'このストレージドメインのイベント',
+  'quotaDetail.tab.events': 'イベント',
+  'quotaEvents.empty.body': 'このクォータのエンジン監査ログイベントがここに表示されます。',
+  'quotaEvents.table.ariaLabel': 'このクォータのイベント',
+  // List-grid columns filled by a follow= or one shared read (issue #34)
+  'vms.column.cpu': 'CPU',
+  'vms.column.network': 'ネットワーク',
+  'vms.column.ips': 'IPアドレス',
+  'disks.column.attachedTo': 'アタッチ先',
+  'disks.column.quota': 'クォータ',
+  'networks.column.qos': 'QoS名',
+  'vnicProfiles.column.qos': 'QoS名',
+  'vnicProfiles.column.networkFilter': 'ネットワークフィルター',
+  'pools.column.running': '実行中のVM',
+  'volumes.column.spaceUsed': '使用容量',
+  // UI extensions (docs/PLUGINS.md): sidebar group, plugin error state,
+  // plugin page states, About dialog plugin list ------------------------
+  'nav.group.extensions': '拡張機能',
+  'extensions.error.title': '{plugin} はこのコンテンツを表示できませんでした',
+  'extensions.page.loading': '拡張機能のページを読み込んでいます',
+  'extensions.page.notFound.title': '拡張機能のページを利用できません',
+  'extensions.page.notFound.body':
+    'このページを提供する読み込み済みの拡張機能はありません。デプロイメント設定から削除されたか、読み込みに失敗したか、お使いのアカウントでは利用できない可能性があります。',
+  'extensions.page.notFound.back': 'ダッシュボードに戻る',
+  'about.extensions': '拡張機能',
+  'about.extensions.status.active': '読み込み済み',
+  'about.extensions.status.loading': '読み込み中',
+  'about.extensions.status.skipped': 'このエンジンでは読み込まれません',
+  'about.extensions.status.failed': '失敗: {reason}',
+  // VM TPM device (Edit VM Resource Allocation, New VM wizard, General tab)
+  'vm.edit.resources.tpm': 'TPMデバイスを有効化',
+  'vm.edit.resources.tpm.loading': 'TPMデバイスを読み込んでいます',
+  'vm.edit.resources.tpm.reason.version': 'クラスター互換バージョン4.5以降で利用できます',
+  'vm.edit.resources.tpm.reason.os': 'ゲストOSのバージョンはサポートされていません',
+  'vm.edit.resources.tpm.reason.architecture': 'このCPUアーキテクチャーではサポートされていません',
+  'vm.edit.resources.tpm.reason.uefi': 'UEFIファームウェアでのみ利用できます',
+  'vm.edit.resources.tpm.reason.required': 'ゲストOSにTPMデバイスが必要です',
+  'vm.edit.resources.tpm.reason.requiredUefi':
+    'ゲストOSにTPMデバイスが必要ですが、TPMデバイスはUEFIファームウェアでのみ使用できます',
+  'vm.edit.resources.tpm.levelWarning':
+    'クラスター互換バージョン4.5では、エンジンは設定されている場合にのみTPMデバイスを有効にします。デフォルトでは保存が拒否されます。',
+  'vm.edit.nextRun.tpmNote':
+    '「今すぐ適用」を選択しても、TPMの変更はVMの次回起動時に有効になります。',
+  'vm.edit.resources.tpm.removalWarning':
+    '保存するとTPMデバイスが削除され、そのTPMデータは復元できない形で削除されます。',
+  'vm.edit.resources.tpm.removeConfirm.title': 'VMのTPMデータを削除',
+  'vm.edit.resources.tpm.removeConfirm.body':
+    '{name} のTPMデバイスが削除され、現在のTPMデータは復元できない形で削除されます。データを保持するには、キャンセルして、保存する前に変更を元に戻してください。',
+  'vm.edit.resources.tpm.removeConfirm.confirm': 'TPMデータを削除',
+  'fieldHelp.vm.tpm':
+    'エミュレートされたTrusted Platform Module（TPM）をVMに追加します。ゲストはディスク暗号化キーの封印やメジャードブートに使用し、一部のゲスト（Windows 11）では必須です。x86ではUEFIファームウェアが必要です。デバイスを削除すると、保存されているTPMデータも削除されます。',
+  'vmGeneral.term.tpmEnabled': 'TPMデバイス有効',
+  'vm.create.tpm.templateError':
+    'テンプレートのTPMデバイスを読み込めませんでした: {message}。ここで設定を変更しない限り、新しいVMにはテンプレートのTPMデバイスがそのまま引き継がれます。',
+  'vm.create.tpm.review.inherited': 'テンプレートと同じ',
+  // all_content device reads (Edit VM, Edit/New Template and Edit Instance Type
+  // device toggles)
+  'vm.edit.devices.loading': 'デバイスの状態を読み込んでいます',
+  'vm.edit.devices.error.title': 'VMのデバイスを読み取れませんでした',
+  'vm.edit.devices.error.body':
+    'シリアルコンソール、サウンドカード、VirtIO-SCSI、乱数ジェネレーター、TPMは無効のままとなり、保存しても変更されません。',
+  'vmBase.devices.error.title': 'デバイスの状態を読み取れませんでした',
+  'vmBase.devices.error.body':
+    'シリアルコンソール、サウンドカード、VirtIO-SCSI は無効のままで、保存しても変更されません。',
 }

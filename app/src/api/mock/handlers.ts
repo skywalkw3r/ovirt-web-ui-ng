@@ -13,6 +13,7 @@ import {
 import type { HostAction } from '../resources/hosts'
 import type { VmAction } from '../resources/vms'
 import { extraRoutes, type MockRoute } from './routes'
+import { mockUserIdFor } from './routes/user-options'
 
 const LATENCY_MS = 300
 // Shorter than the 10s VM poll on purpose: refetches see the transitional
@@ -105,6 +106,9 @@ interface MockVm {
   // The pool this VM belongs to (VmPoolService has no vms subcollection, so the
   // pool VMs tab filters the global /vms feed on vm_pool.id).
   vm_pool?: { id?: string; name?: string }
+  // Edit VM — Foreman/Satellite: the bound external host provider (bare
+  // { id } link; an empty object on PUT clears it, see updateVm)
+  external_host_provider?: { id?: string }
   delete_protected?: boolean | string
   high_availability?: { enabled?: boolean | string; priority?: number | string }
   time_zone?: { name?: string; utc_offset?: string }
@@ -215,6 +219,8 @@ interface MockDiskAttachment {
     lun_storage?: MockLunStorage
     // bare links, id only — ?follow=disk embeds the domain refs without names
     storage_domains?: { storage_domain?: { id?: string }[] }
+    // bare quota link (id only), as the flat /disks list serializes it
+    quota?: { id?: string }
   }
 }
 
@@ -236,6 +242,16 @@ interface MockEvent {
   time?: number | string
   vm?: { id?: string; name?: string }
   host?: { id?: string; name?: string }
+  // the other entity links api-model's Event carries; the scoped Events tabs
+  // search on their names (lib/scopedEvents)
+  template?: { id?: string; name?: string }
+  cluster?: { id?: string; name?: string }
+  data_center?: { id?: string; name?: string }
+  storage_domain?: { id?: string; name?: string }
+  // Mock-only: REST's Event has no quota link (the engine joins audit_log on
+  // quota_id server-side for the quota= search), so the fixture carries the
+  // name the mock search matches against.
+  quota?: { id?: string; name?: string }
 }
 
 interface MockJob {
@@ -362,6 +378,8 @@ interface MockNetwork {
   // provider-supplied (external/OVN) networks only — a bare { id } link, the
   // NetworksPage Provider column joins the name client-side
   external_provider?: { id?: string }
+  // bare QoS link (id only) — the grid's QoS Name column joins the name
+  qos?: { id?: string }
 }
 
 // The enriched body GET /networks/{id} returns — scalars mix string/number
@@ -434,6 +452,9 @@ interface MockTemplate {
   name: string
   description?: string
   os?: { type?: string }
+  // chipset/firmware: a VM created from the template takes it (the New VM
+  // wizard's TPM gate reads it off the list)
+  bios?: { type?: string }
 }
 
 // The enriched body GET /templates/{id} returns — scalars mix string/number
@@ -491,6 +512,9 @@ interface MockTemplateDetail {
   multi_queues_enabled?: boolean | string
   virtio_scsi_multi_queues_enabled?: boolean | string
   virtio_scsi_multi_queues?: number | string
+  // Device flags (with virtio_scsi above): served on all_content reads only
+  // (see allContentView, and templateDetailView for the single-template
+  // read's sound card inversion).
   soundcard_enabled?: boolean | string
   console?: { enabled?: boolean | string }
   sso?: { methods?: { method?: { id?: string }[] } }
@@ -515,20 +539,32 @@ interface MockVnicProfile {
   failover?: { id?: string }
 }
 
-// Instance types share the VM hardware surface but the modal edits a lean subset
-// (memory, memory_policy, cpu.topology, high_availability). Scalars are typed
-// number|string / boolean|string so the fixtures can deliberately mix wire forms
-// and exercise InstanceTypeSchema's coercion (house rule).
+// Instance types carry the part of VmBase the engine maps for them (see
+// INSTANCE_TYPE_REST_KEYS). Scalars are typed number|string / boolean|string so
+// the fixtures can deliberately mix wire forms and exercise InstanceTypeSchema's
+// coercion (house rule).
 interface MockInstanceType {
   id: string
   name: string
   description?: string
   memory?: number | string
-  memory_policy?: { guaranteed?: number | string; max?: number | string }
+  memory_policy?: {
+    guaranteed?: number | string
+    max?: number | string
+    ballooning?: boolean | string
+  }
   cpu?: {
     topology?: { sockets?: number | string; cores?: number | string; threads?: number | string }
   }
   high_availability?: { enabled?: boolean | string; priority?: number | string }
+  display?: { type?: string; monitors?: number | string; smartcard_enabled?: boolean | string }
+  usb?: { enabled?: boolean | string }
+  soundcard_enabled?: boolean | string
+  console?: { enabled?: boolean | string }
+  io?: { threads?: number | string }
+  virtio_scsi?: { enabled?: boolean | string }
+  custom_cpu_model?: string
+  custom_emulated_machine?: string
 }
 
 interface MockNetworkFilter {
@@ -789,8 +825,10 @@ interface MockCluster {
   id: string
   name: string
   description?: string
-  cpu?: { type?: string }
+  cpu?: { type?: string; architecture?: string }
   version?: { major?: number | string; minor?: number | string }
+  // default chipset/firmware (the TPM gate resolves cluster_default with it)
+  bios_type?: string
   // virt-only clusters answer 404 for the glustervolumes subcollection
   gluster_service?: boolean
   // bare { id } link on flat list reads, like the live engine (the Hosts &
@@ -1203,6 +1241,9 @@ const initialVms = (): MockVm[] => [
     statistics: {
       statistic: [
         { id: 'stat-elapsed', name: 'elapsed.time', values: { value: [{ datum: 367_920 }] } },
+        // live load gauges the VMs grid's CPU / Network columns read
+        { id: 'stat-cpu', name: 'cpu.current.total', values: { value: [{ datum: 23.5 }] } },
+        { id: 'stat-net', name: 'network.current.total', values: { value: [{ datum: '4.25' }] } },
       ],
     },
     origin: 'ovirt',
@@ -1251,6 +1292,8 @@ const initialVms = (): MockVm[] => [
     virtio_scsi_multi_queues: '4',
     // Edit VM — HA: VM lease on the data domain (also feeds sd-01 Leases tab)
     lease: { storage_domain: { id: 'sd-01' } },
+    // Edit VM — Foreman/Satellite: bound to the mock Foreman provider
+    external_host_provider: { id: 'ehp-01' },
     high_availability: { enabled: 'true', priority: '50' },
     time_zone: { name: 'Etc/GMT', utc_offset: '+00:00' },
     custom_properties: {
@@ -1291,6 +1334,9 @@ const initialVms = (): MockVm[] => [
     statistics: {
       statistic: [
         { id: 'stat-elapsed', name: 'elapsed.time', values: { value: [{ datum: '15724800' }] } },
+        // live load gauges the VMs grid's CPU / Network columns read
+        { id: 'stat-cpu', name: 'cpu.current.total', values: { value: [{ datum: '61.8' }] } },
+        { id: 'stat-net', name: 'network.current.total', values: { value: [{ datum: 12 }] } },
       ],
     },
   },
@@ -1310,6 +1356,9 @@ const initialVms = (): MockVm[] => [
     statistics: {
       statistic: [
         { id: 'stat-elapsed', name: 'elapsed.time', values: { value: [{ datum: '7380' }] } },
+        // live load gauges the VMs grid's CPU / Network columns read
+        { id: 'stat-cpu', name: 'cpu.current.total', values: { value: [{ datum: 8 }] } },
+        { id: 'stat-net', name: 'network.current.total', values: { value: [{ datum: '0.5' }] } },
       ],
     },
   },
@@ -1360,6 +1409,9 @@ const initialVms = (): MockVm[] => [
     memory: 8 * GiB,
     os: { type: 'windows_2022' },
     cluster: { id: 'cluster-01' },
+    // UEFI with secure boot (the cluster default is SeaBIOS): the one fixture
+    // that carries a TPM device (initialTpmDevices), which needs UEFI on x86
+    bios: { type: 'q35_secure_boot' },
   },
   {
     id: 'vm-07',
@@ -1560,7 +1612,9 @@ const initialDisks = (): Map<string, MockDiskAttachment[]> =>
           `${500 * GiB}`,
           `${318 * GiB}`,
           { bootable: 'false', active: 'true' },
-          { description: 'PostgreSQL data volume' },
+          // bare quota link, as on the live flat list — the Disks grid's Quota
+          // column resolves the name against the DC quota list
+          { description: 'PostgreSQL data volume', quota: { id: 'quota-01' } },
         ),
       ],
     ],
@@ -1689,7 +1743,7 @@ const minutesAgo = (m: number) => Date.now() - m * 60_000
 // rows past the newest-100 window that the Events page's server-side paging
 // (search `page N` windows) is exercisable in dev:mock and tests out of the
 // box — no env knob needed (contrast VITE_MOCK_SCALE, which gates the VM
-// tail). 137 + the 15 handcrafted = 152 total, so 50-row windows walk
+// tail). 137 + the 18 handcrafted = 155 total, so 50-row windows walk
 // full/full/full/short and the short last page proves the "no more pages"
 // edge. Deterministic on purpose — no Math.random — mirroring scaleVm.
 const BACKLOG_EVENT_COUNT = 137
@@ -1754,6 +1808,8 @@ const initialEvents = (): MockEvent[] => [
     severity: 'warning',
     description: 'Storage domain data has 12% free space remaining.',
     time: minutesAgo(48),
+    storage_domain: { id: 'sd-01', name: 'data' },
+    data_center: { id: 'dc-01', name: 'Default' },
   },
   {
     id: 'ev-05',
@@ -1818,6 +1874,7 @@ const initialEvents = (): MockEvent[] => [
     description: 'Available memory of host node-02 is under the defined threshold (91% used).',
     time: minutesAgo(8),
     host: { id: 'host-02', name: 'node-02' },
+    cluster: { id: 'cluster-01', name: 'Default' },
   },
   {
     id: 'ev-14',
@@ -1825,6 +1882,41 @@ const initialEvents = (): MockEvent[] => [
     severity: 'alert',
     description: 'Data center Default compatibility version upgrade check found 1 issue.',
     time: minutesAgo(5),
+    data_center: { id: 'dc-01', name: 'Default' },
+  },
+  // Template and quota stories for the scoped Events tabs (template, cluster,
+  // data center, storage domain, quota). Kept inside the curated window (newer
+  // than the 61+ minute backlog) so the tabs open on them.
+  {
+    id: 'ev-16',
+    code: 49,
+    severity: 'normal',
+    description: 'Creation of Template centos-stream-9 from VM centos9-golden has been completed.',
+    time: minutesAgo(52),
+    template: { id: 'tpl-01', name: 'centos-stream-9' },
+    cluster: { id: 'cluster-01', name: 'Default' },
+    data_center: { id: 'dc-01', name: 'Default' },
+    storage_domain: { id: 'sd-01', name: 'data' },
+  },
+  {
+    id: 'ev-17',
+    code: '2023',
+    severity: 'normal',
+    description:
+      'Disk centos9_root of template centos-stream-9 was copied to domain hosted_storage.',
+    time: `${minutesAgo(25)}`,
+    template: { id: 'tpl-01', name: 'centos-stream-9' },
+    data_center: { id: 'dc-01', name: 'Default' },
+    storage_domain: { id: 'sd-02', name: 'hosted_storage' },
+  },
+  {
+    id: 'ev-18',
+    code: 10000,
+    severity: 'warning',
+    description: 'Quota dev-quota storage limit exceeded the warning threshold (85% used).',
+    time: minutesAgo(15),
+    data_center: { id: 'dc-01', name: 'Default' },
+    quota: { id: 'quota-02', name: 'dev-quota' },
   },
   {
     id: 'ev-15',
@@ -2481,6 +2573,9 @@ const networks: MockNetwork[] = [
     status: 'operational',
     vlan: { id: 100 },
     data_center: { id: 'dc-01' },
+    // bare QoS link, as the live flat list serializes it (matches the detail
+    // record) — the grid's QoS Name column resolves it against dc-01's /qoss
+    qos: { id: 'qos-hostnet-01' },
   },
   {
     id: 'net-03',
@@ -2529,9 +2624,10 @@ const networkDetails: Record<string, MockNetworkDetail> = {
     profile_required: 'true',
     vdsm_name: 'vm-prod',
     usages: { usage: ['vm'] },
-    // network-level QoS binding — resolved against the DC's /qoss list; net-01/03
-    // carry none, exercising both the set and unset paths
-    qos: { id: 'qos-01' },
+    // network-level QoS binding (a host network QoS) — resolved against the
+    // DC's /qoss list; net-01/03 carry none, exercising both the set and unset
+    // paths
+    qos: { id: 'qos-hostnet-01' },
   },
   'net-03': {
     id: 'net-03',
@@ -2650,27 +2746,46 @@ const initialInstanceTypes = (): MockInstanceType[] => [
     name: 'Small',
     description: '1 vCPU, 1 GiB',
     memory: '1073741824',
-    memory_policy: { guaranteed: '1073741824' },
+    memory_policy: { guaranteed: '1073741824', ballooning: 'true' },
     cpu: { topology: { sockets: 1, cores: 1, threads: 1 } },
     high_availability: { enabled: 'false', priority: 1 },
+    display: { type: 'spice', monitors: '1', smartcard_enabled: 'false' },
+    usb: { enabled: 'false' },
+    soundcard_enabled: 'false',
+    console: { enabled: 'false' },
+    io: { threads: '0' },
+    virtio_scsi: { enabled: 'false' },
   },
   {
     id: 'instance-type-medium',
     name: 'Medium',
     description: '2 vCPU, 2 GiB',
     memory: 2147483648,
-    memory_policy: { guaranteed: 1073741824, max: 4294967296 },
+    memory_policy: { guaranteed: 1073741824, max: 4294967296, ballooning: true },
     cpu: { topology: { sockets: 2, cores: 1, threads: 1 } },
     high_availability: { enabled: false, priority: 1 },
+    display: { type: 'vnc', monitors: 1, smartcard_enabled: false },
+    usb: { enabled: true },
+    soundcard_enabled: true,
+    console: { enabled: true },
+    io: { threads: 1 },
+    virtio_scsi: { enabled: true },
   },
   {
     id: 'instance-type-large',
     name: 'Large',
     description: '4 vCPU, 4 GiB',
     memory: 4294967296,
-    memory_policy: { guaranteed: '2147483648' },
+    memory_policy: { guaranteed: '2147483648', ballooning: false },
     cpu: { topology: { sockets: '2', cores: 2, threads: 1 } },
     high_availability: { enabled: 'true', priority: 50 },
+    display: { type: 'spice', monitors: 2, smartcard_enabled: 'true' },
+    usb: { enabled: false },
+    soundcard_enabled: false,
+    console: { enabled: false },
+    io: { threads: 2 },
+    virtio_scsi: { enabled: 'true' },
+    custom_cpu_model: 'Skylake-Server',
   },
 ]
 
@@ -3283,18 +3398,24 @@ const diskPermissions: Record<string, MockHostPermission[]> = {
 interface MockOperatingSystem {
   name: string
   description?: string
+  // api-model TpmSupport (4.5.2+), from the engine's osinfo devices.tpm value
+  tpm_support?: string
 }
 
+// tpm_support mirrors osinfo-defaults.properties: `other` (and other_linux,
+// which derives from it) is unsupported, RHEL 7+ and Windows 8+ are supported,
+// Windows 11 requires a TPM.
 const operatingSystems: MockOperatingSystem[] = [
-  { name: 'rhel_8x64', description: 'Red Hat Enterprise Linux 8.x x64' },
-  { name: 'rhel_9x64', description: 'Red Hat Enterprise Linux 9.x x64' },
-  { name: 'other_linux', description: 'Other Linux' },
-  { name: 'windows_2022', description: 'Windows Server 2022' },
-  { name: 'other', description: 'Other OS' },
+  { name: 'rhel_8x64', description: 'Red Hat Enterprise Linux 8.x x64', tpm_support: 'supported' },
+  { name: 'rhel_9x64', description: 'Red Hat Enterprise Linux 9.x x64', tpm_support: 'supported' },
+  { name: 'other_linux', description: 'Other Linux', tpm_support: 'unsupported' },
+  { name: 'windows_2022', description: 'Windows Server 2022', tpm_support: 'supported' },
+  { name: 'windows_11', description: 'Windows 11', tpm_support: 'required' },
+  { name: 'other', description: 'Other OS', tpm_support: 'unsupported' },
   // Live engines list the generic entries once PER ARCHITECTURE with the same
   // name — these repeats exercise listOperatingSystems' dedupe-by-name.
-  { name: 'other', description: 'Other OS' },
-  { name: 'other_linux', description: 'Other Linux' },
+  { name: 'other', description: 'Other OS', tpm_support: 'unsupported' },
+  { name: 'other_linux', description: 'Other Linux', tpm_support: 'unsupported' },
 ]
 
 const templates: MockTemplate[] = [
@@ -3310,6 +3431,8 @@ const templates: MockTemplate[] = [
     name: 'win2022-base',
     description: 'Windows Server 2022 sysprepped base',
     os: { type: 'windows_2022' },
+    // UEFI with secure boot: it carries a TPM device (initialTpmDevices)
+    bios: { type: 'q35_secure_boot' },
   },
 ]
 
@@ -3370,6 +3493,8 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     cpu: { architecture: 'x86_64', topology: { sockets: '2', cores: 2, threads: '1' } },
     bios: { type: 'q35_ovmf', boot_menu: { enabled: true } },
     display: { type: 'vnc', monitors: 1, copy_paste_enabled: 'false' },
+    // string boolean exercises coercion; all_content reads only
+    soundcard_enabled: 'true',
     high_availability: { enabled: 'true', priority: 50 },
   },
   'tpl-02': {
@@ -3386,6 +3511,7 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     stateless: 'false',
     type: 'desktop',
     cpu: { architecture: 'x86_64', topology: { sockets: 1, cores: '4', threads: 1 } },
+    bios: { type: 'q35_secure_boot', boot_menu: { enabled: 'false' } },
     // VmBase depth for the template dialog's shared sections (Resource
     // Allocation, Console, High Availability, Custom Properties, Icon); string
     // and number forms mixed so the schema coercion runs.
@@ -3406,8 +3532,9 @@ const templateDetails: Record<string, MockTemplateDetail> = {
 
 // Template subcollections keyed by template id. NICs share the flat NicSchema,
 // disk attachments the DiskAttachmentSchema (both mix string/number scalars to
-// exercise coercion). Only tpl-00 carries entries; the other templates return
-// empty lists / a 404-tolerant permissions collection to exercise those states.
+// exercise coercion). Only tpl-00 carries entries (plus tpl-01's disks, for the
+// Storage tab); the other templates return empty lists / a 404-tolerant
+// permissions collection to exercise those states.
 // Template NICs (GET/POST/PUT/DELETE /templates/{id}/nics). The NICs tab authors
 // them, so a `let` binding restored by resetMockVms; new NIC ids reuse nicSeq.
 const initialTemplateNics = (): Record<string, MockNic[]> => ({
@@ -3433,6 +3560,43 @@ const templateDiskAttachments: Record<string, MockDiskAttachment[]> = {
         actual_size: 2 * GiB,
         status: 'ok',
         format: 'cow',
+        storage_domains: { storage_domain: [{ id: 'sd-01' }] },
+      },
+    },
+  ],
+  // tpl-01 feeds the template Storage tab: centos9_root is copied to two
+  // domains (it lists under both), centos9_data sits on one.
+  'tpl-01': [
+    {
+      id: 'tpl-01-da-1',
+      bootable: true,
+      interface: 'virtio_scsi',
+      active: 'true',
+      disk: {
+        id: 'tpl-01-disk-1',
+        name: 'centos9_root',
+        provisioned_size: 20 * GiB,
+        actual_size: `${3 * GiB}`,
+        status: 'ok',
+        format: 'cow',
+        storage_type: 'image',
+        storage_domains: { storage_domain: [{ id: 'sd-01' }, { id: 'sd-02' }] },
+      },
+    },
+    {
+      id: 'tpl-01-da-2',
+      bootable: 'false',
+      interface: 'virtio',
+      active: true,
+      disk: {
+        id: 'tpl-01-disk-2',
+        name: 'centos9_data',
+        provisioned_size: `${50 * GiB}`,
+        actual_size: GiB,
+        status: 'ok',
+        format: 'raw',
+        storage_type: 'image',
+        storage_domains: { storage_domain: [{ id: 'sd-01' }] },
       },
     },
   ],
@@ -3457,8 +3621,10 @@ export const clusters: MockCluster[] = [
     id: 'cluster-01',
     name: 'Default',
     description: 'The default server cluster',
-    cpu: { type: 'Secure Intel Cascadelake Server Family' },
+    cpu: { type: 'Secure Intel Cascadelake Server Family', architecture: 'x86_64' },
     version: { major: 4, minor: 7 },
+    // the default chipset/firmware rides the list too (the TPM gate reads it)
+    bios_type: 'q35_sea_bios',
     gluster_service: false,
     data_center: { id: 'dc-01' },
   },
@@ -3466,9 +3632,10 @@ export const clusters: MockCluster[] = [
     id: 'cluster-02',
     name: 'lab-nested',
     description: 'Nested-virtualization lab cluster',
-    cpu: { type: 'Secure Intel Cascadelake Server Family' },
+    cpu: { type: 'Secure Intel Cascadelake Server Family', architecture: 'x86_64' },
     // string version parts exercise z.coerce.number()
     version: { major: '4', minor: '7' },
+    bios_type: 'q35_ovmf',
     gluster_service: true,
     data_center: { id: 'dc-01' },
   },
@@ -3900,6 +4067,25 @@ const initialGroups = (): MockGroup[] => [
 // multi-row read. The internal built-ins have no memberships, so their ids are
 // absent and the read serves the engine's omitted-key empty-list quirk.
 const userGroupMemberships: Record<string, MockGroup[]> = {
+  // The built-in admin (the default mock session) gets two memberships so the
+  // Add Permission dialog's "My groups" has rows. These are DIRECTORY-shaped
+  // (encoded directory ids, like the live GetAuthzGroupsByUserId read):
+  // dev-team is already in the engine DB (group-01, matched by name + domain),
+  // platform-team is not, so granting to it materializes it via POST /groups.
+  'user-01': [
+    {
+      id: 'dir-group-dev',
+      name: 'dev-team',
+      namespace: 'dc=ldap,dc=corp',
+      domain: { id: 'ldap.corp-authz', name: 'ldap.corp' },
+    },
+    {
+      id: 'dir-group-platform',
+      name: 'platform-team',
+      namespace: 'dc=ldap,dc=corp',
+      domain: { id: 'ldap.corp-authz', name: 'ldap.corp' },
+    },
+  ],
   'user-04': [
     {
       id: 'group-01',
@@ -6142,6 +6328,15 @@ export function setMockUsername(name: string): void {
   mockUsername = name
 }
 
+// The api root's authenticated_user.id for a mock identity. A principal with an
+// engine DB row gets that row's id (the live engine links the session's DbUser),
+// so per-user reads such as the Add Permission dialog's My groups
+// (GET /users/{id}/groups) resolve. Anyone else gets an id derived from the
+// username, so each identity still has its own /users/{id}/options profile.
+export function mockAuthenticatedUserId(username: string): string {
+  return users.find((u) => u.user_name === username)?.id ?? mockUserIdFor(username)
+}
+
 // Test hook — restores pristine fixtures between test cases.
 // Data centers and clusters are exported const bindings other modules import
 // by reference, so their reset restores the module-load snapshot in place.
@@ -6174,6 +6369,7 @@ export function resetMockVms(): void {
   restoreInPlace(iconCatalog, pristineIconCatalog)
   uploadedIconSeq = 0
   vms = allInitialVms()
+  tpmDevices = initialTpmDevices()
   snapshots = initialSnapshots()
   disks = initialDisks()
   nics = initialNics()
@@ -6295,6 +6491,115 @@ const ACTIONS: Record<
   cancelmigration: { allowed: canCancelMigration, final: 'up' },
 }
 
+// The VMs and templates that carry a TPM device (the engine keeps it in the
+// device table, not on the entity). vm-06 is Windows on UEFI with secure boot;
+// tpl-02 is the Windows template the New VM wizard seeds its toggle from.
+const initialTpmDevices = (): Set<string> => new Set(['vm-06', 'tpl-02'])
+let tpmDevices = initialTpmDevices()
+
+// The engine fills console, virtio_scsi, soundcard_enabled, rng_device and
+// tpm_enabled only on an all_content read: doPopulate (BackendVmDeviceHelper
+// for a VM) sets them from the device table, and the mappers never map them
+// from the entity (ovirt-engine 4.5.6). The fixtures keep the devices on the
+// entity, so a plain read strips them: the reads the app polls never carry
+// them, which keeps a client that seeds from a plain read honest.
+const ALL_CONTENT_DEVICE_KEYS = ['console', 'virtio_scsi', 'soundcard_enabled', 'rng_device']
+
+function isAllContentRead(query: URLSearchParams | undefined): boolean {
+  return query?.get('all_content') === 'true'
+}
+
+type MockDeviceCarrier = {
+  id: string
+  console?: { enabled?: boolean | string }
+  virtio_scsi?: { enabled?: boolean | string }
+  soundcard_enabled?: boolean | string
+}
+
+// The entity as a read returns it. On an all_content read doPopulate always
+// sets console, virtio_scsi and soundcard_enabled (false when there is no
+// device), rng_device only when there is one, and tpm_enabled.
+function allContentView<T extends MockDeviceCarrier>(
+  entity: T,
+  query: URLSearchParams | undefined,
+): T {
+  if (!isAllContentRead(query)) {
+    const plain: Record<string, unknown> = { ...entity }
+    for (const key of ALL_CONTENT_DEVICE_KEYS) delete plain[key]
+    return plain as T
+  }
+  return {
+    ...entity,
+    console: { ...entity.console, enabled: entity.console?.enabled ?? false },
+    virtio_scsi: { ...entity.virtio_scsi, enabled: entity.virtio_scsi?.enabled ?? false },
+    soundcard_enabled: entity.soundcard_enabled ?? false,
+    tpm_enabled: tpmDevices.has(entity.id),
+  }
+}
+
+// GET /templates/{id}?all_content=true. BackendTemplateResource.doPopulate
+// sets soundcard_enabled from getSoundDevicesForEntity(...).isEmpty() without
+// the negation the VM, instance type and template collection resources have,
+// so this one read reports the opposite of the device (4.5.6 and master
+// sources). Modeled, so a client that seeds a sound card from it is caught;
+// the collection read (GET /templates?all_content=true) is right.
+function templateDetailView(
+  detail: MockTemplateDetail,
+  query: URLSearchParams | undefined,
+): MockTemplateDetail {
+  const view = allContentView(detail, query)
+  if (!isAllContentRead(query)) return view
+  const hasSound = detail.soundcard_enabled === true || detail.soundcard_enabled === 'true'
+  return { ...view, soundcard_enabled: !hasSound }
+}
+
+// A template's device flags, kept on its detail fixture, for the list read
+// (whose flat entries do not carry them).
+function templateDevices(
+  id: string,
+): Pick<MockTemplateDetail, 'console' | 'virtio_scsi' | 'soundcard_enabled'> {
+  const detail = templateDetails[id]
+  return {
+    console: detail?.console,
+    virtio_scsi: detail?.virtio_scsi,
+    soundcard_enabled: detail?.soundcard_enabled,
+  }
+}
+
+// VmDeviceUtils.isTpmDeviceSupported, reduced to what the fixtures model (all
+// x86_64, level 4.7): the guest OS must allow a TPM and the firmware, the
+// VM's own or its cluster's default, must be UEFI.
+function vmSupportsTpm(vm: MockVm): boolean {
+  const os = operatingSystems.find((entry) => entry.name === vm.os?.type)
+  if (os?.tpm_support === 'unsupported') return false
+  const cluster = clusters.find((c) => c.id === vm.cluster?.id || c.name === vm.cluster?.name)
+  const own = vm.bios?.type
+  const firmware = own !== undefined && own !== 'cluster_default' ? own : cluster?.bios_type
+  return firmware === 'q35_ovmf' || firmware === 'q35_secure_boot'
+}
+
+function osRequiresTpm(vm: MockVm): boolean {
+  return operatingSystems.find((entry) => entry.name === vm.os?.type)?.tpm_support === 'required'
+}
+
+function tpmRequired(action: string): ApiError {
+  // AppErrors TPM_DEVICE_REQUIRED_BY_OS
+  return new ApiError(
+    409,
+    'Operation Failed',
+    `Cannot ${action} VM. TPM device is required by the guest OS.`,
+  )
+}
+
+function tpmNotSupported(action: string): ApiError {
+  // AppErrors TPM_DEVICE_REQUESTED_ON_NOT_SUPPORTED_PLATFORM
+  return new ApiError(
+    409,
+    'Operation Failed',
+    `Cannot ${action} VM. TPM device is not supported on 'x86_64' architecture, or for the guest OS, or UEFI firmware is not enabled, or insufficient compatibility level (4.6 required by default).`,
+  )
+}
+
 function requireVm(id: string): MockVm {
   const vm = vms.find((v) => v.id === id)
   if (!vm) throw new ApiError(404, 'Not Found', `no VM with id ${id}`)
@@ -6344,6 +6649,7 @@ function addVm(body: unknown): unknown {
     cluster?: { id?: string; name?: string }
     memory?: number
     snapshots?: { snapshot?: { id?: string }[] }
+    tpm_enabled?: boolean | string
   }
   if (!spec.name) {
     throw new ApiError(400, 'Incomplete parameters', 'Vm [name] required for add')
@@ -6362,7 +6668,20 @@ function addVm(body: unknown): unknown {
     memory: spec.memory,
     os: template?.os,
     cluster: spec.cluster,
+    // the new VM takes the template's chipset/firmware
+    bios: template?.bios,
   }
+  // TPM: an explicit tpm_enabled wins, else the new VM inherits the
+  // template's device (BackendVmsResource.add). Either way the engine refuses
+  // a TPM the VM cannot hold, and no TPM for a guest OS that requires one
+  // (AddVmCommand validation).
+  const wantsTpm =
+    spec.tpm_enabled !== undefined
+      ? spec.tpm_enabled === true || spec.tpm_enabled === 'true'
+      : template !== undefined && tpmDevices.has(template.id)
+  if (wantsTpm && !vmSupportsTpm(vm)) throw tpmNotSupported('add')
+  if (!wantsTpm && osRequiresTpm(vm)) throw tpmRequired('add')
+  if (wantsTpm) tpmDevices.add(vm.id)
   vms.push(vm)
   // Seed the per-VM collections so the detail routes work for new VMs too.
   snapshots.set(vm.id, [activeSnapshot(vm.id)])
@@ -6388,6 +6707,7 @@ function removeVm(id: string): unknown {
     )
   }
   vms = vms.filter((v) => v.id !== id)
+  tpmDevices.delete(id)
   snapshots.delete(id)
   disks.delete(id)
   nics.delete(id)
@@ -6414,11 +6734,52 @@ function updateVm(id: string, body: unknown, query?: URLSearchParams): unknown {
     delete vm.rng_device
     delete patch.rng_device
   }
+  // tpm_enabled is not stored on the entity: it adds or removes the TPM device
+  // (and with it the VM's TPM data). UpdateVmCommand.validate reads an absent
+  // tpm_enabled as "the device the VM has", so it refuses a TPM the edited VM
+  // cannot hold even when the body never mentions one (an edit that switches
+  // a TPM VM away from UEFI must send tpm_enabled false), and refuses no TPM
+  // for a guest OS that requires one. A set value then adds or removes the
+  // device (VmDeviceUtils.updateTpmDevice).
+  const tpmEnabled = (patch as { tpm_enabled?: boolean | string }).tpm_enabled
+  delete (patch as { tpm_enabled?: unknown }).tpm_enabled
+  const wantsTpm =
+    tpmEnabled !== undefined ? tpmEnabled === true || tpmEnabled === 'true' : tpmDevices.has(id)
+  // The edit body's bios block merges into the VM's (the Edit VM payload
+  // sends boot_menu alone when the chipset is unchanged), and a bios type of
+  // cluster_default leaves the firmware as it is (the api maps it to an unset
+  // bios type, which UpdateVmCommand keeps).
+  if (patch.bios !== undefined) {
+    const type = patch.bios.type === 'cluster_default' ? vm.bios?.type : patch.bios.type
+    patch.bios = { ...vm.bios, ...patch.bios, type: type ?? vm.bios?.type }
+    if (patch.bios.type === undefined) delete patch.bios.type
+  }
+  const edited = { ...vm, ...patch }
+  if (wantsTpm && !vmSupportsTpm(edited)) throw tpmNotSupported('edit')
+  if (!wantsTpm && osRequiresTpm(edited)) throw tpmRequired('edit')
+  // external_host_provider: VmMapper sets providerId from the element's id, so
+  // an element without one ({}) unbinds the VM; UpdateVmCommand rejects an id
+  // that names no provider (ACTION_TYPE_FAILED_PROVIDER_DOESNT_EXIST).
+  if (patch.external_host_provider !== undefined) {
+    const providerId = patch.external_host_provider.id
+    if (providerId === undefined || providerId === '') {
+      delete vm.external_host_provider
+      delete patch.external_host_provider
+    } else if (!externalHostProviders.some((provider) => provider.id === providerId)) {
+      throw new ApiError(409, 'Operation Failed', '[Cannot edit VM. Provider does not exist.]')
+    } else {
+      patch.external_host_provider = { id: providerId }
+    }
+  }
   // The engine applies each cpu element only when it is set (VmBaseMapper isSet
   // guards), so a PUT carrying cpu.topology alone keeps the stored cpu_tune and
   // architecture: merge one level instead of replacing the whole block.
   if (patch.cpu !== undefined && vm.cpu !== undefined) {
     patch.cpu = { ...vm.cpu, ...patch.cpu }
+  }
+  if (tpmEnabled !== undefined) {
+    if (wantsTpm) tpmDevices.add(id)
+    else tpmDevices.delete(id)
   }
   Object.assign(vm, patch)
   if (query?.get('next_run') === 'true') {
@@ -7572,6 +7933,9 @@ function addHost(body: unknown, query: URLSearchParams): unknown {
     cluster?: { id?: string; name?: string }
     ssh?: { port?: number | string; authentication_method?: string }
     root_password?: string
+    // Install-time knob: accepted and not stored, as on the live engine, whose
+    // HostMapper never maps it back onto the read model
+    override_iptables?: boolean | string
     power_management?: {
       enabled?: boolean | string
       kdump_detection?: boolean | string
@@ -7754,7 +8118,16 @@ const TEMPLATE_INHERITED_VM_KEYS = [
 
 // Keys of a POST /templates body that are request parameters, not template
 // fields the mock should store.
-const TEMPLATE_CREATE_PARAMETER_KEYS = ['vm', 'version', 'name', 'description', 'comment']
+// tpm_enabled is one too: it decides whether the source VM's TPM device is
+// copied (addTemplate), never a stored field.
+const TEMPLATE_CREATE_PARAMETER_KEYS = [
+  'vm',
+  'version',
+  'name',
+  'description',
+  'comment',
+  'tpm_enabled',
+]
 
 // DELETE /templates/{id} — webadmin-style remove. The Blank system template
 // (id 00000000-0000-0000-0000-000000000000 on a live engine, tpl-00 in these
@@ -7858,8 +8231,22 @@ function addTemplate(body: unknown): unknown {
     ),
   )
   applyVmBaseBody(detail as unknown as Record<string, unknown>, overrides)
-  templates.push({ id, name: detail.name, description: detail.description, os: detail.os })
+  templates.push({
+    id,
+    name: detail.name,
+    description: detail.description,
+    os: detail.os,
+    bios: detail.bios,
+  })
   templateDetails[id] = detail
+  // AddVmTemplateCommand copies the source VM's devices; an unset
+  // tpm_enabled keeps its TPM device (and the TPM data with it)
+  const tpmSpec = (body as { tpm_enabled?: boolean | string } | undefined)?.tpm_enabled
+  const copyTpm =
+    tpmSpec !== undefined
+      ? tpmSpec === true || tpmSpec === 'true'
+      : sourceVm !== undefined && tpmDevices.has(sourceVm.id)
+  if (copyTpm) tpmDevices.add(id)
   setTimeout(() => {
     detail.status = 'ok'
   }, TRANSITION_MS)
@@ -8490,15 +8877,32 @@ function attachDataCenterStorageDomain(dcId: string, body: unknown): unknown {
   if (spec.id === undefined || !summary) {
     throw new ApiError(404, 'Not Found', `no storage domain with id ${spec.id}`)
   }
+  // The first data domain attached to a pool becomes its master, and the pool
+  // leaves Uninitialized for Up (AttachStorageDomainToPool on an empty pool).
+  const firstData =
+    summary.type === 'data' &&
+    !storageDomains.some(
+      (sd) =>
+        sd.type === 'data' &&
+        String(sd.master) === 'true' &&
+        (sd.data_centers?.data_center ?? []).some((dc) => dc.id === dcId),
+    )
   summary.status = 'active'
   delete summary.external_status
   // mirror the inlined DC onto the flat row too (the list now follows it)
   summary.data_centers = { data_center: [{ id: dataCenter.id, name: dataCenter.name }] }
+  if (firstData) summary.master = true
   const detail = storageDomainDetails[spec.id]
   if (detail) {
     detail.status = 'active'
     delete detail.external_status
     detail.data_centers = { data_center: [{ id: dataCenter.id, name: dataCenter.name }] }
+    if (firstData) detail.master = true
+  }
+  if (firstData && dataCenter.status === 'uninitialized') {
+    dataCenter.status = 'up'
+    const dcDetail = dataCenterDetails[dcId]
+    if (dcDetail) dcDetail.status = 'up'
   }
   return { id: spec.id }
 }
@@ -9235,13 +9639,57 @@ function validateInstanceTypeMemory(entity: MockInstanceType): void {
   }
 }
 
+// The instance-type body keys the engine applies. InstanceTypeMapper maps an
+// instance type through VmBaseMapper.mapCommonModelToEntity only, and the
+// resource adds the device-backed flags; every other VmBase key (time_zone,
+// sso, custom_properties, cpu_profile, ...) is silently ignored. usb is applied
+// on update only: BackendInstanceTypesResource.add never reads it. display is
+// narrowed to the subkeys the engine reads for an instance type.
+const INSTANCE_TYPE_REST_KEYS = [
+  'name',
+  'description',
+  'memory',
+  'memory_policy',
+  'cpu',
+  'high_availability',
+  'display',
+  'usb',
+  'soundcard_enabled',
+  'console',
+  'io',
+  'virtio_scsi',
+  'custom_cpu_model',
+  'custom_emulated_machine',
+]
+const INSTANCE_TYPE_DISPLAY_KEYS = ['type', 'monitors', 'smartcard_enabled']
+
+function instanceTypeBody(body: unknown, mode: 'add' | 'update'): Record<string, unknown> {
+  const spec = (body ?? {}) as Record<string, unknown>
+  const kept: Record<string, unknown> = {}
+  for (const key of INSTANCE_TYPE_REST_KEYS) {
+    if (spec[key] === undefined || (mode === 'add' && key === 'usb')) continue
+    kept[key] = spec[key]
+  }
+  if (kept.display !== undefined) {
+    const display = kept.display as Record<string, unknown>
+    kept.display = Object.fromEntries(
+      INSTANCE_TYPE_DISPLAY_KEYS.filter((key) => display[key] !== undefined).map((key) => [
+        key,
+        display[key],
+      ]),
+    )
+  }
+  return kept
+}
+
 // POST /instancetypes — webadmin-style create. Only `name` is mandatory (the
 // engine defaults memory/CPU); a duplicate name 409s. Assigns a deterministic id
 // from the current count (no Date/Math.random, so tests stay deterministic) and
-// returns the created instance type so GET /instancetypes sees it. Mirrors
-// addCluster.
+// returns the created instance type so GET /instancetypes sees it. The device
+// flags read back false unless the body set them, and USB reads back off: the
+// add path ignores it, as the engine's does. Mirrors addCluster.
 function addInstanceType(body: unknown): unknown {
-  const spec = (body ?? {}) as MockInstanceType
+  const spec = instanceTypeBody(body, 'add') as Partial<MockInstanceType>
   if (!spec.name) {
     throw new ApiError(400, 'Incomplete parameters', 'InstanceType [name] required for add')
   }
@@ -9249,30 +9697,35 @@ function addInstanceType(body: unknown): unknown {
     throw new ApiError(409, 'Operation Failed', `InstanceType name ${spec.name} is already in use`)
   }
   const created: MockInstanceType = {
+    usb: { enabled: false },
+    soundcard_enabled: false,
+    console: { enabled: false },
+    virtio_scsi: { enabled: false },
+    ...spec,
     id: `instance-type-new-${instanceTypes.length}`,
     name: spec.name,
-    description: spec.description,
-    memory: spec.memory,
-    memory_policy: spec.memory_policy,
-    cpu: spec.cpu,
-    high_availability: spec.high_availability,
   }
   validateInstanceTypeMemory(created)
   instanceTypes.push(created)
   return created
 }
 
-// PUT /instancetypes/{id} — webadmin-style edit. Shallow-merges the request body
-// onto the matching fixture and returns the merged instance type. There is no
-// create-only/immutable key to strip (unlike a cluster's data center). Unknown
-// id 404s. Mirrors updateCluster. The merged entity is validated against the
-// engine's max>=memory rule (against a throwaway copy) so a bad edit 400s
-// without corrupting the stored fixture.
+// PUT /instancetypes/{id} — webadmin-style edit. Merges the keys the engine
+// applies onto the matching fixture the engine's way (mergeEntity: nested
+// blocks key by key, so a body carrying only memory_policy.ballooning keeps the
+// max) and returns the merged instance type. There is no create-only/immutable
+// key to strip (unlike a cluster's data center). Unknown id 404s. The merged
+// entity is validated against the engine's max>=memory rule on a throwaway copy
+// so a bad edit 400s without corrupting the stored fixture.
 function updateInstanceTypeMock(id: string, body: unknown): unknown {
   const instanceType = requireInstanceType(id)
-  const patch = (body ?? {}) as Partial<MockInstanceType>
-  validateInstanceTypeMemory({ ...instanceType, ...patch })
-  Object.assign(instanceType, patch)
+  const patch = instanceTypeBody(body, 'update')
+  const merged = mergeEntity(
+    structuredClone(instanceType) as unknown as Record<string, unknown>,
+    patch,
+  )
+  validateInstanceTypeMemory(merged as unknown as MockInstanceType)
+  mergeEntity(instanceType as unknown as Record<string, unknown>, patch)
   return instanceType
 }
 
@@ -10447,8 +10900,16 @@ function dataCenterStorageDomains(dcId: string): unknown {
     throw new ApiError(404, 'Not Found', `no data center with id ${dcId}`)
   }
   // Only attached domains (those reporting "status", not the unattached iso
-  // domain that reports only external_status) belong to a data center.
-  return { storage_domain: storageDomains.filter((sd) => sd.status !== undefined) }
+  // domain that reports only external_status) belong to a data center — and
+  // only to the one their data_centers link names, so a freshly created data
+  // center starts with no storage (the Guide Me steps key off this).
+  return {
+    storage_domain: storageDomains.filter(
+      (sd) =>
+        sd.status !== undefined &&
+        (sd.data_centers?.data_center ?? []).some((dc) => dc.id === dcId),
+    ),
+  }
 }
 
 // GET /datacenters/{id}/networks — the networks defined in a data center;
@@ -10460,13 +10921,13 @@ function dataCenterNetworks(dcId: string): unknown {
   return { network: networks.filter((net) => net.data_center?.id === dcId) }
 }
 
-// GET /datacenters/{id}/clusters — the clusters that belong to a data center.
-// The mock lab's clusters all live under dc-01, so both are returned there.
+// GET /datacenters/{id}/clusters — the clusters that belong to a data center,
+// by their data_center back-link (the seeded clusters all live under dc-01).
 function dataCenterClusters(dcId: string): unknown {
   if (!dataCenters.some((dc) => dc.id === dcId)) {
     throw new ApiError(404, 'Not Found', `no data center with id ${dcId}`)
   }
-  return { cluster: clusters }
+  return { cluster: clusters.filter((cluster) => cluster.data_center?.id === dcId) }
 }
 
 // GET /datacenters/{id}/qoss — an optional subcollection: a data center without
@@ -10605,7 +11066,38 @@ function dataCenterPermissionsHandler(dcId: string): unknown {
 // GET /clusters/{id}/glustervolumes — a virt-only cluster has no gluster
 // subcollection at all: the engine answers 404, not an empty list
 // (listGlusterVolumes tolerates it).
-function clusterGlusterVolumes(clusterId: string): unknown {
+// follow=statistics inlines VolumeStatisticalQuery's three capacity gauges
+// (the Volumes grid's Space Used column) from glusterVolumeCapacity; a volume
+// with no stored capacity answers an empty wrapper, as the engine does.
+// Byte counts are strings on purpose to exercise z.coerce.number().
+const glusterVolumeCapacity: Record<string, { total: number; used: number }> = {
+  'gvol-01': { total: 300 * GiB, used: 120 * GiB },
+}
+
+function withGlusterVolumeStatistics(volume: MockGlusterVolume): unknown {
+  const capacity = glusterVolumeCapacity[volume.id]
+  if (!capacity) return { ...volume, statistics: {} }
+  const gauge = (name: string, datum: number) => ({
+    id: `${volume.id}-stat-${name}`,
+    name,
+    kind: 'gauge',
+    type: 'integer',
+    unit: 'bytes',
+    values: { value: [{ datum: String(datum) }] },
+  })
+  return {
+    ...volume,
+    statistics: {
+      statistic: [
+        gauge('memory.total.size', capacity.total),
+        gauge('memory.free.size', capacity.total - capacity.used),
+        gauge('memory.used.size', capacity.used),
+      ],
+    },
+  }
+}
+
+function clusterGlusterVolumes(clusterId: string, followStatistics = false): unknown {
   const cluster = clusters.find((c) => c.id === clusterId)
   if (!cluster) throw new ApiError(404, 'Not Found', `no cluster with id ${clusterId}`)
   if (!cluster.gluster_service) {
@@ -10615,7 +11107,8 @@ function clusterGlusterVolumes(clusterId: string): unknown {
       `Gluster service is not enabled on cluster ${cluster.name}`,
     )
   }
-  return { gluster_volume: glusterVolumes.filter((volume) => volume.cluster?.id === clusterId) }
+  const volumes = glusterVolumes.filter((volume) => volume.cluster?.id === clusterId)
+  return { gluster_volume: followStatistics ? volumes.map(withGlusterVolumeStatistics) : volumes }
 }
 
 // Resolve a volume within a cluster, 404ing an unknown one exactly like the live
@@ -11445,8 +11938,10 @@ function searchVms(search: string | null): MockVm[] {
   return vms.filter((vm) => terms.every((term) => vmMatchesTerm(vm, term)))
 }
 
-// GET /events?search=... — the host detail Events tab emits host.name=<name>;
-// the Events page toolbar emits free text and severity=<x>. Free text matches
+// GET /events?search=... — the host detail Events tab emits host.name=<name>,
+// the other scoped Events tabs event_template= / cluster= / event_datacenter=
+// / event_storage= / quota=; the Events page toolbar emits free text and
+// severity=<x>. Free text matches
 // the description (case-insensitive substring — close enough to webadmin's
 // loose matching for the mock); unknown keyed terms broaden the result (same
 // posture as vmMatchesTerm) so the global feed is the fallback.
@@ -11462,6 +11957,18 @@ function eventMatchesTerm(event: MockEvent, term: string): boolean {
   }
   if (key === 'severity') {
     return event.severity?.toLowerCase() === value.toLowerCase()
+  }
+  // the scoped Events tabs' terms (lib/scopedEvents): exact, case-insensitive
+  // name matches on the event's entity links
+  const linked: Record<string, { name?: string } | undefined> = {
+    event_template: event.template,
+    cluster: event.cluster,
+    event_datacenter: event.data_center,
+    event_storage: event.storage_domain,
+    quota: event.quota,
+  }
+  if (key in linked) {
+    return linked[key]?.name?.toLowerCase() === value.toLowerCase()
   }
   return true
 }
@@ -11490,6 +11997,7 @@ function searchEvents(search: string | null): MockEvent[] {
 // result (same posture as vmMatchesTerm), and sortby/page tail clauses are
 // dropped like searchEvents does.
 interface MockSearchableEntity {
+  id?: string
   name?: string
   description?: string
   status?: string
@@ -11519,6 +12027,9 @@ function entityMatchesTerm(entity: MockSearchableEntity, term: string): boolean 
     }
     case 'status':
       return (entity.status ?? '').toLowerCase() === value.toLowerCase()
+    // the engine's hidden template id field (VmTemplateConditionFieldAutoCompleter)
+    case '_vmt_id':
+      return entity.id === value
     default:
       return true
   }
@@ -11632,6 +12143,18 @@ function addEntityPermission(collection: string, id: string, rawBody: unknown): 
     // neither or both — the engine's parameter completeness check wants
     // exactly one of user.id / group.id
     throw new ApiError(400, 'Bad Request', 'Permission entity requires user.id or group.id.')
+  }
+  // PERMISSION_ADD_FAILED_PERMISSION_ALREADY_EXISTS — the same role granted
+  // to the same principal on the same object is refused, which also gives the
+  // Add Permission dialog's partial-failure path something to hit.
+  const principalId = hasUser ? body.user?.id : body.group?.id
+  const existing = effectivePermissions(collection, id) ?? []
+  if (
+    existing.some(
+      (p) => p.role?.id === role.id && (hasUser ? p.user?.id : p.group?.id) === principalId,
+    )
+  ) {
+    throw new ApiError(409, 'Operation Failed', 'Cannot add Permission. Permission already exists.')
   }
   const created: MockHostPermission = {
     id: `perm-new-${++permissionSeq}`,
@@ -12104,9 +12627,15 @@ const routes: MockRoute[] = [
     pattern: /^$/,
     // authenticated_user feeds fetchCapabilityProfile's tier heuristic; the
     // live engine serializes it as a bare link, the mock inlines user_name.
+    // The id comes from mockAuthenticatedUserId: the DB row when the principal has one
+    // (Add Permission's My groups), else one derived from the username so each mock
+    // identity still has its own /users/{id}/options profile (routes/user-options.ts).
     handle: () => ({
       ...API_ROOT,
-      authenticated_user: { id: 'mock-user', user_name: mockUsername },
+      authenticated_user: {
+        id: mockAuthenticatedUserId(mockUsername),
+        user_name: mockUsername,
+      },
     }),
   },
   {
@@ -12146,7 +12675,8 @@ const routes: MockRoute[] = [
     pattern: /^\/vms$/,
     handle: (_params, _body, query) => {
       const follows = (query.get('follow') ?? '').split(',')
-      let vms: MockVm[] = searchVms(query.get('search'))
+      // the device flags ride all_content reads only (allContentView)
+      let vms: MockVm[] = searchVms(query.get('search')).map((vm) => allContentView(vm, query))
       // follow=disk_attachments inlines each VM's attachment rows (bare disk
       // { id } links suffice) — listDiskVms' modeled reverse-lookup rung reads
       // this; the engine omits the key for VMs with no disks. Decorated on the
@@ -12159,12 +12689,28 @@ const routes: MockRoute[] = [
             : vm
         })
       }
+      // follow=reported_devices inlines each VM's guest-agent devices (the VMs
+      // grid's IP Addresses column). The wrapper is present on every VM (the
+      // link always exists); its inner key is omitted when nothing is reported.
+      if (follows.includes('reported_devices')) {
+        vms = vms.map((vm) => {
+          const devices = reportedDevices.get(vm.id) ?? []
+          return {
+            ...vm,
+            reported_devices: devices.length > 0 ? { reported_device: devices } : {},
+          }
+        })
+      }
       return {
         vm: follows.includes('tags') ? vms.map((vm) => withFollowedTags(vm, tagAssignments)) : vms,
       }
     },
   },
-  { method: 'GET', pattern: /^\/vms\/([^/]+)$/, handle: ([id]) => requireVm(id) },
+  {
+    method: 'GET',
+    pattern: /^\/vms\/([^/]+)$/,
+    handle: ([id], _body, query) => allContentView(requireVm(id), query),
+  },
   {
     method: 'GET',
     pattern: /^\/vms\/([^/]+)\/snapshots$/,
@@ -12665,9 +13211,22 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     pattern: /^\/networks$/,
-    handle: (_params, _body, query) => ({
-      network: networks.filter((n) => searchMatches(n, query.get('search'))),
-    }),
+    handle: (_params, _body, query) => {
+      const list = networks.filter((n) => searchMatches(n, query.get('search')))
+      // follow=network_labels inlines each network's labels (the Networks
+      // grid's Label column). Unlike the bare subcollection read (which 404s
+      // for networks absent from the label record), a followed read always
+      // carries the wrapper, empty when the network has no labels.
+      if (!(query.get('follow') ?? '').split(',').includes('network_labels')) {
+        return { network: list }
+      }
+      return {
+        network: list.map((network) => {
+          const labels = networkLabels[network.id] ?? []
+          return { ...network, network_labels: labels.length > 0 ? { network_label: labels } : {} }
+        }),
+      }
+    },
   },
   { method: 'POST', pattern: /^\/networks$/, handle: (_params, body) => addNetwork(body) },
   {
@@ -12738,10 +13297,26 @@ const routes: MockRoute[] = [
     method: 'GET',
     pattern: /^\/templates$/,
     handle: (_params, _body, query) => {
-      const list = templates.filter((t) => searchMatches(t, query.get('search')))
-      const followsTags = (query.get('follow') ?? '').split(',').includes('tags')
+      const follows = (query.get('follow') ?? '').split(',')
+      // follow=disk_attachments inlines each template's attachment rows (the
+      // Disks grid's Attached To lookup); omitted for disk-less templates. An
+      // all_content list read also carries each template's devices
+      // (BackendTemplatesResource.doPopulate, which reports the sound card
+      // correctly, unlike the single-template read: see templateDetailView).
+      const list = templates
+        .filter((t) => searchMatches(t, query.get('search')))
+        .map((template) => {
+          const attachments = templateDiskAttachments[template.id] ?? []
+          const withDisks =
+            follows.includes('disk_attachments') && attachments.length > 0
+              ? { ...template, disk_attachments: { disk_attachment: attachments } }
+              : template
+          return isAllContentRead(query)
+            ? allContentView({ ...withDisks, ...templateDevices(template.id) }, query)
+            : withDisks
+        })
       return {
-        template: followsTags
+        template: follows.includes('tags')
           ? list.map((template) => withFollowedTags(template, templateTagAssignments))
           : list,
       }
@@ -12751,7 +13326,7 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     pattern: /^\/templates\/([^/]+)$/,
-    handle: ([id]) => requireTemplateDetail(id),
+    handle: ([id], _body, query) => templateDetailView(requireTemplateDetail(id), query),
   },
   {
     method: 'PUT',
@@ -12827,7 +13402,8 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     pattern: /^\/clusters\/([^/]+)\/glustervolumes$/,
-    handle: ([id]) => clusterGlusterVolumes(id),
+    handle: ([id], _body, query) =>
+      clusterGlusterVolumes(id, (query.get('follow') ?? '').split(',').includes('statistics')),
   },
   {
     method: 'POST',
@@ -13809,8 +14385,11 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     pattern: /^\/instancetypes$/,
+    // the device flags ride all_content reads only (allContentView)
     handle: (_params, _body, query) => ({
-      instance_type: instanceTypes.filter((it) => searchMatches(it, query.get('search'))),
+      instance_type: instanceTypes
+        .filter((it) => searchMatches(it, query.get('search')))
+        .map((it) => allContentView(it, query)),
     }),
   },
   {
@@ -13823,7 +14402,9 @@ const routes: MockRoute[] = [
   {
     method: 'GET',
     pattern: /^\/instancetypes\/([^/]+)$/,
-    handle: ([id]) => requireInstanceType(id),
+    // BackendInstanceTypeResource.doPopulate reports the devices right (unlike
+    // the single-template read)
+    handle: ([id], _body, query) => allContentView(requireInstanceType(id), query),
   },
   {
     method: 'PUT',

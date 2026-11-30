@@ -1064,6 +1064,41 @@ export const ptBR: LocaleCatalog = {
   'permissions.add.role.none': 'Nenhuma função atribuível está disponível neste engine.',
   'permissions.add.role.userGroup': 'Funções de usuário',
   'permissions.add.role.adminGroup': 'Funções administrativas',
+  // Add Permission picker depth (issue #31): multi-select, My groups,
+  // Everyone, and directory search.
+  'permissions.add.kind.myGroups': 'Meus grupos',
+  'permissions.add.kind.everyone': 'Todos',
+  'permissions.add.source.label': 'Pesquisar em',
+  'permissions.add.source.engine': 'Banco de dados do engine',
+  'permissions.add.source.directory': 'Diretório: {domain}',
+  'permissions.add.source.domainsLoading': 'Carregando diretórios',
+  'permissions.add.source.domainsError': 'Não foi possível carregar diretórios: {message}',
+  'permissions.add.source.directoryHint':
+    'Principais encontrados em um diretório que ainda não estão no engine são adicionados a ele quando a função é concedida.',
+  'permissions.add.empty.directory.users': 'Este diretório não retornou usuários.',
+  'permissions.add.empty.directory.groups': 'Este diretório não retornou grupos.',
+  'permissions.add.myGroups.loading': 'Carregando seus grupos',
+  'permissions.add.myGroups.error': 'Não foi possível carregar seus grupos: {message}',
+  'permissions.add.myGroups.empty.title': 'Nenhum grupo',
+  'permissions.add.myGroups.empty.body': 'Sua conta não é membro de nenhum grupo do diretório.',
+  'permissions.add.myGroups.table.ariaLabel': 'Meus grupos',
+  'permissions.add.everyone.body':
+    'A função é concedida ao grupo integrado Everyone, então todos os usuários a recebem neste {noun}.',
+  'permissions.add.selectMany.user': 'Selecione um ou mais usuários a quem conceder a função.',
+  'permissions.add.selectMany.group': 'Selecione um ou mais grupos aos quais conceder a função.',
+  'permissions.add.selected.count':
+    '{count, plural, one {# principal selecionado} other {# principais selecionados}}',
+  'permissions.add.selected.ariaLabel': 'Principais selecionados',
+  'permissions.add.selected.remove': 'Remover {name} da seleção',
+  'permissions.add.result.failed.title':
+    '{count, plural, one {Não foi possível conceder a função a # principal} other {Não foi possível conceder a função a # principais}}',
+  'permissions.add.result.failed.body':
+    'Os principais com falha continuam selecionados. Corrija a causa e tente novamente, ou remova-os da seleção.',
+  'permissions.add.result.failed.item': '{name}: {message}',
+  'permissions.add.submit.retry': 'Tentar novamente as falhas',
+  'permissions.add.toast.granted': '{role} concedida a {name}',
+  'permissions.add.toast.grantedMany':
+    '{role} concedida a {count, plural, one {# principal} other {# principais}}',
   'users.notPermitted': 'Usuários',
   'users.title': 'Usuários',
   'users.search.hint': 'usrname=jdoe* — ou texto simples',
@@ -1758,6 +1793,11 @@ export const ptBR: LocaleCatalog = {
     'Funciona com noVNC e a maioria dos visualizadores de desktop.',
   'settings.pref.console.spiceDescription': 'Experiência remota mais rica via virt-viewer.',
   'settings.pref.language': 'Idioma',
+  // Roaming note (components/UserMenu, settings/RoamingSettingsProvider)
+  'settings.pref.roaming.synced':
+    'Salvas no seu perfil de usuário do oVirt, por isso acompanham você em outros navegadores.',
+  'settings.pref.roaming.local':
+    'Salvas somente neste navegador; seu perfil de usuário do oVirt não está disponível para armazená-las.',
   'settings.refresh.seconds': '{count, plural, one {# segundo} other {# segundos}}',
   'settings.timeout.minutes': '{count, plural, one {# minuto} other {# minutos}}',
   'settings.timeout.hours': '{count, plural, one {# hora} other {# horas}}',
@@ -2293,24 +2333,9 @@ export const ptBR: LocaleCatalog = {
   'templateForm.stateless': 'Sem estado',
   'templateForm.deleteProtection': 'Proteção contra exclusão',
   'templateForm.aria.deleteProtection': 'Proteção contra exclusão',
-  'templateForm.section.system': 'Sistema',
-  'templateForm.memory': 'Tamanho da memória (MB)',
-  'templateForm.guaranteedMemory': 'Memória física garantida (MB)',
-  'templateForm.maxMemory': 'Memória máxima (MB)',
   'templateForm.sockets': 'Sockets virtuais',
   'templateForm.cores': 'Núcleos por socket virtual',
   'templateForm.threads': 'Threads por núcleo',
-  'templateForm.section.ha': 'Alta disponibilidade',
-  'templateForm.ha': 'Altamente disponível',
-  'templateForm.ha.priority': 'Prioridade',
-  'templateForm.aria.haPriority': 'Prioridade de alta disponibilidade',
-  'templateForm.ha.priorityHelp':
-    'Valores mais altos são reiniciados primeiro (o webadmin agrupa em Baixa 1, Média 50, Alta 100).',
-  'templateForm.section.console': 'Console',
-  'templateForm.monitors': 'Monitores',
-  'templateForm.usb': 'USB habilitado',
-  'templateForm.smartcard': 'Smartcard habilitado',
-  'templateForm.soundcard': 'Placa de som habilitada',
   'templateForm.memory.error.positive': 'O tamanho da memória deve ser maior que 0',
   'templateForm.memory.error.guaranteed':
     'A memória física garantida não pode exceder o tamanho da memória',
@@ -3358,6 +3383,9 @@ export const ptBR: LocaleCatalog = {
   'hostForm.field.rootPassword': 'Senha de root',
   'hostForm.field.sshPort': 'Porta SSH',
   'hostForm.field.sshUser': 'Usuário SSH',
+  'hostForm.firewall.configure': 'Configurar automaticamente o firewall do host',
+  'hostForm.firewall.configure.help':
+    'Permite que a instalação abra no firewall do host as portas de que o oVirt precisa, usando o tipo de firewall do cluster. Desative somente se você mesmo gerencia o firewall do host; nesse caso, as portas necessárias devem ser abertas manualmente.',
   'hostForm.hostedEngine.deploy': 'Implantar hosted engine',
   'hostForm.hostedEngine.deploy.help':
     'A instalação também implanta os componentes do self-hosted engine, para que este host possa executar a VM do engine junto com os hosts hosted-engine existentes. Deixe desativado para um host de virtualização comum.',
@@ -3484,12 +3512,7 @@ export const ptBR: LocaleCatalog = {
   'importStorage.domainId.label': 'ID do domínio de armazenamento',
   'instanceTypeForm.aria.description': 'Descrição do tipo de instância',
   'instanceTypeForm.aria.name': 'Nome do tipo de instância',
-  'instanceTypeForm.memory.error.guaranteed':
-    'A memória física garantida não pode exceder o tamanho da memória',
-  'instanceTypeForm.memory.error.max':
-    'A memória máxima não pode ser menor que o tamanho da memória',
-  'instanceTypeForm.memory.error.positive': 'O tamanho da memória deve ser maior que 0',
-  'instanceTypeForm.section.cpu': 'CPUs virtuais',
+  'instanceTypeForm.sections.ariaLabel': 'Seções do tipo de instância',
   'instanceTypeForm.title.edit': 'Editar tipo de instância — {name}',
   'instanceTypeForm.title.new': 'Novo tipo de instância',
   'instanceTypes.column.guaranteed': 'Memória garantida',
@@ -4920,4 +4943,163 @@ export const ptBR: LocaleCatalog = {
     'A reversão da configuração parcial foi interrompida: {error}',
   'host.configureLocalStorage.outcome.rerunHint':
     'Para concluir, coloque o host em manutenção, se necessário, e execute “Configurar armazenamento local” novamente; o data center local vazio será reutilizado.',
+  // Guide Me (data center and cluster next steps)
+  'guideMe.action': 'Guie-me',
+  'guideMe.title': 'Guie-me: {name}',
+  'guideMe.loading': 'Carregando as próximas etapas',
+  'guideMe.error.title': 'Não foi possível carregar as próximas etapas',
+  'guideMe.dataCenter.created': 'Data center criado.',
+  'guideMe.dataCenter.configured': 'O data center está totalmente configurado e pronto para uso.',
+  'guideMe.cluster.created': 'Cluster criado.',
+  'guideMe.cluster.configured': 'O cluster está totalmente configurado e pronto para uso.',
+  'guideMe.configured.title': 'Configuração concluída',
+  'guideMe.unconfigured': 'Ainda há entidades a configurar.',
+  'guideMe.section.required': 'Etapas obrigatórias',
+  'guideMe.section.optional': 'Etapas opcionais',
+  'guideMe.configureLater': 'Configurar depois',
+  'guideMe.step.configureCluster': 'Configurar cluster',
+  'guideMe.step.addAnotherCluster': 'Adicionar outro cluster',
+  'guideMe.step.configureHost': 'Configurar host',
+  'guideMe.step.addAnotherHost': 'Adicionar outro host',
+  'guideMe.step.configureStorage': 'Configurar armazenamento',
+  'guideMe.step.addMoreStorage': 'Adicionar mais armazenamento',
+  'guideMe.step.attachStorage': 'Anexar armazenamento',
+  'guideMe.step.attachMoreStorage': 'Anexar mais armazenamento',
+  'guideMe.step.configureIsoLibrary': 'Configurar biblioteca ISO',
+  'guideMe.step.attachIsoLibrary': 'Anexar biblioteca ISO',
+  'guideMe.step.addLocalStorage': 'Adicionar armazenamento local',
+  'guideMe.reason.noUpHost': 'O data center precisa de pelo menos um host ativo.',
+  'guideMe.reason.noCluster': 'Primeiro adicione um cluster ao data center.',
+  'guideMe.reason.noUnattachedData': 'Nenhum domínio de dados não anexado está disponível.',
+  'guideMe.reason.noActiveMaster':
+    'O data center precisa primeiro de um domínio de dados mestre ativo.',
+  'guideMe.reason.noIsoDomain': 'Nenhum domínio ISO está disponível para anexar.',
+  'guideMe.reason.localDcHasHost': 'Um data center local comporta apenas um host, e este já o tem.',
+  'guideMe.reason.dcInitialized': 'O data center já está inicializado.',
+  'guideMe.reason.clusterLocalHasHost':
+    'Este cluster pertence a um data center local que já tem seu único host.',
+  'guideMe.note.localStorage':
+    'Para configurar totalmente o data center, anexe e ative pelo menos um domínio de armazenamento local.',
+  'guideMe.note.clusterNoActions':
+    'Nenhuma ação está disponível para este cluster: ele não está anexado a um data center.',
+  // Configure aggregate entry point (pages/ConfigurePage.tsx): the webadmin
+  // Administration › Configure index linking to its five surfaces.
+  'nav.configure': 'Configurar',
+  'configure.title': 'Configurar',
+  'configure.intro':
+    'Definições de todo o motor compartilhadas por todos os data centers e clusters. Cada uma abre em sua própria página.',
+  'configure.loading': 'Carregando áreas de configuração',
+  'configure.notPermitted': 'a configuração do sistema',
+  'configure.list.ariaLabel': 'Áreas de configuração',
+  'configure.card.roles':
+    'Defina funções e as permissões que cada uma concede a usuários e administradores.',
+  'configure.card.systemPermissions': 'Atribua funções a usuários e grupos em todo o sistema.',
+  'configure.card.schedulingPolicies':
+    'Gerencie as regras de filtro, peso e balanceamento que os clusters usam para posicionar VMs.',
+  'configure.card.instanceTypes':
+    'Defina perfis de hardware reutilizáveis para novas máquinas virtuais.',
+  'configure.card.macPools': 'Gerencie os intervalos de endereços MAC atribuídos às NICs virtuais.',
+  // EDIT VM: Foreman/Satellite section (provider picker)
+  'vm.edit.section.foreman': 'Foreman/Satellite',
+  'vm.edit.foreman.provider': 'Provedor',
+  'vm.edit.foreman.none': 'Nenhum provedor',
+  'vm.edit.foreman.unknown': 'Provedor desconhecido ({id})',
+  'vm.edit.foreman.loading': 'Carregando provedores Foreman/Satellite',
+  'vm.edit.foreman.empty':
+    'Nenhum provedor Foreman/Satellite está registrado. Adicione um na página Fornecedores para vincular esta VM a ele.',
+  'vm.edit.foreman.help':
+    'O mecanismo obtém as errata desta VM do provedor Foreman/Satellite escolhido.',
+  // Template Storage tab + scoped Events tabs (issue #33) ----------------
+  'scopedEvents.loading': 'Carregando eventos',
+  'scopedEvents.error.title': 'Não foi possível carregar eventos',
+  'scopedEvents.empty.title': 'Nenhum evento',
+  'templateDetail.tab.storage': 'Armazenamento',
+  'templateDetail.tab.events': 'Eventos',
+  'templateEvents.empty.body':
+    'Os eventos do log de auditoria do engine para este modelo aparecerão aqui.',
+  'templateEvents.table.ariaLabel': 'Eventos deste modelo',
+  'templateStorage.empty.body': 'Nenhum disco deste modelo está em um domínio de armazenamento.',
+  'templateStorage.table.ariaLabel': 'Domínios de armazenamento com os discos deste modelo',
+  'templateStorage.column.used': 'Espaço usado',
+  'templateStorage.column.disks': 'Discos',
+  'templateStorage.expand.ariaLabel': 'Mostrar discos',
+  'templateStorage.disks.ariaLabel': 'Discos do modelo em {name}',
+  'clusterDetail.tab.events': 'Eventos',
+  'clusterEvents.empty.body':
+    'Os eventos do log de auditoria do engine para este cluster aparecerão aqui.',
+  'clusterEvents.table.ariaLabel': 'Eventos deste cluster',
+  'dcDetail.tab.events': 'Eventos',
+  'dcEvents.empty.body':
+    'Os eventos do log de auditoria do engine para este centro de dados aparecerão aqui.',
+  'dcEvents.table.ariaLabel': 'Eventos deste centro de dados',
+  'storageDetail.tab.events': 'Eventos',
+  'storageEvents.empty.body':
+    'Os eventos do log de auditoria do engine para este domínio de armazenamento aparecerão aqui.',
+  'storageEvents.table.ariaLabel': 'Eventos deste domínio de armazenamento',
+  'quotaDetail.tab.events': 'Eventos',
+  'quotaEvents.empty.body':
+    'Os eventos do log de auditoria do engine para esta cota aparecerão aqui.',
+  'quotaEvents.table.ariaLabel': 'Eventos desta cota',
+  // List-grid columns filled by a follow= or one shared read (issue #34)
+  'vms.column.cpu': 'CPU',
+  'vms.column.network': 'Rede',
+  'vms.column.ips': 'Endereços IP',
+  'disks.column.attachedTo': 'Anexado a',
+  'disks.column.quota': 'Cota',
+  'networks.column.qos': 'Nome da QoS',
+  'vnicProfiles.column.qos': 'Nome da QoS',
+  'vnicProfiles.column.networkFilter': 'Filtro de rede',
+  'pools.column.running': 'VMs em execução',
+  'volumes.column.spaceUsed': 'Espaço usado',
+  // UI extensions (docs/PLUGINS.md): sidebar group, plugin error state,
+  // plugin page states, About dialog plugin list ------------------------
+  'nav.group.extensions': 'Extensões',
+  'extensions.error.title': '{plugin} não pôde exibir este conteúdo',
+  'extensions.page.loading': 'Carregando a página da extensão',
+  'extensions.page.notFound.title': 'Página de extensão indisponível',
+  'extensions.page.notFound.body':
+    'Nenhuma extensão carregada fornece esta página. Ela pode ter sido removida da configuração da implantação, falhado ao carregar ou não estar disponível para sua conta.',
+  'extensions.page.notFound.back': 'Voltar para o painel de controle',
+  'about.extensions': 'Extensões',
+  'about.extensions.status.active': 'Carregada',
+  'about.extensions.status.loading': 'Carregando',
+  'about.extensions.status.skipped': 'Não carregada para este engine',
+  'about.extensions.status.failed': 'Falhou: {reason}',
+  // VM TPM device (Edit VM Resource Allocation, New VM wizard, General tab)
+  'vm.edit.resources.tpm': 'Dispositivo TPM habilitado',
+  'vm.edit.resources.tpm.loading': 'Carregando dispositivo TPM',
+  'vm.edit.resources.tpm.reason.version':
+    'Disponível a partir da versão de compatibilidade 4.5 do cluster',
+  'vm.edit.resources.tpm.reason.os': 'A versão do sistema operacional convidado não é compatível',
+  'vm.edit.resources.tpm.reason.architecture': 'Não compatível com esta arquitetura de CPU',
+  'vm.edit.resources.tpm.reason.uefi': 'Disponível apenas com firmware UEFI',
+  'vm.edit.resources.tpm.reason.required':
+    'O sistema operacional convidado exige um dispositivo TPM',
+  'vm.edit.resources.tpm.reason.requiredUefi':
+    'O sistema operacional convidado exige um dispositivo TPM, que só está disponível com firmware UEFI',
+  'vm.edit.resources.tpm.levelWarning':
+    'Na versão de compatibilidade de cluster 4.5, o mecanismo só habilita dispositivos TPM quando configurado para isso; por padrão, ele recusa o salvamento.',
+  'vm.edit.nextRun.tpmNote':
+    'A alteração do TPM entra em vigor na próxima inicialização da VM, mesmo com “Aplicar agora”.',
+  'vm.edit.resources.tpm.removalWarning':
+    'Salvar remove o dispositivo TPM e exclui seus dados TPM de forma irrecuperável.',
+  'vm.edit.resources.tpm.removeConfirm.title': 'Remover dados TPM da VM',
+  'vm.edit.resources.tpm.removeConfirm.body':
+    'O dispositivo TPM de {name} será removido e seus dados TPM atuais serão excluídos de forma irrecuperável. Para manter os dados, cancele e desfaça a alteração antes de salvar.',
+  'vm.edit.resources.tpm.removeConfirm.confirm': 'Remover dados TPM',
+  'fieldHelp.vm.tpm':
+    'Adiciona à VM um Trusted Platform Module (TPM) emulado. Os convidados o usam para selar chaves de criptografia de disco e para a inicialização medida, e alguns (Windows 11) o exigem. Em x86 é necessário firmware UEFI. Remover o dispositivo exclui os dados TPM armazenados.',
+  'vmGeneral.term.tpmEnabled': 'Dispositivo TPM habilitado',
+  'vm.create.tpm.templateError':
+    'Não foi possível carregar o dispositivo TPM do modelo: {message}. A menos que você altere a configuração aqui, a nova VM recebe o dispositivo TPM do modelo como está.',
+  'vm.create.tpm.review.inherited': 'Como no modelo',
+  // all_content device reads (Edit VM, Edit/New Template and Edit Instance Type
+  // device toggles)
+  'vm.edit.devices.loading': 'Carregando o estado dos dispositivos',
+  'vm.edit.devices.error.title': 'Não foi possível ler os dispositivos da VM',
+  'vm.edit.devices.error.body':
+    'Console serial, placa de som, VirtIO-SCSI, gerador aleatório e TPM ficam desabilitados, e salvar os mantém inalterados.',
+  'vmBase.devices.error.title': 'Não foi possível ler o estado dos dispositivos',
+  'vmBase.devices.error.body':
+    'Console serial, placa de som e VirtIO-SCSI permanecem desativados, e salvar os mantém inalterados.',
 }

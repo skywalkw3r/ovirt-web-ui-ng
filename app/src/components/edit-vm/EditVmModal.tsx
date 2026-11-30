@@ -1,5 +1,13 @@
 import { useCallback, useState } from 'react'
-import { Alert, Button, Modal, ModalBody, ModalFooter, ModalHeader } from '@patternfly/react-core'
+import {
+  Alert,
+  AlertActionLink,
+  Button,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from '@patternfly/react-core'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   applyVmNumaSteps,
@@ -13,12 +21,14 @@ import { useCapabilities } from '../../auth/capabilities'
 import { useClusters, useOperatingSystems } from '../../hooks/useCatalog'
 import { useHosts } from '../../hooks/useHosts'
 import { useUpdateVm } from '../../hooks/useUpdateVm'
+import { useVmAllContentDevices } from '../../hooks/useAllContent'
 import { usePlacementHostNumaNodes, useVmNumaNodes, vmNumaKeys } from '../../hooks/useVmNumaNodes'
 import { useApplyVmWatchdog, useVmWatchdogs } from '../../hooks/useVmWatchdogs'
 import { vmKeys } from '../../hooks/useVms'
 import type { MessageId } from '../../i18n/messages/en'
 import { useT } from '../../i18n/useT'
 import { useNotify } from '../../notifications/context'
+import { ConfirmModal } from '../ConfirmModal'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
 import { OptionsHelper } from '../forms/OptionsSelect'
 import { BootOptionsSection } from './BootOptionsSection'
@@ -26,12 +36,19 @@ import { ConsoleSection } from './ConsoleSection'
 import { cpuPinningDraftError, draftHasSpecificHost } from './cpuPinning'
 import { CustomPropertiesSection } from './CustomPropertiesSection'
 import {
+  allContentDraftFields,
   buildCdromChange,
   baselineAfterVmSave,
   baselineWithWatchdog,
   buildWatchdogChange,
   draftToPayload,
   editRequiresRestart,
+  editTpmGate,
+  effectiveTpmEnabled,
+  gatedTpmDraft,
+  tpmAvailability,
+  tpmLevelWarning,
+  tpmRemovalPending,
   vmIsRunning,
   vmMemoryError,
   vmNameError,
@@ -40,6 +57,7 @@ import {
   watchdogDraftFields,
   type EditVmDraft,
 } from './editVmDraft'
+import { ForemanSection } from './ForemanSection'
 import { GeneralSection } from './GeneralSection'
 import { HighAvailabilitySection } from './HighAvailabilitySection'
 import { HostSection } from './HostSection'
@@ -140,6 +158,24 @@ export function EditVmModal({
     setDraft((current) => ({ ...current, ...fields }))
   }
 
+  // Serial console, sound card, VirtIO-SCSI, RNG and TPM are not on the polled
+  // vm read either (the engine fills them on an all_content read only): fold
+  // the dedicated read into BOTH baseline and draft once it lands, the
+  // watchdog idiom above. A failed read leaves devicesLoaded false, which
+  // keeps those controls disabled and their keys out of the save. The seed
+  // waits out a fetch in flight: after a save the cached value is invalidated
+  // (it nests under the vm detail key) but still isSuccess, and seeding from
+  // it would show the old devices.
+  const devices = useVmAllContentDevices(vm.id)
+  const [devicesSeededId, setDevicesSeededId] = useState<string | null>(null)
+  if (devices.isSuccess && !devices.isFetching && devicesSeededId !== vm.id) {
+    setDevicesSeededId(vm.id)
+    const fields = allContentDraftFields(devices.data)
+    setBaseline((current) => ({ ...current, ...fields }))
+    setDraft((current) => ({ ...current, ...fields }))
+  }
+  const devicesFailed = devices.isError && !draft.devicesLoaded
+
   // The virtual NUMA nodes live in their own subcollection too: same seeding
   // idiom as the watchdog. Only the admin-only Host section edits them, so the
   // read is admin-gated (an unread topology is never part of a save).
@@ -222,6 +258,40 @@ export function EditVmModal({
   // The Resource Allocation CPU-profile select, for the VM's chosen cluster.
   const cpuProfiles = useCpuProfileOptions(draft.clusterId)
 
+  // The TPM gate for the draft as it stands: the picked cluster's level,
+  // default firmware and architecture, the picked chipset and the picked guest
+  // OS. The draft a save sends is the gated one (a required TPM rides as on, an
+  // unavailable one as off), and a save that would remove a TPM the VM has is
+  // confirmed first. The gate for the VM as loaded (baseline) lets editTpmGate
+  // spot a gate that disagrees with the engine.
+  const draftCluster = clusters.data?.find((cluster) => cluster.id === draft.clusterId)
+  const tpmGateFor = (d: EditVmDraft) => {
+    const cluster = clusters.data?.find((c) => c.id === d.clusterId)
+    return tpmAvailability({
+      clusterVersion: cluster?.version,
+      // the engine checks the cluster's architecture (the VM runs on it)
+      architecture: cluster?.cpu?.architecture ?? vm.cpu?.architecture,
+      // a PUT with cluster_default keeps the VM's current firmware
+      // (UpdateVmCommand: an unset bios type stays as it is)
+      biosType:
+        d.biosType === 'cluster_default' && baseline.biosType !== 'cluster_default'
+          ? baseline.biosType
+          : d.biosType,
+      clusterBiosType:
+        cluster?.bios_type ?? (d.clusterId === vm.cluster?.id ? vm.cluster?.bios_type : undefined),
+      osTpmSupport: operatingSystems.data?.find((os) => os.name === d.osType)?.tpm_support,
+    })
+  }
+  const tpmGate = editTpmGate(tpmGateFor(draft), tpmGateFor(baseline), baseline)
+  const tpmLevelNotice =
+    tpmLevelWarning(draftCluster?.version) &&
+    tpmGate.state !== 'unavailable' &&
+    effectiveTpmEnabled(draft.tpmEnabled, tpmGate) &&
+    !(baseline.devicesLoaded && baseline.tpmEnabled)
+  const saveDraft = gatedTpmDraft(draft, tpmGate)
+  const tpmRemoval = tpmRemovalPending(draft, baseline, tpmGate)
+  const [confirmingTpmRemoval, setConfirmingTpmRemoval] = useState(false)
+
   const update = useUpdateVm()
   const applyWatchdog = useApplyVmWatchdog()
   const queryClient = useQueryClient()
@@ -250,7 +320,7 @@ export function EditVmModal({
     // The vNUMA calls, split around the vm PUT (numaDraft.buildNumaPlan says
     // why). Down VMs only, see numaEditable.
     const numaPlan = numaEditable ? buildNumaPlan(draft, baseline) : undefined
-    const vmChanged = vmFieldsChanged(draft, baseline)
+    const vmChanged = vmFieldsChanged(saveDraft, baseline)
     // A save with nothing pending at all still PUTs, as it always has.
     const putVm =
       vmChanged ||
@@ -321,7 +391,7 @@ export function EditVmModal({
     // 3. The vm PUT (or the minimal next-run refresh).
     if (putVm) {
       try {
-        await update.mutateAsync({ vm, payload: draftToPayload(draft, baseline), nextRun })
+        await update.mutateAsync({ vm, payload: draftToPayload(saveDraft, baseline), nextRun })
       } catch (error) {
         // useUpdateVm toasts the fault; the modal (and an open Next-Run
         // dialog) stays up on the draft, as before. A watchdog that already
@@ -339,7 +409,7 @@ export function EditVmModal({
         }
         return
       }
-      saved = baselineAfterVmSave(draft, saved)
+      saved = baselineAfterVmSave(saveDraft, saved)
       anythingSaved = true
       setDraft((current) => ({ ...current, iconUploadData: '', iconUploadMediaType: '' }))
     } else if (refreshNextRun) {
@@ -407,16 +477,27 @@ export function EditVmModal({
     }
   }
 
-  const save = () => {
-    // A running VM with reboot-only changes detours through the Next-Run
-    // dialog; a down VM (or a hot-applicable edit) saves straight through —
-    // the simple path is unchanged. A retry after a partial failure compares
-    // against the re-baselined draft, so steps that landed do not ask again.
-    if (vmIsRunning(vm.status) && editRequiresRestart(draft, baseline)) {
+  // A running VM with reboot-only changes detours through the Next-Run
+  // dialog; a down VM (or a hot-applicable edit) saves straight through —
+  // the simple path is unchanged. A retry after a partial failure compares
+  // against the re-baselined draft, so steps that landed do not ask again.
+  const saveOrAskNextRun = () => {
+    if (vmIsRunning(vm.status) && editRequiresRestart(saveDraft, baseline)) {
       setConfirmingNextRun(true)
       return
     }
     void mutate(false)
+  }
+
+  const save = () => {
+    // Removing the TPM device deletes the VM's TPM data for good, so that
+    // save is confirmed first (webadmin's "Remove VM TPM data" dialog), ahead
+    // of the Next-Run question.
+    if (tpmRemoval) {
+      setConfirmingTpmRemoval(true)
+      return
+    }
+    saveOrAskNextRun()
   }
 
   // GeneralSection renders the matching inline error for the same validator.
@@ -429,12 +510,11 @@ export function EditVmModal({
   // never blocked by them.
   const pinningInvalid =
     isAdmin && (cpuPinningDraftError(draft) !== undefined || numaDraftError !== undefined)
-  const currentClusterData = clusters.data?.find((cluster) => cluster.id === draft.clusterId)
   // The cluster's CPU architecture backs the watchdog model list when the vm
   // read does not carry its own cpu.architecture.
-  const currentClusterArchitecture = currentClusterData?.cpu?.architecture
+  const currentClusterArchitecture = draftCluster?.cpu?.architecture
   // The VM's cluster over-commit % drives the guaranteed derivation in System.
-  const overcommitPercent = currentClusterData?.memory_policy?.over_commit?.percent
+  const overcommitPercent = draftCluster?.memory_policy?.over_commit?.percent
 
   return (
     <Modal
@@ -457,6 +537,23 @@ export function EditVmModal({
             {saveError.numaNodeCount === null && t('vm.edit.save.numaStateUnknown')}
             {typeof saveError.numaNodeCount === 'number' &&
               t('vm.edit.save.numaState', { count: saveError.numaNodeCount })}
+          </Alert>
+        )}
+        {devicesFailed && (
+          <Alert
+            variant="warning"
+            isInline
+            title={t('vm.edit.devices.error.title')}
+            data-testid="edit-vm-devices-error"
+            style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
+            actionLinks={
+              <AlertActionLink onClick={() => void devices.refetch()}>
+                {t('common.action.retry')}
+              </AlertActionLink>
+            }
+          >
+            {t('vm.edit.devices.error.body')}
+            {devices.error instanceof Error ? ` (${devices.error.message})` : ''}
           </Alert>
         )}
         <ModalVerticalTabs
@@ -509,17 +606,28 @@ export function EditVmModal({
               title: t('vm.edit.section.icon'),
               content: <IconSection draft={draft} onChange={patch} />,
             },
-            // DEFERRED — Foreman/Satellite host provider section. Webadmin's Edit
-            // VM "Foreman/Satellite" tab binds the VM to an external host
-            // provider (types/ExternalHostProvider) so errata + host-group
-            // provisioning flow through it. Deliberately not built this pass:
-            // it needs the externalhostproviders collection wired first, and
-            // the errata surface already covers the read side. Same
-            // documented-deferral pattern as RunOnceModal's cloud-init note.
+            // Foreman/Satellite: the external host provider the VM's errata
+            // come from. Provider reads are admin-only, so the tab is too
+            // (webadmin places it after Icon as well).
+            ...(isAdmin
+              ? [
+                  {
+                    key: 'foreman',
+                    title: t('vm.edit.section.foreman'),
+                    content: <ForemanSection draft={draft} set={set} />,
+                  },
+                ]
+              : []),
             {
               key: 'console',
               title: t('vm.edit.section.console'),
-              content: <ConsoleSection draft={draft} onChange={patch} />,
+              content: (
+                <ConsoleSection
+                  draft={draft}
+                  onChange={patch}
+                  allContent={{ loaded: draft.devicesLoaded, failed: devicesFailed }}
+                />
+              ),
             },
             // Host placement is engine-admin-only (GET /hosts requires an
             // admin session), mirroring webadmin where the Host tab is an
@@ -539,7 +647,7 @@ export function EditVmModal({
                         numaNodes={numaNodes}
                         hostNuma={hostNuma}
                         vmIsDown={vmIsDown}
-                        dedicatedSupported={clusterSupportsDedicated(currentClusterData?.version)}
+                        dedicatedSupported={clusterSupportsDedicated(draftCluster?.version)}
                         numaError={numaDraftError}
                       />
                     ),
@@ -570,6 +678,14 @@ export function EditVmModal({
                   draft={draft}
                   onChange={patch}
                   cpuProfiles={cpuProfiles}
+                  tpm={{
+                    draft,
+                    onChange: patch,
+                    availability: tpmGate,
+                    removalPending: tpmRemoval,
+                    levelWarning: tpmLevelNotice,
+                  }}
+                  allContent={{ loaded: draft.devicesLoaded, failed: devicesFailed }}
                 />
               ),
             },
@@ -581,7 +697,14 @@ export function EditVmModal({
             {
               key: 'rng',
               title: t('vm.edit.section.rng'),
-              content: <RngSection draft={draft} set={set} baselineEnabled={baseline.rngEnabled} />,
+              content: (
+                <RngSection
+                  draft={draft}
+                  set={set}
+                  baselineEnabled={baseline.rngEnabled}
+                  devicesFailed={devicesFailed}
+                />
+              ),
             },
             {
               key: 'custom-properties',
@@ -605,11 +728,26 @@ export function EditVmModal({
         </Button>
       </ModalFooter>
 
+      {/* Stacked on the edit modal like the Next-Run dialog below; confirming
+          falls through to the Next-Run question for a running VM. */}
+      <ConfirmModal
+        title={t('vm.edit.resources.tpm.removeConfirm.title')}
+        body={t('vm.edit.resources.tpm.removeConfirm.body', { name: vm.name })}
+        confirmLabel={t('vm.edit.resources.tpm.removeConfirm.confirm')}
+        isOpen={confirmingTpmRemoval}
+        onConfirm={() => {
+          setConfirmingTpmRemoval(false)
+          saveOrAskNextRun()
+        }}
+        onCancel={() => setConfirmingTpmRemoval(false)}
+      />
+
       {confirmingNextRun && (
         <NextRunDialog
           vmName={vm.name}
           isSaving={saving}
           watchdogChanged={buildWatchdogChange(draft, baseline) !== undefined}
+          tpmChanged={saveDraft.devicesLoaded && saveDraft.tpmEnabled !== baseline.tpmEnabled}
           onApplyLater={() => void mutate(true)}
           onApplyNow={() => void mutate(false)}
           onCancel={() => setConfirmingNextRun(false)}

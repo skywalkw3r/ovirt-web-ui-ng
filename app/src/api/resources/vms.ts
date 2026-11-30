@@ -47,6 +47,49 @@ export async function listVms(
   )
 }
 
+// The VMs grid's IP Addresses column. The REST Vm never carries the guest IPs
+// (VmMapper maps vm_dynamic's fqdn but not its ip), so they come from each VM's
+// reporteddevices subcollection (guest-agent NICs). follow=reported_devices
+// inlines that subcollection on ONE list read instead of a per-VM fan-out; it
+// is a modeled link (types/Vm.java `@Link ReportedDevice[] reportedDevices`)
+// present on every VM, so an agent-less VM answers an empty wrapper rather
+// than the absent-link 500. The engine still runs one guest-interface query
+// per VM server-side, so the hook only issues this read while the column is
+// shown and the install is small (see useVmReportedIps). Degrades like the
+// main list: a 5xx / 400 / timeout is a sticky denial and the column renders
+// em dashes ({}) with no bare re-read, since a bare list has no IPs to show.
+const VmReportedDevicesListSchema = z.looseObject({
+  vm: z
+    .array(
+      z.looseObject({
+        id: z.string(),
+        reported_devices: ReportedDeviceListSchema.optional(),
+      }),
+    )
+    .optional(),
+})
+
+export async function listVmsReportedDevices(
+  opts: { search?: string; signal?: AbortSignal } = {},
+): Promise<Record<string, ReportedDevice[]>> {
+  const params = [
+    opts.search !== undefined ? `search=${encodeURIComponent(opts.search)}` : undefined,
+    'follow=reported_devices',
+  ].filter((param) => param !== undefined)
+  return fetchWithFollowFallback(
+    'vms.list:reported_devices',
+    async () => {
+      const data = VmReportedDevicesListSchema.parse(
+        await request(`/vms?${params.join('&')}`, { signal: opts.signal }),
+      )
+      return Object.fromEntries(
+        (data.vm ?? []).map((vm) => [vm.id, vm.reported_devices?.reported_device ?? []]),
+      )
+    },
+    async () => ({}),
+  )
+}
+
 // follow=cluster,template,host inlines the linked entities (name, etc.); the
 // live engine otherwise returns them as bare { id, href } links, so the
 // General tab would show an em dash instead of the cluster/template/run-on
@@ -91,6 +134,42 @@ export async function getVm(id: string): Promise<Vm> {
     }
   }
   throw lastError
+}
+
+// The VM's device flags that the engine fills only when the read asks for all
+// content. BackendVmResource.doPopulate (through BackendVmDeviceHelper) is the
+// one place that sets console, virtio_scsi, soundcard_enabled, rng_device and
+// tpm_enabled on a VM: VmMapper and VmBaseMapper map none of them from the
+// entity, and AbstractBackendResource.populate runs doPopulate only for an
+// all_content read (ovirt-engine 4.5.6 sources). So the polled detail read never
+// carries them, and seeding the Edit VM toggles from it would show the VM's
+// serial console, VirtIO-SCSI controller, sound card and RNG as absent. The
+// all_content read also builds the VM's OVF, so it stays off the poll and is
+// fetched once where it is needed (the Edit VM modal, the General tab).
+export interface VmAllContentDevices {
+  serialConsoleEnabled: boolean
+  virtioScsiEnabled: boolean
+  soundcardEnabled: boolean
+  // Absent = no RNG device (the engine sets the key only when there is one).
+  rngDevice?: NonNullable<Vm['rng_device']>
+  // An engine older than 4.4.5 omits tpm_enabled, which reads as "no TPM".
+  tpmEnabled: boolean
+}
+
+export async function getVmAllContentDevices(id: string): Promise<VmAllContentDevices> {
+  const vm = VmSchema.parse(await request(`/vms/${encodeURIComponent(id)}?all_content=true`))
+  return {
+    serialConsoleEnabled: vm.console?.enabled ?? false,
+    virtioScsiEnabled: vm.virtio_scsi?.enabled ?? false,
+    soundcardEnabled: vm.soundcard_enabled ?? false,
+    rngDevice: vm.rng_device,
+    tpmEnabled: vm.tpm_enabled ?? false,
+  }
+}
+
+// Does the VM carry a TPM device? One field of the all_content read above.
+export async function getVmTpmEnabled(id: string): Promise<boolean> {
+  return (await getVmAllContentDevices(id)).tpmEnabled
 }
 
 // Installed guest packages the guest agent reports; empty (and often absent)
@@ -280,6 +359,9 @@ export interface NewVmSpec {
   // template's OS calls for. Both map to the VM's `initialization` block.
   cloudInit?: CloudInitSpec
   sysprep?: SysprepSpec
+  // TPM device. Omitted (undefined) lets the engine copy the template's device
+  // (BackendVmsResource: an unset tpm_enabled inherits the template's).
+  tpmEnabled?: boolean
 }
 
 // Turn the wire NIC rows into the api-model nic_configurations block (static
@@ -348,6 +430,7 @@ export async function createVm(spec: NewVmSpec): Promise<Vm> {
     cluster: { name: spec.clusterName },
     memory: spec.memoryBytes,
     initialization: buildCreateInitialization(spec),
+    tpm_enabled: spec.tpmEnabled,
   }
   return VmSchema.parse(await request('/vms', { method: 'POST', body }))
 }
@@ -375,13 +458,22 @@ export async function updateVm(
 
 const OperatingSystemListSchema = z.looseObject({
   operating_system: z
-    .array(z.looseObject({ name: z.string(), description: z.string().optional() }))
+    .array(
+      z.looseObject({
+        name: z.string(),
+        description: z.string().optional(),
+        tpm_support: z.string().optional(),
+      }),
+    )
     .optional(),
 })
 
 export interface OperatingSystemInfo {
   name: string
   description?: string
+  // api-model TpmSupport (4.5.2+): 'supported' | 'unsupported' | 'required'.
+  // Absent on older engines, which the TPM toggle treats as "supported".
+  tpm_support?: string
 }
 
 // The OS Type select's option source. Some engines answer 404 for the

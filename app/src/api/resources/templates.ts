@@ -56,6 +56,50 @@ export async function getTemplate(id: string): Promise<Template> {
   )
 }
 
+// Does the template carry a TPM device? Like the VM read, the engine fills
+// tpm_enabled only on an all_content read (BackendTemplateResource.doPopulate).
+// The New VM wizard seeds its TPM toggle from it: a VM created without an
+// explicit tpm_enabled inherits the template's device.
+export async function getTemplateTpmEnabled(id: string): Promise<boolean> {
+  const template = TemplateSchema.parse(
+    await request(`/templates/${encodeURIComponent(id)}?all_content=true`),
+  )
+  return template.tpm_enabled ?? false
+}
+
+// The template's device flags that the engine fills on an all_content read
+// only: serial console, VirtIO-SCSI and sound card (doPopulate; TemplateMapper
+// and VmBaseMapper map none of them). The single-template read cannot be
+// trusted for the sound card: BackendTemplateResource.doPopulate sets it from
+// `getSoundDevicesForEntity(...).isEmpty()`, without the negation that the VM,
+// instance type and template COLLECTION resources have, so GET
+// /templates/{id}?all_content=true reports the opposite of the device (seen in
+// the 4.5.6 and master sources; oVirt/ovirt-engine#1225). The collection's
+// doPopulate (BackendTemplatesResource) is right, so read the one template
+// through it, narrowed with the engine's hidden _vmt_id search field
+// (VmTemplateConditionFieldAutoCompleter). The Edit Template dialog seeds its
+// Console and Resource Allocation device switches from this.
+export interface TemplateAllContentDevices {
+  serialConsoleEnabled: boolean
+  virtioScsiEnabled: boolean
+  soundcardEnabled: boolean
+}
+
+export async function getTemplateAllContentDevices(id: string): Promise<TemplateAllContentDevices> {
+  const data = TemplateListSchema.parse(
+    await request(`/templates?search=${encodeURIComponent(`_vmt_id=${id}`)}&all_content=true`),
+  )
+  const template = (data.template ?? []).find((entry) => entry.id === id)
+  if (template === undefined) {
+    throw new ApiError(404, 'Not Found', `Template ${id} was not found`)
+  }
+  return {
+    serialConsoleEnabled: template.console?.enabled ?? false,
+    virtioScsiEnabled: template.virtio_scsi?.enabled ?? false,
+    soundcardEnabled: template.soundcard_enabled ?? false,
+  }
+}
+
 // Webadmin-style "Make Template": POST /templates with { name, description?,
 // vm: { id } } — the engine snapshots the (down) source VM's disks into a new
 // template. The body may also carry comment, cluster: { id },
