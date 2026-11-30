@@ -184,8 +184,10 @@ test('Label manager with the edit dialog open has no serious violations', async 
 test('VMs & Templates view has no serious accessibility violations', async ({ page }) => {
   await login(page, { path: '/vms-templates' })
   const rows = page.locator('table[aria-label="VMs and templates"] tbody tr')
-  // 10 fixture VMs (incl. the HostedEngine VM) + 3 non-Blank templates
-  await expect(rows).toHaveCount(13)
+  // 10 fixture VMs (incl. the HostedEngine VM) + the fixture templates (the
+  // two-version rocky-9 chain added for the pool template version picker
+  // took this from 13 to 15)
+  await expect(rows).toHaveCount(15)
 
   await expectNoSeriousViolations(page)
 })
