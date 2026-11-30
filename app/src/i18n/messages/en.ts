@@ -2837,6 +2837,12 @@ export const en = {
   'poolForm.template.loading': 'Loading the template configuration',
   'poolForm.template.error': 'The template configuration could not be loaded.',
   'poolForm.fromTemplate': 'Comes from the template. A pool cannot change it.',
+  'poolForm.numa.fromTemplate':
+    'Virtual NUMA nodes come from the template. A pool cannot change them.',
+  'poolForm.rng.removalLocked':
+    "The template's random generator device stays. A pool cannot remove it.",
+  'poolForm.initialRun.storedPassword':
+    'The template has a stored password. Leave this empty to keep it.',
   'poolForm.vmSettings.readOnly':
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
@@ -5203,6 +5209,8 @@ export const en = {
     'How many virtual NUMA nodes the guest sees. The vCPUs and memory are spread over them; pin a node to a host NUMA node to keep its memory local. Changed on a powered-off VM only.',
   'vm.edit.numa.title': 'Virtual NUMA',
   'vm.edit.numa.count': 'NUMA node count',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {No virtual NUMA nodes} one {# virtual NUMA node} other {# virtual NUMA nodes}}',
   'vm.edit.numa.loading': 'Loading virtual NUMA nodes',
   'vm.edit.numa.loadError': 'Could not load the virtual NUMA nodes; they are left unchanged',
   'vm.edit.numa.hint.running': 'The virtual NUMA nodes can only be changed while the VM is down.',

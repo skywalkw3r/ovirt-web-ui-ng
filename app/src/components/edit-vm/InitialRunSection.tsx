@@ -2,9 +2,12 @@ import {
   Button,
   Form,
   FormGroup,
+  FormHelperText,
   FormSection,
   Grid,
   GridItem,
+  HelperText,
+  HelperTextItem,
   Switch,
   TextArea,
   TextInput,
@@ -13,22 +16,44 @@ import { MinusCircleIcon, PlusCircleIcon } from '@patternfly/react-icons'
 import { FormattedMessage } from 'react-intl'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
-import { type EditVmDraft, type InitialRunNic, isWindowsOsType } from './editVmDraft'
+import {
+  fieldSetter,
+  type InitialRunFields,
+  type InitialRunNic,
+  type SectionChange,
+} from './vmBaseDraft'
 
-// Initial Run section of the Edit Virtual Machine modal: cloud-init for Linux
-// guests, sysprep for Windows OS types. Which set of fields renders is driven by
-// the VM's os.type (isWindowsOsType) — the same prefix convention the osinfo
-// catalog uses. Presentational only: every input is controlled from `draft` and
-// writes back through `set`; the modal owns the state and the save/omit logic.
+// Initial Run section, one of the shared VmBase sections (contract in
+// vmBaseDraft.ts): cloud-init for Linux guests, sysprep for Windows OS types.
+// Which set of fields renders is the form's context (`windows`, from the guest
+// OS: editVmDraft.isWindowsOsType). Presentational only: every input is
+// controlled from `draft` and writes back through `onChange`; the form owns
+// the state and the save/omit logic.
 export function InitialRunSection({
   draft,
-  set,
+  onChange,
+  windows,
+  passwordHelp,
+  idPrefix = 'edit-vm',
 }: {
-  draft: EditVmDraft
-  set: <K extends keyof EditVmDraft>(key: K, value: EditVmDraft[K]) => void
+  draft: InitialRunFields
+  onChange: SectionChange<InitialRunFields>
+  windows: boolean
+  // shown under the password fields (a pool: the template's stored password
+  // is kept while the field stays empty)
+  passwordHelp?: string
+  idPrefix?: string
 }) {
   const t = useT()
-  const windows = isWindowsOsType(draft.osType)
+  const set = fieldSetter(onChange)
+  const passwordHelpText =
+    passwordHelp !== undefined ? (
+      <FormHelperText>
+        <HelperText>
+          <HelperTextItem>{passwordHelp}</HelperTextItem>
+        </HelperText>
+      </FormHelperText>
+    ) : null
 
   const updateNic = (index: number, patch: Partial<InitialRunNic>) => {
     set(
@@ -53,7 +78,7 @@ export function InitialRunSection({
     <Form onSubmit={(event) => event.preventDefault()}>
       <FormGroup
         label={t('vm.edit.initialRun.enable')}
-        fieldId="edit-vm-initial-run-enabled"
+        fieldId={`${idPrefix}-initial-run-enabled`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.initialRun.enable')}
@@ -62,7 +87,7 @@ export function InitialRunSection({
         }
       >
         <Switch
-          id="edit-vm-initial-run-enabled"
+          id={`${idPrefix}-initial-run-enabled`}
           aria-label={t('vm.edit.initialRun.enable')}
           isChecked={draft.initialRunEnabled}
           onChange={(_event, checked) => set('initialRunEnabled', checked)}
@@ -77,7 +102,7 @@ export function InitialRunSection({
         >
           <FormGroup
             label={t('vm.edit.initialRun.sysprep.domain')}
-            fieldId="edit-vm-sysprep-domain"
+            fieldId={`${idPrefix}-sysprep-domain`}
             labelHelp={
               <FieldHelp
                 field={t('vm.edit.initialRun.sysprep.domain')}
@@ -86,15 +111,18 @@ export function InitialRunSection({
             }
           >
             <TextInput
-              id="edit-vm-sysprep-domain"
+              id={`${idPrefix}-sysprep-domain`}
               aria-label={t('vm.edit.initialRun.sysprep.domain')}
               value={draft.sysprepDomain}
               onChange={(_event, value) => set('sysprepDomain', value)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.timezone')} fieldId="edit-vm-sysprep-timezone">
+          <FormGroup
+            label={t('vm.edit.initialRun.timezone')}
+            fieldId={`${idPrefix}-sysprep-timezone`}
+          >
             <TextInput
-              id="edit-vm-sysprep-timezone"
+              id={`${idPrefix}-sysprep-timezone`}
               aria-label={t('vm.edit.initialRun.timezone')}
               placeholder={t('vm.edit.initialRun.timezone.placeholder')}
               value={draft.sysprepTimezone}
@@ -103,22 +131,23 @@ export function InitialRunSection({
           </FormGroup>
           <FormGroup
             label={t('vm.edit.initialRun.sysprep.adminPassword')}
-            fieldId="edit-vm-sysprep-password"
+            fieldId={`${idPrefix}-sysprep-password`}
           >
             <TextInput
-              id="edit-vm-sysprep-password"
+              id={`${idPrefix}-sysprep-password`}
               type="password"
               aria-label={t('vm.edit.initialRun.sysprep.adminPassword')}
               value={draft.sysprepAdminPassword}
               onChange={(_event, value) => set('sysprepAdminPassword', value)}
             />
+            {passwordHelpText}
           </FormGroup>
           <FormGroup
             label={t('vm.edit.initialRun.sysprep.customScript')}
-            fieldId="edit-vm-sysprep-script"
+            fieldId={`${idPrefix}-sysprep-script`}
           >
             <TextArea
-              id="edit-vm-sysprep-script"
+              id={`${idPrefix}-sysprep-script`}
               aria-label={t('vm.edit.initialRun.sysprep.customScript')}
               value={draft.sysprepCustomScript}
               onChange={(_event, value) => set('sysprepCustomScript', value)}
@@ -135,34 +164,35 @@ export function InitialRunSection({
           titleElement="h3"
           aria-label={t('vm.edit.initialRun.cloudInit.title')}
         >
-          <FormGroup label={t('vm.edit.initialRun.hostname')} fieldId="edit-vm-ci-hostname">
+          <FormGroup label={t('vm.edit.initialRun.hostname')} fieldId={`${idPrefix}-ci-hostname`}>
             <TextInput
-              id="edit-vm-ci-hostname"
+              id={`${idPrefix}-ci-hostname`}
               aria-label={t('vm.edit.initialRun.hostname')}
               value={draft.cloudInitHostname}
               onChange={(_event, value) => set('cloudInitHostname', value)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.userName')} fieldId="edit-vm-ci-username">
+          <FormGroup label={t('vm.edit.initialRun.userName')} fieldId={`${idPrefix}-ci-username`}>
             <TextInput
-              id="edit-vm-ci-username"
+              id={`${idPrefix}-ci-username`}
               aria-label={t('vm.edit.initialRun.userName')}
               value={draft.cloudInitUserName}
               onChange={(_event, value) => set('cloudInitUserName', value)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.password')} fieldId="edit-vm-ci-password">
+          <FormGroup label={t('vm.edit.initialRun.password')} fieldId={`${idPrefix}-ci-password`}>
             <TextInput
-              id="edit-vm-ci-password"
+              id={`${idPrefix}-ci-password`}
               type="password"
               aria-label={t('vm.edit.initialRun.password')}
               value={draft.cloudInitPassword}
               onChange={(_event, value) => set('cloudInitPassword', value)}
             />
+            {passwordHelpText}
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.sshKeys')} fieldId="edit-vm-ci-ssh-keys">
+          <FormGroup label={t('vm.edit.initialRun.sshKeys')} fieldId={`${idPrefix}-ci-ssh-keys`}>
             <TextArea
-              id="edit-vm-ci-ssh-keys"
+              id={`${idPrefix}-ci-ssh-keys`}
               aria-label={t('vm.edit.initialRun.sshKeys')}
               value={draft.cloudInitSshKeys}
               onChange={(_event, value) => set('cloudInitSshKeys', value)}
@@ -172,7 +202,7 @@ export function InitialRunSection({
           </FormGroup>
           <FormGroup
             label={t('vm.edit.initialRun.regenerateSsh')}
-            fieldId="edit-vm-ci-regenerate-ssh"
+            fieldId={`${idPrefix}-ci-regenerate-ssh`}
             labelHelp={
               <FieldHelp
                 field={t('vm.edit.initialRun.regenerateSsh')}
@@ -181,33 +211,39 @@ export function InitialRunSection({
             }
           >
             <Switch
-              id="edit-vm-ci-regenerate-ssh"
+              id={`${idPrefix}-ci-regenerate-ssh`}
               aria-label={t('vm.edit.initialRun.regenerateSsh')}
               isChecked={draft.cloudInitRegenerateSsh}
               onChange={(_event, checked) => set('cloudInitRegenerateSsh', checked)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.dnsServers')} fieldId="edit-vm-ci-dns-servers">
+          <FormGroup
+            label={t('vm.edit.initialRun.dnsServers')}
+            fieldId={`${idPrefix}-ci-dns-servers`}
+          >
             <TextInput
-              id="edit-vm-ci-dns-servers"
+              id={`${idPrefix}-ci-dns-servers`}
               aria-label={t('vm.edit.initialRun.dnsServers')}
               placeholder={t('vm.edit.initialRun.dnsServers.placeholder')}
               value={draft.cloudInitDnsServers}
               onChange={(_event, value) => set('cloudInitDnsServers', value)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.dnsSearch')} fieldId="edit-vm-ci-dns-search">
+          <FormGroup
+            label={t('vm.edit.initialRun.dnsSearch')}
+            fieldId={`${idPrefix}-ci-dns-search`}
+          >
             <TextInput
-              id="edit-vm-ci-dns-search"
+              id={`${idPrefix}-ci-dns-search`}
               aria-label={t('vm.edit.initialRun.dnsSearch')}
               placeholder={t('vm.edit.initialRun.dnsSearch.placeholder')}
               value={draft.cloudInitDnsSearch}
               onChange={(_event, value) => set('cloudInitDnsSearch', value)}
             />
           </FormGroup>
-          <FormGroup label={t('vm.edit.initialRun.timezone')} fieldId="edit-vm-ci-timezone">
+          <FormGroup label={t('vm.edit.initialRun.timezone')} fieldId={`${idPrefix}-ci-timezone`}>
             <TextInput
-              id="edit-vm-ci-timezone"
+              id={`${idPrefix}-ci-timezone`}
               aria-label={t('vm.edit.initialRun.timezone')}
               placeholder={t('vm.edit.initialRun.timezone.placeholder')}
               value={draft.cloudInitTimezone}
@@ -216,7 +252,7 @@ export function InitialRunSection({
           </FormGroup>
           <FormGroup
             label={t('vm.edit.initialRun.customScript')}
-            fieldId="edit-vm-ci-script"
+            fieldId={`${idPrefix}-ci-script`}
             labelHelp={
               <FieldHelp
                 field={t('vm.edit.initialRun.customScript')}
@@ -225,7 +261,7 @@ export function InitialRunSection({
             }
           >
             <TextArea
-              id="edit-vm-ci-script"
+              id={`${idPrefix}-ci-script`}
               aria-label={t('vm.edit.initialRun.customScript')}
               value={draft.cloudInitCustomScript}
               onChange={(_event, value) => set('cloudInitCustomScript', value)}
@@ -249,10 +285,10 @@ export function InitialRunSection({
                 <GridItem span={3}>
                   <FormGroup
                     label={t('vm.edit.initialRun.nic.name')}
-                    fieldId={`edit-vm-ci-nic-name-${index}`}
+                    fieldId={`${idPrefix}-ci-nic-name-${index}`}
                   >
                     <TextInput
-                      id={`edit-vm-ci-nic-name-${index}`}
+                      id={`${idPrefix}-ci-nic-name-${index}`}
                       aria-label={`${t('vm.edit.initialRun.nic.name')} ${index + 1}`}
                       value={nic.name}
                       onChange={(_event, value) => updateNic(index, { name: value })}
@@ -262,10 +298,10 @@ export function InitialRunSection({
                 <GridItem span={3}>
                   <FormGroup
                     label={t('vm.edit.initialRun.nic.address')}
-                    fieldId={`edit-vm-ci-nic-address-${index}`}
+                    fieldId={`${idPrefix}-ci-nic-address-${index}`}
                   >
                     <TextInput
-                      id={`edit-vm-ci-nic-address-${index}`}
+                      id={`${idPrefix}-ci-nic-address-${index}`}
                       aria-label={`${t('vm.edit.initialRun.nic.address')} ${index + 1}`}
                       value={nic.address}
                       onChange={(_event, value) => updateNic(index, { address: value })}
@@ -275,10 +311,10 @@ export function InitialRunSection({
                 <GridItem span={2}>
                   <FormGroup
                     label={t('vm.edit.initialRun.nic.netmask')}
-                    fieldId={`edit-vm-ci-nic-netmask-${index}`}
+                    fieldId={`${idPrefix}-ci-nic-netmask-${index}`}
                   >
                     <TextInput
-                      id={`edit-vm-ci-nic-netmask-${index}`}
+                      id={`${idPrefix}-ci-nic-netmask-${index}`}
                       aria-label={`${t('vm.edit.initialRun.nic.netmask')} ${index + 1}`}
                       value={nic.netmask}
                       onChange={(_event, value) => updateNic(index, { netmask: value })}
@@ -288,10 +324,10 @@ export function InitialRunSection({
                 <GridItem span={3}>
                   <FormGroup
                     label={t('vm.edit.initialRun.nic.gateway')}
-                    fieldId={`edit-vm-ci-nic-gateway-${index}`}
+                    fieldId={`${idPrefix}-ci-nic-gateway-${index}`}
                   >
                     <TextInput
-                      id={`edit-vm-ci-nic-gateway-${index}`}
+                      id={`${idPrefix}-ci-nic-gateway-${index}`}
                       aria-label={`${t('vm.edit.initialRun.nic.gateway')} ${index + 1}`}
                       value={nic.gateway}
                       onChange={(_event, value) => updateNic(index, { gateway: value })}
@@ -299,9 +335,9 @@ export function InitialRunSection({
                   </FormGroup>
                 </GridItem>
                 <GridItem span={1}>
-                  <FormGroup label=" " fieldId={`edit-vm-ci-nic-remove-${index}`}>
+                  <FormGroup label=" " fieldId={`${idPrefix}-ci-nic-remove-${index}`}>
                     <Button
-                      id={`edit-vm-ci-nic-remove-${index}`}
+                      id={`${idPrefix}-ci-nic-remove-${index}`}
                       variant="plain"
                       aria-label={`${t('vm.edit.initialRun.nic.remove')} ${index + 1}`}
                       icon={<MinusCircleIcon />}

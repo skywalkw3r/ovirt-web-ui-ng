@@ -2407,6 +2407,11 @@ export const ptBR: LocaleCatalog = {
   'poolForm.template.loading': 'Carregando a configuração do modelo',
   'poolForm.template.error': 'Não foi possível carregar a configuração do modelo.',
   'poolForm.fromTemplate': 'Vem do modelo. Um pool não pode alterá-lo.',
+  'poolForm.numa.fromTemplate': 'Os nós NUMA virtuais vêm do modelo. Um pool não pode alterá-los.',
+  'poolForm.rng.removalLocked':
+    'O dispositivo Gerador Aleatório do modelo permanece. Um pool não pode removê-lo.',
+  'poolForm.initialRun.storedPassword':
+    'O modelo tem uma senha armazenada. Deixe este campo vazio para mantê-la.',
   'poolForm.vmSettings.readOnly':
     'As configurações de VM são definidas na criação do pool. As VMs adicionadas ao aumentar o pool as copiam.',
   'poolForm.vmSettings.loading': 'Carregando as configurações de VM do pool',
@@ -4697,6 +4702,8 @@ export const ptBR: LocaleCatalog = {
     'Quantos nós NUMA virtuais o convidado vê. As vCPUs e a memória são distribuídas entre eles; fixe um nó a um nó NUMA do host para manter a memória dele local. Alterado apenas com a VM desligada.',
   'vm.edit.numa.title': 'NUMA virtual',
   'vm.edit.numa.count': 'Quantidade de nós NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Nenhum nó NUMA virtual} one {# nó NUMA virtual} other {# nós NUMA virtuais}}',
   'vm.edit.numa.loading': 'Carregando nós NUMA virtuais',
   'vm.edit.numa.loadError':
     'Não foi possível carregar os nós NUMA virtuais; eles ficam inalterados',

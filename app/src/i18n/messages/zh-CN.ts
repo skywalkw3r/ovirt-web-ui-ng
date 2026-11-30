@@ -2292,6 +2292,9 @@ export const zhCN: LocaleCatalog = {
   'poolForm.template.loading': '正在加载模板配置',
   'poolForm.template.error': '无法加载模板配置。',
   'poolForm.fromTemplate': '来自模板。池无法更改此项。',
+  'poolForm.numa.fromTemplate': '虚拟 NUMA 节点来自模板。池无法更改它们。',
+  'poolForm.rng.removalLocked': '模板的随机数生成器设备将保留。池无法移除它。',
+  'poolForm.initialRun.storedPassword': '模板中已存储密码。将此处留空即可保留该密码。',
   'poolForm.vmSettings.readOnly': '虚拟机设置在创建池时确定。扩大池时添加的虚拟机会复制这些设置。',
   'poolForm.vmSettings.loading': '正在加载池的虚拟机设置',
   'poolForm.vmSettings.error': '无法加载池的虚拟机设置。',
@@ -4445,6 +4448,8 @@ export const zhCN: LocaleCatalog = {
     '客户机看到的虚拟 NUMA 节点数量。vCPU 和内存会分配到这些节点上；将节点固定到主机 NUMA 节点可使其内存保持本地。仅可在虚拟机关机时更改。',
   'vm.edit.numa.title': '虚拟 NUMA',
   'vm.edit.numa.count': 'NUMA 节点数',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {没有虚拟 NUMA 节点} other {# 个虚拟 NUMA 节点}}',
   'vm.edit.numa.loading': '正在加载虚拟 NUMA 节点',
   'vm.edit.numa.loadError': '无法加载虚拟 NUMA 节点；它们保持不变',
   'vm.edit.numa.hint.running': '只有在虚拟机关机时才能更改虚拟 NUMA 节点。',

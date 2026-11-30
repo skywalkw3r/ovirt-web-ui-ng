@@ -2350,6 +2350,12 @@ export const ko: LocaleCatalog = {
   'poolForm.template.loading': '템플릿 구성을 불러오는 중',
   'poolForm.template.error': '템플릿 구성을 불러올 수 없습니다.',
   'poolForm.fromTemplate': '템플릿에서 가져옵니다. 풀에서는 변경할 수 없습니다.',
+  'poolForm.numa.fromTemplate':
+    '가상 NUMA 노드는 템플릿에서 가져옵니다. 풀에서는 변경할 수 없습니다.',
+  'poolForm.rng.removalLocked':
+    '템플릿의 난수 생성기 장치가 유지됩니다. 풀에서는 제거할 수 없습니다.',
+  'poolForm.initialRun.storedPassword':
+    '템플릿에 저장된 비밀번호가 있습니다. 유지하려면 비워 두세요.',
   'poolForm.vmSettings.readOnly':
     'VM 설정은 풀을 만들 때 고정됩니다. 풀을 늘려 추가되는 VM은 이 설정을 복사합니다.',
   'poolForm.vmSettings.loading': '풀 VM 설정을 불러오는 중',
@@ -4597,6 +4603,8 @@ export const ko: LocaleCatalog = {
     '게스트에 보이는 가상 NUMA 노드 수입니다. vCPU와 메모리가 노드에 분배되며, 노드를 호스트 NUMA 노드에 고정하면 메모리를 로컬로 유지할 수 있습니다. 전원이 꺼진 VM에서만 변경할 수 있습니다.',
   'vm.edit.numa.title': '가상 NUMA',
   'vm.edit.numa.count': 'NUMA 노드 수',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {가상 NUMA 노드 없음} other {가상 NUMA 노드 #개}}',
   'vm.edit.numa.loading': '가상 NUMA 노드 불러오는 중',
   'vm.edit.numa.loadError': '가상 NUMA 노드를 불러올 수 없습니다. 변경되지 않습니다',
   'vm.edit.numa.hint.running': '가상 NUMA 노드는 VM이 중지된 동안에만 변경할 수 있습니다.',

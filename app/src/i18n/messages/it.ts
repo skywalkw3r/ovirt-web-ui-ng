@@ -2423,6 +2423,12 @@ export const it: LocaleCatalog = {
   'poolForm.template.loading': 'Caricamento della configurazione del template',
   'poolForm.template.error': 'Impossibile caricare la configurazione del template.',
   'poolForm.fromTemplate': 'Deriva dal template. Un pool non può modificarlo.',
+  'poolForm.numa.fromTemplate':
+    'I nodi NUMA virtuali derivano dal template. Un pool non può modificarli.',
+  'poolForm.rng.removalLocked':
+    'Il dispositivo generatore casuale del template rimane. Un pool non può rimuoverlo.',
+  'poolForm.initialRun.storedPassword':
+    'Il template ha una password memorizzata. Lascia vuoto questo campo per mantenerla.',
   'poolForm.vmSettings.readOnly':
     'Le impostazioni delle VM sono fissate alla creazione del pool. Le VM aggiunte ampliando il pool le copiano.',
   'poolForm.vmSettings.loading': 'Caricamento delle impostazioni VM del pool',
@@ -4727,6 +4733,8 @@ export const it: LocaleCatalog = {
     "Quanti nodi NUMA virtuali vede il guest. Le vCPU e la memoria vengono distribuite su di essi; fissa un nodo a un nodo NUMA dell'host per mantenerne locale la memoria. Modificabile solo con la VM spenta.",
   'vm.edit.numa.title': 'NUMA virtuale',
   'vm.edit.numa.count': 'Numero di nodi NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Nessun nodo NUMA virtuale} one {# nodo NUMA virtuale} other {# nodi NUMA virtuali}}',
   'vm.edit.numa.loading': 'Caricamento dei nodi NUMA virtuali',
   'vm.edit.numa.loadError': 'Impossibile caricare i nodi NUMA virtuali; restano invariati',
   'vm.edit.numa.hint.running':

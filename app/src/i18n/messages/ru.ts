@@ -2411,6 +2411,12 @@ export const ru: LocaleCatalog = {
   'poolForm.template.loading': 'Загрузка конфигурации шаблона',
   'poolForm.template.error': 'Не удалось загрузить конфигурацию шаблона.',
   'poolForm.fromTemplate': 'Берётся из шаблона. Пул не может это изменить.',
+  'poolForm.numa.fromTemplate':
+    'Виртуальные узлы NUMA берутся из шаблона. Пул не может их изменить.',
+  'poolForm.rng.removalLocked':
+    'Устройство генератора случайных чисел из шаблона сохраняется. Пул не может его удалить.',
+  'poolForm.initialRun.storedPassword':
+    'В шаблоне сохранён пароль. Оставьте поле пустым, чтобы сохранить его.',
   'poolForm.vmSettings.readOnly':
     'Параметры ВМ задаются при создании пула. ВМ, добавленные при увеличении пула, копируют их.',
   'poolForm.vmSettings.loading': 'Загрузка параметров ВМ пула',
@@ -4886,6 +4892,8 @@ export const ru: LocaleCatalog = {
     'Сколько виртуальных узлов NUMA видит гостевая ОС. vCPU и память распределяются между ними; закрепите узел за узлом NUMA хоста, чтобы его память оставалась локальной. Изменяется только у выключенной ВМ.',
   'vm.edit.numa.title': 'Виртуальный NUMA',
   'vm.edit.numa.count': 'Число узлов NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Нет виртуальных узлов NUMA} one {# виртуальный узел NUMA} few {# виртуальных узла NUMA} many {# виртуальных узлов NUMA} other {# виртуального узла NUMA}}',
   'vm.edit.numa.loading': 'Загрузка виртуальных узлов NUMA',
   'vm.edit.numa.loadError':
     'Не удалось загрузить виртуальные узлы NUMA; они остаются без изменений',
