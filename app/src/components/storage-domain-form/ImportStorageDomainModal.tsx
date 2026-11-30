@@ -25,6 +25,7 @@ import type { MessageId } from '../../i18n/messages/en'
 import { useT } from '../../i18n/useT'
 import { useNotify } from '../../notifications/context'
 import { FieldHelp } from '../forms/FieldHelp'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { SanStorageSection } from './SanStorageSection'
 import { hostKeys } from '../../hooks/useHosts'
 import { storageDomainKeys } from '../../hooks/useStorageDomains'
@@ -139,6 +140,18 @@ export function ImportStorageDomainModal({
   // this engine already knows (the engine annotates those LUNs too), so they
   // are suggestions, not a picker.
   const [detectedDomainIds, setDetectedDomainIds] = useState<string[]>([])
+  // StorageDomainsPage keeps the modal mounted while closed: start blank on
+  // every open, and ask before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, blankDraft()),
+    onClose,
+    labelId: 'import-storage-domain-title',
+  })
+  if (lifecycle.opened) {
+    setDraft(blankDraft())
+    setDetectedDomainIds([])
+  }
 
   const set = <K extends keyof ImportDraft>(key: K, value: ImportDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -254,7 +267,7 @@ export function ImportStorageDomainModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="import-storage-domain-title"
       aria-describedby="import-storage-domain-body"
     >
@@ -557,10 +570,11 @@ export function ImportStorageDomainModal({
         >
           {t('importStorage.action')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }
