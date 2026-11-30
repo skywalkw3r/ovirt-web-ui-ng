@@ -90,6 +90,11 @@ interface MockVm {
     // Edit VM — Console: VNC keyboard layout + SPICE smartcard passthrough
     keyboard_layout?: string
     smartcard_enabled?: boolean | string
+    // Edit VM — Console depth: strict user checking (false = strict), the
+    // SHUTDOWN delay in minutes, and the video device (4.5.7+)
+    allow_override?: boolean | string
+    disconnect_action_delay?: number | string
+    video_type?: string
   }
   usb?: { enabled?: boolean | string }
   // Edit VM — Console: top-level soundcard + VirtIO serial console toggles
@@ -129,6 +134,9 @@ interface MockVm {
   // Edit VM — System depth: per-VM emulated machine / CPU model overrides.
   custom_emulated_machine?: string
   custom_cpu_model?: string
+  // Edit VM — System depth: the VM's own compatibility level ({} on a PUT
+  // clears it back to the cluster's, see updateVm)
+  custom_compatibility_version?: { major?: number | string; minor?: number | string }
   // Edit VM — Console depth: guest single sign-on methods (guest_agent when on).
   sso?: { methods?: { method?: { id?: string }[] } }
   // Edit VM — HA depth: resume behavior after a storage I/O error pause.
@@ -497,6 +505,10 @@ interface MockTemplateDetail {
     single_qxl_pci?: boolean | string
     file_transfer_enabled?: boolean | string
     copy_paste_enabled?: boolean | string
+    allow_override?: boolean | string
+    disconnect_action_delay?: number | string
+    // read-only for a template (see applyVmBaseBody)
+    video_type?: string
   }
   usb?: { enabled?: boolean | string }
   delete_protected?: boolean | string
@@ -523,6 +535,7 @@ interface MockTemplateDetail {
   serial_number?: { policy?: string; value?: string }
   custom_emulated_machine?: string
   custom_cpu_model?: string
+  custom_compatibility_version?: { major?: number | string; minor?: number | string }
   large_icon?: { id?: string; media_type?: string; data?: string }
 }
 
@@ -1258,6 +1271,11 @@ const initialVms = (): MockVm[] => [
       keyboard_layout: 'en-us',
       // string form exercises the stringbool path
       smartcard_enabled: 'false',
+      // Console depth: strict user checking on (string bool), no shutdown
+      // delay (string number), the VGA device a VNC console implies
+      allow_override: 'false',
+      disconnect_action_delay: '0',
+      video_type: 'vga',
     },
     usb: { enabled: 'false' },
     // Edit VM — Console depth (soundcard + VirtIO serial console)
@@ -1267,6 +1285,9 @@ const initialVms = (): MockVm[] => [
     serial_number: { policy: 'host' },
     // Edit VM — System depth: emulated-machine override set, CPU model default
     custom_emulated_machine: 'pc-q35-rhel9.2.0',
+    // Edit VM — System depth: pinned to an older level (string major exercises
+    // coercion)
+    custom_compatibility_version: { major: '4', minor: 7 },
     // Edit VM — General depth: string form exercises the stringbool path
     start_paused: 'false',
     // Edit VM — Console depth: guest-agent SSO on
@@ -3489,7 +3510,16 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     // string sockets/threads exercise coercion
     cpu: { architecture: 'x86_64', topology: { sockets: '2', cores: 2, threads: '1' } },
     bios: { type: 'q35_ovmf', boot_menu: { enabled: true } },
-    display: { type: 'vnc', monitors: 1, copy_paste_enabled: 'false' },
+    display: {
+      type: 'vnc',
+      monitors: 1,
+      copy_paste_enabled: 'false',
+      // strict user checking disabled; string delay exercises coercion
+      allow_override: true,
+      disconnect_action_delay: '5',
+      video_type: 'bochs',
+    },
+    custom_compatibility_version: { major: 4, minor: '6' },
     // string boolean exercises coercion; all_content reads only
     soundcard_enabled: 'true',
     high_availability: { enabled: 'true', priority: 50 },
@@ -6772,6 +6802,26 @@ function updateVm(id: string, body: unknown, query?: URLSearchParams): unknown {
   if (patch.cpu !== undefined && vm.cpu !== undefined) {
     patch.cpu = { ...vm.cpu, ...patch.cpu }
   }
+  // The display block merges the same way (each display key has its own isSet
+  // guard). A video_type also replaces the graphics device with the one it
+  // implies (DisplayHelper.setGraphicsToParams: qxl → SPICE, else VNC), which
+  // the read reports as display.type.
+  if (patch.display !== undefined) {
+    const display = { ...vm.display, ...patch.display }
+    if (patch.display.video_type !== undefined) {
+      display.type = patch.display.video_type === 'qxl' ? 'spice' : 'vnc'
+    }
+    patch.display = display
+  }
+  // custom_compatibility_version {}: back to the cluster's level (see
+  // applyVmBaseBody).
+  if (
+    patch.custom_compatibility_version !== undefined &&
+    Object.keys(patch.custom_compatibility_version).length === 0
+  ) {
+    delete vm.custom_compatibility_version
+    delete patch.custom_compatibility_version
+  }
   if (tpmEnabled !== undefined) {
     if (wantsTpm) tpmDevices.add(id)
     else tpmDevices.delete(id)
@@ -8039,6 +8089,21 @@ function applyVmBaseBody(entity: Record<string, unknown>, body: Record<string, u
     delete entity.lease
     delete patch.lease
   }
+  // custom_compatibility_version without major/minor maps to Version(-1, -1),
+  // which VmBaseMapper stores as null: the cluster's level again.
+  if (
+    patch.custom_compatibility_version !== undefined &&
+    Object.keys(patch.custom_compatibility_version as object).length === 0
+  ) {
+    delete entity.custom_compatibility_version
+    delete patch.custom_compatibility_version
+  }
+  // display.video_type is read-only for a template: VmBaseMapper does not map
+  // it to the default display type (only BackendVmResource does, for VMs).
+  if (patch.display !== null && typeof patch.display === 'object') {
+    const { video_type: _videoType, ...display } = patch.display as Record<string, unknown>
+    patch.display = display
+  }
   const icon = patch.large_icon as { id?: string; media_type?: string; data?: string } | undefined
   if (icon?.data !== undefined) {
     uploadedIconSeq += 1
@@ -8097,6 +8162,7 @@ const TEMPLATE_INHERITED_VM_KEYS = [
   'serial_number',
   'custom_emulated_machine',
   'custom_cpu_model',
+  'custom_compatibility_version',
   'sso',
   'soundcard_enabled',
   'console',

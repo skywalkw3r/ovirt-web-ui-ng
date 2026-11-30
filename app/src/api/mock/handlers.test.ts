@@ -4201,3 +4201,48 @@ describe('wave endpoints (mock)', () => {
     await settleRejection(cleanFinishedTasks('dc-nope'), { status: 404 })
   })
 })
+
+describe('VmBase console and compatibility fields (mock)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setSessionToken('tok-123')
+  })
+  afterEach(() => {
+    resetMockVms()
+    clearSessionToken()
+    vi.useRealTimers()
+  })
+
+  async function call(path: string, method: 'GET' | 'PUT' = 'GET', body?: unknown) {
+    const promise = mockRequest(path, method === 'GET' ? {} : { method, body })
+    await vi.advanceTimersByTimeAsync(500)
+    return (await promise) as Record<string, unknown>
+  }
+
+  it('a VM video type replaces the graphics device it implies; the display block merges', async () => {
+    await call('/vms/vm-01', 'PUT', { display: { video_type: 'qxl', allow_override: true } })
+    expect((await call('/vms/vm-01')).display).toMatchObject({
+      type: 'spice',
+      video_type: 'qxl',
+      allow_override: true,
+      keyboard_layout: 'en-us',
+    })
+  })
+
+  it('an empty custom_compatibility_version clears it, on VMs and templates', async () => {
+    await call('/vms/vm-01', 'PUT', { custom_compatibility_version: {} })
+    expect(await call('/vms/vm-01')).not.toHaveProperty('custom_compatibility_version')
+    await call('/templates/tpl-01', 'PUT', { custom_compatibility_version: {} })
+    expect(await call('/templates/tpl-01')).not.toHaveProperty('custom_compatibility_version')
+  })
+
+  it('a template keeps its video type: the template update path does not map it', async () => {
+    await call('/templates/tpl-01', 'PUT', {
+      display: { video_type: 'vga', disconnect_action_delay: 7 },
+    })
+    expect((await call('/templates/tpl-01')).display).toMatchObject({
+      video_type: 'bochs',
+      disconnect_action_delay: 7,
+    })
+  })
+})
