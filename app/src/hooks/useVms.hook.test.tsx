@@ -4,7 +4,7 @@ import { act, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetMockVms } from '../api/mock/handlers'
 import { FIND_TIMEOUT_MS, renderHookWithProviders } from '../test/render'
-import { useVmReportedIps, useVms } from './useVms'
+import { useVmReportedIps, useVms, useVmsPage } from './useVms'
 
 // The pure pieces (vmPollIntervalMs, vmListFollow) are covered in
 // useVms.test.ts. This spec watches the HOOK's wire behaviour against the mock
@@ -121,6 +121,50 @@ describe('useVms (hook)', () => {
     // the 30 s infra floor does
     await elapse(21_000, 500)
     expect(vmReads()).toHaveLength(2)
+  })
+})
+
+// Server-side paging (#79): one window per read against the mock engine,
+// which honours max=, `page N` and `sortby` like the live search.
+describe('useVmsPage (hook)', () => {
+  const byName = { field: 'name', direction: 'asc' as const }
+
+  it('reads one window of a large install, never the full collection', async () => {
+    withScale(1200)
+    const { result } = renderHookWithProviders(() =>
+      useVmsPage(undefined, { page: 2, perPage: 50, sortBy: byName }),
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), { timeout: FIND_TIMEOUT_MS })
+    expect(vmReads()).toEqual([
+      '/vms?search=sortby%20name%20asc%20page%202&follow=tags%2Cstatistics&max=50',
+    ])
+    expect(result.current.data?.rows).toHaveLength(50)
+    expect(result.current.data?.hasNextPage).toBe(true)
+    // no read without max= went out
+    expect(vmReads().every((path) => path.includes('max='))).toBe(true)
+  })
+
+  it('reports no next window on a short last page and honours a descending sort', async () => {
+    const { result } = renderHookWithProviders(() =>
+      useVmsPage(undefined, {
+        page: 1,
+        perPage: 50,
+        sortBy: { field: 'name', direction: 'desc' },
+      }),
+    )
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), { timeout: FIND_TIMEOUT_MS })
+    const names = result.current.data!.rows.map((vm) => vm.name)
+    expect(names).toHaveLength(10) // the handcrafted fixtures fit one window
+    expect(names).toEqual(
+      [...names].sort((a, b) => b.localeCompare(a, undefined, { numeric: true })),
+    )
+    expect(result.current.data?.hasNextPage).toBe(false)
+  })
+
+  it('leaves the full-collection read free of max= and search tail clauses', async () => {
+    const { result } = renderHookWithProviders(() => useVms())
+    await waitFor(() => expect(result.current.isSuccess).toBe(true), { timeout: FIND_TIMEOUT_MS })
+    expect(vmReads()).toEqual(['/vms?follow=tags'])
   })
 })
 

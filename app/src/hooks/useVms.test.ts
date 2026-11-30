@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { vmListFollow, vmPollIntervalMs, VM_STATISTICS_FOLLOW_MAX } from './useVms'
+import {
+  isLargeVmCollection,
+  vmListFollow,
+  vmPollIntervalMs,
+  vmSearchSortBy,
+  VM_STATISTICS_FOLLOW_MAX,
+} from './useVms'
 
 // The payload-aware poll floor: small installs follow the user cadence
 // exactly; large collections floor at the infra (30s) / admin (60s) cadences
@@ -54,5 +60,38 @@ describe('vmListFollow', () => {
     expect(vmListFollow(undefined, true)).toBe('tags')
     expect(vmListFollow(0, true)).toBe('tags')
     expect(vmListFollow(VM_STATISTICS_FOLLOW_MAX, true)).toBe('tags')
+  })
+})
+
+// Server-side paging (#79): "large" is the same threshold as the poll floor
+// and the follow shape; an unknown count is not large.
+describe('isLargeVmCollection', () => {
+  it('shares the statistics threshold and treats an unknown count as not large', () => {
+    expect(isLargeVmCollection(undefined)).toBe(false)
+    expect(isLargeVmCollection(VM_STATISTICS_FOLLOW_MAX)).toBe(false)
+    expect(isLargeVmCollection(VM_STATISTICS_FOLLOW_MAX + 1)).toBe(true)
+  })
+})
+
+describe('vmSearchSortBy', () => {
+  it('pages by name ascending when no header is sorted', () => {
+    expect(vmSearchSortBy(null)).toEqual({ field: 'name', direction: 'asc' })
+  })
+
+  it('maps sortable columns to engine search fields', () => {
+    expect(vmSearchSortBy({ key: 'created', direction: 'desc' })).toEqual({
+      field: 'creationdate',
+      direction: 'desc',
+    })
+    expect(vmSearchSortBy({ key: 'memory', direction: 'asc' })).toEqual({
+      field: 'memory',
+      direction: 'asc',
+    })
+  })
+
+  it('refuses columns the engine search cannot order by', () => {
+    expect(vmSearchSortBy({ key: 'ips', direction: 'asc' })).toBeUndefined()
+    expect(vmSearchSortBy({ key: 'cpu', direction: 'asc' })).toBeUndefined()
+    expect(vmSearchSortBy({ key: 'fqdn', direction: 'asc' })).toBeUndefined()
   })
 })
