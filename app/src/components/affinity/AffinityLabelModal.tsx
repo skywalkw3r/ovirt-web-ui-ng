@@ -15,6 +15,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { buildAffinityLabelPayload, type AffinityLabel } from '../../api/resources/clusters'
 import { useCreateAffinityLabel, useUpdateAffinityLabel } from '../../hooks/useClusterMutations'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { EntitySelection, type SelectableEntity } from './EntitySelection'
 
 // The flat draft the modal owns: a name plus the tagged VM/host id arrays.
@@ -67,10 +68,23 @@ export function AffinityLabelModal({
   const t = useT()
   const isEdit = label !== undefined
   const [draft, setDraft] = useState<LabelDraft>(() => (label ? labelToDraft(label) : blankDraft()))
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'affinity-label-modal-title',
+  })
   const [seededId, setSeededId] = useState(label?.id)
-  if (seededId !== label?.id) {
+  if (seededId !== label?.id || lifecycle.opened) {
     setSeededId(label?.id)
-    setDraft(label ? labelToDraft(label) : blankDraft())
+    const seeded = label ? labelToDraft(label) : blankDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof LabelDraft>(key: K, value: LabelDraft[K]) => {
@@ -112,7 +126,7 @@ export function AffinityLabelModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="affinity-label-modal-title"
       aria-describedby="affinity-label-modal-body"
     >
@@ -169,10 +183,11 @@ export function AffinityLabelModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

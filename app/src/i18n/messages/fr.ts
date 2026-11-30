@@ -270,6 +270,11 @@ export const fr: LocaleCatalog = {
   'common.action.clearSearch': 'Effacer la recherche',
   'common.action.clearFilter': 'Effacer le filtre',
   'common.action.actionsFor': 'Actions pour {name}',
+  'common.action.discardChanges': 'Abandonner les modifications',
+  'common.action.keepEditing': 'Continuer la modification',
+  'common.discardChanges.title': 'Abandonner les modifications non enregistrées ?',
+  'common.discardChanges.body':
+    'Vos modifications dans cette boîte de dialogue n’ont pas été enregistrées. La fermer maintenant les abandonne.',
   'common.field.name': 'Nom',
   'common.field.description': 'Description',
   'common.field.comment': 'Commentaire',

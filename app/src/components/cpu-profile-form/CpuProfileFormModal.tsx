@@ -27,6 +27,7 @@ import {
 import { dataCenterKeys } from '../../hooks/useAdminResources'
 import { useT } from '../../i18n/useT'
 import { OptionsSelect, type OptionsQuery } from '../forms/OptionsSelect'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 
 // The Create/Edit CPU profile modal. Owns a single flat draft — seeded from the
 // profile's read model in edit mode, blank defaults in create mode. Save POSTs
@@ -68,21 +69,32 @@ export function CpuProfileFormModal({
         }
       : blank,
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'cpu-profile-form-title',
+  })
   // Re-seed when the modal is pointed at a different profile (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(profile?.id)
-  if (seededId !== profile?.id) {
+  if (seededId !== profile?.id || lifecycle.opened) {
     setSeededId(profile?.id)
-    setDraft(
-      profile
-        ? {
-            name: profile.name ?? '',
-            description: profile.description ?? '',
-            qosId: profile.qos?.id ?? '',
-          }
-        : blank,
-    )
+    const seeded = profile
+      ? {
+          name: profile.name ?? '',
+          description: profile.description ?? '',
+          qosId: profile.qos?.id ?? '',
+        }
+      : blank
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof CpuProfileDraft>(key: K, value: CpuProfileDraft[K]) => {
@@ -131,7 +143,7 @@ export function CpuProfileFormModal({
     <Modal
       variant="small"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="cpu-profile-form-title"
       aria-describedby="cpu-profile-form-body"
     >
@@ -200,10 +212,11 @@ export function CpuProfileFormModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

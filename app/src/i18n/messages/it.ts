@@ -268,6 +268,11 @@ export const it: LocaleCatalog = {
   'common.action.clearSearch': 'Cancella ricerca',
   'common.action.clearFilter': 'Cancella filtro',
   'common.action.actionsFor': 'Azioni per {name}',
+  'common.action.discardChanges': 'Scarta modifiche',
+  'common.action.keepEditing': 'Continua a modificare',
+  'common.discardChanges.title': 'Scartare le modifiche non salvate?',
+  'common.discardChanges.body':
+    'Le modifiche in questa finestra di dialogo non sono state salvate. Chiudendola ora verranno scartate.',
   'common.field.name': 'Nome',
   'common.field.description': 'Descrizione',
   'common.field.comment': 'Commento',

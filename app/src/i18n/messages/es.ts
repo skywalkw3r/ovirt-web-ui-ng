@@ -270,6 +270,11 @@ export const es: LocaleCatalog = {
   'common.action.clearSearch': 'Borrar búsqueda',
   'common.action.clearFilter': 'Borrar filtro',
   'common.action.actionsFor': 'Acciones para {name}',
+  'common.action.discardChanges': 'Descartar cambios',
+  'common.action.keepEditing': 'Seguir editando',
+  'common.discardChanges.title': '¿Descartar los cambios sin guardar?',
+  'common.discardChanges.body':
+    'Los cambios de este diálogo no se han guardado. Si lo cierra ahora, se descartarán.',
   'common.field.name': 'Nombre',
   'common.field.description': 'Descripción',
   'common.field.comment': 'Comentario',

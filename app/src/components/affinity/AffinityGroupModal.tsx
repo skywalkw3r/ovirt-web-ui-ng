@@ -26,6 +26,7 @@ import { useCreateAffinityGroup, useUpdateAffinityGroup } from '../../hooks/useC
 import type { MessageId } from '../../i18n/messages/en'
 import { useT } from '../../i18n/useT'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { EntitySelection } from './EntitySelection'
 
 // The flat, always-defined draft the modal owns. Rules ride as a polarity
@@ -124,13 +125,26 @@ export function AffinityGroupModal({
   const t = useT()
   const isEdit = group !== undefined
   const [draft, setDraft] = useState<GroupDraft>(() => (group ? groupToDraft(group) : blankDraft()))
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'affinity-group-modal-title',
+  })
   // Re-seed when the modal is pointed at a different group (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(group?.id)
-  if (seededId !== group?.id) {
+  if (seededId !== group?.id || lifecycle.opened) {
     setSeededId(group?.id)
-    setDraft(group ? groupToDraft(group) : blankDraft())
+    const seeded = group ? groupToDraft(group) : blankDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof GroupDraft>(key: K, value: GroupDraft[K]) => {
@@ -328,7 +342,7 @@ export function AffinityGroupModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="affinity-group-modal-title"
       aria-describedby="affinity-group-modal-body"
     >
@@ -359,10 +373,11 @@ export function AffinityGroupModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '../../test/env'
+import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -8,6 +9,7 @@ import {
   getInstanceTypeAllContentDevices,
   listInstanceTypes,
 } from '../../api/resources/instanceTypes'
+import type { InstanceType } from '../../api/schemas/instance-type'
 import { setSessionToken } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
 import { InstanceTypeFormModal } from './InstanceTypeFormModal'
@@ -205,6 +207,70 @@ describe('InstanceTypeFormModal (create)', () => {
     expect(bodiesOf('PUT', `/instancetypes/${created!.id}`)).toEqual([{ usb: { enabled: true } }])
     expect(created!.usb?.enabled).toBe(true)
     expect(created!.display?.type).toBe('spice')
+  })
+})
+
+// The pages keep the dialog mounted while closed and toggle isOpen.
+function ReopenableEdit({ instanceType }: { instanceType: InstanceType }) {
+  const [isOpen, setIsOpen] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        reopen
+      </button>
+      <InstanceTypeFormModal
+        instanceType={instanceType}
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+      />
+    </>
+  )
+}
+
+describe('InstanceTypeFormModal (draft lifecycle)', () => {
+  const description = () =>
+    screen.findByRole(
+      'textbox',
+      { name: 'Instance type description' },
+      find,
+    ) as Promise<HTMLInputElement>
+  const confirmHeading = () => screen.queryByRole('heading', { name: /Discard unsaved changes\?/ })
+
+  it('closes untouched without asking, and asks before discarding an edit', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const instanceType = await readInstanceType('instance-type-medium')
+    renderWithProviders(
+      <InstanceTypeFormModal instanceType={instanceType} isOpen onClose={onClose} />,
+    )
+    // once the all_content devices are folded in, the draft is still clean
+    await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
+    const soundcard = await screen.findByRole('switch', { name: 'Soundcard enabled' }, find)
+    await waitFor(() => expect((soundcard as HTMLInputElement).checked).toBe(true), find)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(confirmHeading()).toBeNull()
+
+    await user.click(soundcard)
+    await user.keyboard('{Escape}')
+    expect(confirmHeading()).not.toBeNull()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }))
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('reopens on the instance type as it is, not the discarded draft', async () => {
+    const user = userEvent.setup()
+    const instanceType = await readInstanceType('instance-type-medium')
+    renderWithProviders(<ReopenableEdit instanceType={instanceType} />)
+    const before = (await description()).value
+    await user.type(await description(), ' (draft)')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }, find))
+
+    await user.click(await screen.findByRole('button', { name: 'reopen' }, find))
+    expect((await description()).value).toBe(before)
+    expect(bodiesOf('PUT', '/instancetypes/instance-type-medium')).toEqual([])
   })
 })
 

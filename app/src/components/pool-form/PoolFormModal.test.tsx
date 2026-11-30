@@ -605,7 +605,9 @@ describe('PoolFormModal (create)', () => {
     renderWithProviders(<ReopenablePoolForm />)
     await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'left-over')
 
+    // a typed name is an unsaved change: Cancel asks before discarding it
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }, find))
     await user.click(await screen.findByRole('button', { name: 'reopen' }, find))
     const name = (await screen.findByRole(
       'textbox',
@@ -614,11 +616,88 @@ describe('PoolFormModal (create)', () => {
     )) as HTMLInputElement
     expect(name.value).toBe('')
   })
+
+  it('asks before Escape discards a typed draft, and keeps it on Keep editing', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    const name = await screen.findByRole('textbox', { name: 'Pool name' }, find)
+    await user.type(name, 'draft-pool')
+
+    await user.keyboard('{Escape}')
+    await screen.findByRole('heading', { name: /Discard unsaved changes\?/ }, find)
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull(),
+    )
+    expect(onClose).not.toHaveBeenCalled()
+    expect((screen.getByRole('textbox', { name: 'Pool name' }) as HTMLInputElement).value).toBe(
+      'draft-pool',
+    )
+  })
+
+  it('closes an untouched draft without asking', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+    await screen.findByRole('textbox', { name: 'Pool name' }, find)
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull()
+  })
 })
 
 describe('PoolFormModal (edit)', () => {
   const POOL_READ = '/vmpools/pool-01?all_content=true'
   const readPaths = () => requestSpy.mock.calls.map(([path]) => path)
+
+  it('closes untouched once the pool read has landed, asks for an edit, and reopens as stored', async () => {
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    function ReopenableEdit() {
+      const [isOpen, setIsOpen] = useState(true)
+      return (
+        <>
+          <button type="button" onClick={() => setIsOpen(true)}>
+            reopen
+          </button>
+          <span data-testid="state">{isOpen ? 'open' : 'closed'}</span>
+          <PoolFormModal pool={pool} isOpen={isOpen} onClose={() => setIsOpen(false)} />
+        </>
+      )
+    }
+    renderWithProviders(<ReopenableEdit />)
+    // every read behind the VM tabs has landed
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    await waitFor(() => expect(readPaths()).toContain(POOL_READ), find)
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByTestId('state').textContent).toBe('closed')
+    expect(screen.queryByRole('button', { name: 'Discard changes' })).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'reopen' }))
+    await user.click(await screen.findByRole('tab', { name: 'General' }, find))
+    const size = (await screen.findByRole(
+      'spinbutton',
+      { name: 'Number of VMs' },
+      find,
+    )) as HTMLInputElement
+    const stored = size.value
+    await user.clear(size)
+    await user.type(size, '9')
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: 'Discard changes' }, find))
+    expect(screen.getByTestId('state').textContent).toBe('closed')
+
+    await user.click(screen.getByRole('button', { name: 'reopen' }))
+    expect(
+      ((await screen.findByRole('spinbutton', { name: 'Number of VMs' }, find)) as HTMLInputElement)
+        .value,
+    ).toBe(stored)
+    expect(bodiesOf('PUT', '/vmpools/pool-01')).toEqual([])
+  })
 
   it('shows the pool VM configuration read-only and sends only the changed pool fields', async () => {
     const user = userEvent.setup()

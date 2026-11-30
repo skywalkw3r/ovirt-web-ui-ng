@@ -25,6 +25,7 @@ import {
 } from '../../api/resources/macPools'
 import { useCreateMacPool, useUpdateMacPool } from '../../hooks/useMacPools'
 import { useT } from '../../i18n/useT'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { blankDraft, blankRange, poolToDraft, type MacPoolFormDraft } from './macPoolDraft'
 
 // The Create/Edit MAC-pool modal. Owns a single flat draft — seeded from the
@@ -50,14 +51,27 @@ export function MacPoolFormModal({
   const [draft, setDraft] = useState<MacPoolFormDraft>(() =>
     pool ? poolToDraft(pool) : blankDraft(),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'mac-pool-form-title',
+  })
   // Re-seed when the modal is pointed at a different pool (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker — same idiom
   // as VnicProfileFormModal.
   const [seededId, setSeededId] = useState(pool?.id)
-  if (seededId !== pool?.id) {
+  if (seededId !== pool?.id || lifecycle.opened) {
     setSeededId(pool?.id)
-    setDraft(pool ? poolToDraft(pool) : blankDraft())
+    const seeded = pool ? poolToDraft(pool) : blankDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
   }
 
   const set = <K extends keyof MacPoolFormDraft>(key: K, value: MacPoolFormDraft[K]) => {
@@ -121,7 +135,7 @@ export function MacPoolFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="mac-pool-form-title"
       aria-describedby="mac-pool-form-body"
     >
@@ -237,10 +251,11 @@ export function MacPoolFormModal({
         <Button variant="primary" onClick={save} isLoading={pending} isDisabled={saveDisabled}>
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

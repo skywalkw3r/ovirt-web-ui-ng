@@ -4,6 +4,7 @@ import type { Host } from '../../api/schemas/host'
 import { useUpdateHost } from '../../hooks/useHostMutations'
 import { useT } from '../../i18n/useT'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { ConsoleGpuSection } from './ConsoleGpuSection'
 import { draftToPayload, hostToDraft, type EditHostDraft } from './editHostDraft'
 import { GeneralSection } from './GeneralSection'
@@ -36,7 +37,14 @@ export function HostFormModal({
   // last seeded from and resetting during render keeps the draft in sync
   // without an extra commit/flicker.
   const [seededId, setSeededId] = useState(host.id)
-  if (seededId !== host.id) {
+  // Re-seed on every open as well, and ask before closing a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, seed),
+    onClose,
+    labelId: 'host-form-title',
+  })
+  if (seededId !== host.id || lifecycle.opened) {
     const next = hostToDraft(host)
     setSeededId(host.id)
     setSeed(next)
@@ -61,7 +69,7 @@ export function HostFormModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="host-form-title"
       aria-describedby="host-form-body"
     >
@@ -120,10 +128,11 @@ export function HostFormModal({
         >
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

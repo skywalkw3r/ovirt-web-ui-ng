@@ -22,6 +22,7 @@ import { ResourceAllocationSection } from '../edit-vm/ResourceAllocationSection'
 import { SystemSection } from '../edit-vm/SystemSection'
 import { allContentDeviceFields, vmMemoryError } from '../edit-vm/vmBaseDraft'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { useInstanceTypeAllContentDevices } from '../../hooks/useAllContent'
 import { useCreateInstanceType, useUpdateInstanceType } from '../../hooks/useInstanceTypeMutations'
 import {
@@ -68,11 +69,22 @@ export function InstanceTypeFormModal({
   // between create and edit). Tracking the id we last seeded from and resetting
   // during render keeps the draft in sync without an extra commit/flicker.
   const [seededId, setSeededId] = useState(instanceType?.id)
-  if (seededId !== instanceType?.id) {
+  const [devicesSeededId, setDevicesSeededId] = useState<string | undefined>(undefined)
+  // Re-seed on every open as well (the pages keep the modal mounted while
+  // closed, and a cancelled draft must not come back); and ask before closing
+  // a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'instance-type-form-title',
+  })
+  if (seededId !== instanceType?.id || lifecycle.opened) {
     setSeededId(instanceType?.id)
     const seeded = instanceType ? instanceTypeToDraft(instanceType) : blankInstanceTypeDraft()
     setBaseline(seeded)
     setDraft(seeded)
+    setDevicesSeededId(undefined)
   }
 
   // Edit only: serial console, sound card and VirtIO-SCSI are not on the list
@@ -82,7 +94,6 @@ export function InstanceTypeFormModal({
   // like the Edit VM device read. A failed read leaves the switches disabled
   // and their keys out of the save.
   const devices = useInstanceTypeAllContentDevices(instanceType?.id ?? '', isOpen && isEdit)
-  const [devicesSeededId, setDevicesSeededId] = useState<string | undefined>(undefined)
   if (
     instanceType !== undefined &&
     seededId === instanceType.id &&
@@ -237,7 +248,7 @@ export function InstanceTypeFormModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="instance-type-form-title"
       aria-describedby="instance-type-form-body"
     >
@@ -275,10 +286,11 @@ export function InstanceTypeFormModal({
         >
           {isEdit ? t('common.action.save') : t('common.action.create')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

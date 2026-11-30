@@ -24,6 +24,7 @@ import { useT } from '../../i18n/useT'
 import { buildProviderPayload, isOpenStackProviderType } from '../../api/resources/providers'
 import type { OpenStackAuthApiVersion, ProviderDraft } from '../../api/resources/providers'
 import type { Provider, ProviderType } from '../../api/schemas/provider'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import {
   useCreateProvider,
   useTestProviderConnectivity,
@@ -63,6 +64,17 @@ export function ProviderFormModal({
   const [draft, setDraft] = useState<ProviderDraft>(() =>
     provider ? providerToDraft(provider) : blankProviderDraft(),
   )
+  // The seed, kept as the baseline the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState(draft)
+  // Re-seed on every open as well (a page may keep the modal mounted while
+  // closed, and a cancelled draft must not come back); ask before closing a
+  // dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: draftChanged(draft, baseline),
+    onClose,
+    labelId: 'provider-modal-title',
+  })
   // Re-seed when the modal is pointed at a different provider (or flips between
   // create and edit). Tracking the id we last seeded from and resetting during
   // render keeps the draft in sync without an extra commit/flicker — mirrors
@@ -74,9 +86,11 @@ export function ProviderFormModal({
   const test = useTestProviderConnectivity()
   const pending = create.isPending || update.isPending
 
-  if (seededId !== provider?.id) {
+  if (seededId !== provider?.id || lifecycle.opened) {
     setSeededId(provider?.id)
-    setDraft(provider ? providerToDraft(provider) : blankProviderDraft())
+    const seeded = provider ? providerToDraft(provider) : blankProviderDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
     // A fresh target invalidates any prior connectivity result.
     test.reset()
   }
@@ -120,7 +134,7 @@ export function ProviderFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="provider-modal-title"
       aria-describedby="provider-modal-body"
     >
@@ -450,10 +464,11 @@ export function ProviderFormModal({
             <FormattedMessage id="providerForm.test.action" />
           </Button>
         )}
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           <FormattedMessage id="common.action.cancel" />
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

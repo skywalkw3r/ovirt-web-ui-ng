@@ -42,6 +42,7 @@ import { FieldHelp } from '../forms/FieldHelp'
 import { useGuideMeLauncher } from '../guide-me/guideMeContext'
 import { ModalVerticalTabs } from '../forms/ModalVerticalTabs'
 import { OptionsHelper, OptionsSelect } from '../forms/OptionsSelect'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import {
   BANDWIDTH_METHODS,
   BIOS_TYPES,
@@ -142,9 +143,11 @@ export function ClusterFormModal({
   // preselection survives the modal being pointed at a different entity.
   const newDraft = (): ClusterDraft =>
     initialDataCenterId ? { ...blankDraft(), dataCenterId: initialDataCenterId } : blankDraft()
-  const [draft, setDraft] = useState<ClusterDraft>(() =>
+  // The seed is kept as the BASELINE the unsaved-changes check compares with.
+  const [baseline, setBaseline] = useState<ClusterDraft>(() =>
     cluster ? clusterToDraft(cluster) : newDraft(),
   )
+  const [draft, setDraft] = useState<ClusterDraft>(baseline)
   // The migration policy is a built-in with no REST collection, so — like the
   // vNIC form's Public-Use permission — it rides beside the flat draft rather
   // than inside it (the draft's payload wiring lives in clusterDraft.ts). Seed
@@ -159,9 +162,21 @@ export function ClusterFormModal({
   // preselected from (create mode). Declared before the re-seed below, which
   // clears it so a reopened create dialog preselects again.
   const [managementSeededFor, setManagementSeededFor] = useState<string | undefined>(undefined)
-  if (seededId !== cluster?.id) {
+  // Re-seed on every open as well (the pages keep the modal mounted while
+  // closed, and a cancelled draft must not come back); and ask before closing
+  // a dirty draft.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty:
+      draftChanged(draft, baseline) || migrationPolicyId !== (cluster?.migration?.policy?.id ?? ''),
+    onClose,
+    labelId: 'cluster-form-title',
+  })
+  if (seededId !== cluster?.id || lifecycle.opened) {
     setSeededId(cluster?.id)
-    setDraft(cluster ? clusterToDraft(cluster) : newDraft())
+    const seeded = cluster ? clusterToDraft(cluster) : newDraft()
+    setBaseline(seeded)
+    setDraft(seeded)
     setMigrationPolicyId(cluster?.migration?.policy?.id ?? '')
     setManagementSeededFor(undefined)
   }
@@ -216,10 +231,13 @@ export function ClusterFormModal({
     managementSeededFor !== draft.dataCenterId
   ) {
     setManagementSeededFor(draft.dataCenterId)
-    setDraft((current) => ({
-      ...current,
-      managementNetworkId: defaultManagementNetworkId(managementNetworks.data),
-    }))
+    const managementNetworkId = defaultManagementNetworkId(managementNetworks.data)
+    setDraft((current) => ({ ...current, managementNetworkId }))
+    // the preselection for the data center the dialog opened on is part of
+    // the seed, not an edit
+    setBaseline((current) =>
+      current.dataCenterId === draft.dataCenterId ? { ...current, managementNetworkId } : current,
+    )
   }
 
   const create = useCreateCluster()
@@ -1259,7 +1277,7 @@ export function ClusterFormModal({
     <Modal
       variant="medium"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="cluster-form-title"
       aria-describedby="cluster-form-body"
     >
@@ -1300,10 +1318,11 @@ export function ClusterFormModal({
         <Button variant="primary" onClick={save} isLoading={pending} isDisabled={saveDisabled}>
           {t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

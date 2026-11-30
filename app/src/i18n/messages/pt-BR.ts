@@ -266,6 +266,11 @@ export const ptBR: LocaleCatalog = {
   'common.action.clearSearch': 'Limpar a pesquisa',
   'common.action.clearFilter': 'Limpe o filtro',
   'common.action.actionsFor': 'Ações para {name}',
+  'common.action.discardChanges': 'Descartar alterações',
+  'common.action.keepEditing': 'Continuar editando',
+  'common.discardChanges.title': 'Descartar alterações não salvas?',
+  'common.discardChanges.body':
+    'Suas alterações nesta caixa de diálogo não foram salvas. Fechá-la agora as descartará.',
   'common.field.name': 'Nome',
   'common.field.description': 'Descrição',
   'common.field.comment': 'Comentário',

@@ -165,7 +165,10 @@ describe('NewStorageDomainModal: Managed Block Storage secrets', () => {
     expect(document.body.textContent).not.toContain(SECRET)
     expect(cacheDump(queryClient)).not.toContain(SECRET)
 
+    // the filled-in form is an unsaved draft: Cancel asks before discarding it
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }))
     expect(onClose).toHaveBeenCalled()
     await waitFor(() => expect(queryClient.getMutationCache().getAll()).toHaveLength(0))
     // the draft's secret rows are scrubbed too (the modal stays mounted)

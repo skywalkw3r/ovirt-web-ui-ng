@@ -34,6 +34,7 @@ import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
 import { OptionsHelper } from '../forms/OptionsSelect'
+import { draftChanged, useDraftLifecycle } from '../forms/useDraftLifecycle'
 import { useTemplateAllContentDevices, useVmAllContentDevices } from '../../hooks/useAllContent'
 import { useClusters, operatingSystemKeys } from '../../hooks/useCatalog'
 import { useCreateTemplate, useUpdateTemplate } from '../../hooks/useTemplateMutations'
@@ -80,11 +81,29 @@ export function TemplateFormModal({
   // we last seeded from and resetting during render keeps the draft in sync
   // without an extra commit/flicker.
   const [seededId, setSeededId] = useState(template?.id)
-  if (template && seededId !== template.id) {
-    setSeededId(template.id)
-    const seeded = templateToDraft(template)
+  // Create mode's source VM pick, and what the draft was last seeded from.
+  const [sourceVmId, setSourceVmId] = useState('')
+  const [nameTouched, setNameTouched] = useState(false)
+  const [seededVmId, setSeededVmId] = useState('')
+  const [devicesSeededFor, setDevicesSeededFor] = useState('')
+  // Re-seed on every open as well (the pages keep the modal mounted while
+  // closed, and a cancelled draft must not come back); and ask before closing
+  // a dirty draft. In create mode a picked source VM counts as an edit.
+  const lifecycle = useDraftLifecycle({
+    isOpen,
+    isDirty: (isCreate && sourceVmId !== '') || draftChanged(draft, baseline),
+    onClose,
+    labelId: 'template-form-title',
+  })
+  if ((template && seededId !== template.id) || lifecycle.opened) {
+    setSeededId(template?.id)
+    const seeded = template ? templateToDraft(template) : emptyTemplateDraft()
     setBaseline(seeded)
     setDraft(seeded)
+    setSourceVmId('')
+    setNameTouched(false)
+    setSeededVmId('')
+    setDevicesSeededFor('')
   }
 
   const patch = useCallback((changes: Partial<TemplateDraft>) => {
@@ -96,14 +115,11 @@ export function TemplateFormModal({
   // the picked VM's full read model seeds the draft once it lands.
   const vms = useVms()
   const downVms = (vms.data ?? []).filter((vm) => vm.status === 'down')
-  const [sourceVmId, setSourceVmId] = useState('')
-  const [nameTouched, setNameTouched] = useState(false)
   const sourceVm = useQuery({
     queryKey: vmKeys.detail(sourceVmId),
     queryFn: () => getVm(sourceVmId),
     enabled: isCreate && sourceVmId !== '',
   })
-  const [seededVmId, setSeededVmId] = useState('')
   if (
     isCreate &&
     sourceVm.isSuccess &&
@@ -136,7 +152,6 @@ export function TemplateFormModal({
   const vmDevices = useVmAllContentDevices(sourceVmId, isOpen && isCreate)
   const devices = isCreate ? vmDevices : templateDevices
   const devicesFor = isCreate ? `vm:${sourceVmId}` : `template:${template.id}`
-  const [devicesSeededFor, setDevicesSeededFor] = useState('')
   if (seeded && devices.isSuccess && !devices.isFetching && devicesSeededFor !== devicesFor) {
     setDevicesSeededFor(devicesFor)
     const fields = allContentDeviceFields(devices.data)
@@ -444,7 +459,7 @@ export function TemplateFormModal({
     <Modal
       variant="large"
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={lifecycle.requestClose}
       aria-labelledby="template-form-title"
       aria-describedby="template-form-body"
     >
@@ -489,10 +504,11 @@ export function TemplateFormModal({
         >
           {isCreate ? t('common.action.create') : t('common.action.save')}
         </Button>
-        <Button variant="secondary" onClick={onClose} isDisabled={pending}>
+        <Button variant="secondary" onClick={lifecycle.requestClose} isDisabled={pending}>
           {t('common.action.cancel')}
         </Button>
       </ModalFooter>
+      {lifecycle.discardConfirm}
     </Modal>
   )
 }

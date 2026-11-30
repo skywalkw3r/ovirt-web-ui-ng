@@ -271,6 +271,11 @@ export const de: LocaleCatalog = {
   'common.action.clearSearch': 'Suche leeren',
   'common.action.clearFilter': 'Filter löschen',
   'common.action.actionsFor': 'Aktionen für {name}',
+  'common.action.discardChanges': 'Änderungen verwerfen',
+  'common.action.keepEditing': 'Weiter bearbeiten',
+  'common.discardChanges.title': 'Nicht gespeicherte Änderungen verwerfen?',
+  'common.discardChanges.body':
+    'Ihre Änderungen in diesem Dialog wurden nicht gespeichert. Wenn Sie ihn jetzt schließen, werden sie verworfen.',
   'common.field.name': 'Name',
   'common.field.description': 'Beschreibung',
   'common.field.comment': 'Kommentar',
