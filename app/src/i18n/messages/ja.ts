@@ -4230,6 +4230,7 @@ export const ja: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'ブートオプション',
   'vm.edit.section.console': 'コンソール',
   'vm.edit.section.general': '一般',
+  'vm.edit.section.hasErrors': '{title}（エラーあり）',
   'vm.edit.section.highAvailability': '高可用性',
   'vm.edit.section.icon': 'アイコン',
   'vm.edit.section.system': 'システム',

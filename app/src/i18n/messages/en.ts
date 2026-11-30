@@ -4821,6 +4821,7 @@ export const en = {
   'vm.edit.section.bootOptions': 'Boot Options',
   'vm.edit.section.console': 'Console',
   'vm.edit.section.general': 'General',
+  'vm.edit.section.hasErrors': '{title} (has errors)',
   'vm.edit.section.highAvailability': 'High Availability',
   'vm.edit.section.icon': 'Icon',
   'vm.edit.section.system': 'System',

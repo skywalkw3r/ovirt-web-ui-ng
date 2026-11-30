@@ -4225,6 +4225,7 @@ export const tr: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Önyükleme Seçenekleri',
   'vm.edit.section.console': 'Konsol',
   'vm.edit.section.general': 'Genel',
+  'vm.edit.section.hasErrors': '{title} (hata içeriyor)',
   'vm.edit.section.highAvailability': 'Yüksek Kullanılabilirlik',
   'vm.edit.section.icon': 'Simge',
   'vm.edit.section.system': 'Sistem',
