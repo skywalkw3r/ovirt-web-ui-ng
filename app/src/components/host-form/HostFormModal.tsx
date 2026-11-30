@@ -77,6 +77,7 @@ export function HostFormModal({
             {
               key: 'general',
               title: t('hostForm.section.general'),
+              invalid: nameEmpty,
               content: <GeneralSection host={host} draft={draft} set={set} />,
             },
             {

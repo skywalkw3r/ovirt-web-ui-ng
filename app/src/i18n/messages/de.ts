@@ -4317,6 +4317,7 @@ export const de: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Boot-Optionen',
   'vm.edit.section.console': 'Konsole',
   'vm.edit.section.general': 'Allgemein',
+  'vm.edit.section.hasErrors': '{title} (enthält Fehler)',
   'vm.edit.section.highAvailability': 'Hochverfügbarkeit',
   'vm.edit.section.icon': 'Symbol',
   'vm.edit.section.system': 'System',

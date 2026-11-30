@@ -4041,6 +4041,7 @@ export const zhCN: LocaleCatalog = {
   'vm.edit.section.bootOptions': '引导选项',
   'vm.edit.section.console': '控制台',
   'vm.edit.section.general': '常规',
+  'vm.edit.section.hasErrors': '{title}（有错误）',
   'vm.edit.section.highAvailability': '高可用性',
   'vm.edit.section.icon': '图标',
   'vm.edit.section.system': '系统',

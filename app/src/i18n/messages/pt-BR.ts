@@ -4268,6 +4268,7 @@ export const ptBR: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Opções de Boot',
   'vm.edit.section.console': 'Console',
   'vm.edit.section.general': 'Geral',
+  'vm.edit.section.hasErrors': '{title} (contém erros)',
   'vm.edit.section.highAvailability': 'Alta Disponibilidade',
   'vm.edit.section.icon': 'Ícone',
   'vm.edit.section.system': 'Sistema',

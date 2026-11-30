@@ -4434,6 +4434,7 @@ export const ru: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Параметры загрузки',
   'vm.edit.section.console': 'Консоль',
   'vm.edit.section.general': 'Общее',
+  'vm.edit.section.hasErrors': '{title} (есть ошибки)',
   'vm.edit.section.highAvailability': 'Высокая доступность',
   'vm.edit.section.icon': 'Значок',
   'vm.edit.section.system': 'Система',
