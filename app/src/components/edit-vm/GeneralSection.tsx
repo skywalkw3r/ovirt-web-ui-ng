@@ -11,12 +11,13 @@ import {
 } from '@patternfly/react-core'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
+import { vmNameError, type EditVmDraft } from './editVmDraft'
 import {
-  OPTIMIZED_FOR_OPTIONS,
-  VM_BIOS_TYPE_OPTIONS,
-  vmNameError,
-  type EditVmDraft,
-} from './editVmDraft'
+  BiosTypeField,
+  DeleteProtectionField,
+  OperatingSystemField,
+  OptimizedForField,
+} from './VmGeneralFields'
 
 // Presentational "General" section of the Edit Virtual Machine modal. It owns
 // no state and fetches nothing — the modal passes the shared draft plus the
@@ -97,68 +98,18 @@ export function GeneralSection({
         </FormSelect>
       </FormGroup>
 
-      <FormGroup
-        label={t('vmGeneral.term.operatingSystem')}
-        fieldId="edit-vm-os"
-        labelHelp={
-          <FieldHelp
-            field={t('vmGeneral.term.operatingSystem')}
-            content={t('fieldHelp.vm.operatingSystem')}
-          />
-        }
-      >
-        <FormSelect
-          id="edit-vm-os"
-          aria-label={t('vm.edit.general.os.aria')}
-          value={draft.osType}
-          onChange={(_event, value) => set('osType', value)}
-        >
-          {operatingSystems.map((os) => (
-            <FormSelectOption key={os.name} value={os.name} label={os.description ?? os.name} />
-          ))}
-        </FormSelect>
-      </FormGroup>
+      <OperatingSystemField
+        value={draft.osType}
+        onChange={(value) => set('osType', value)}
+        operatingSystems={operatingSystems}
+      />
 
-      <FormGroup
-        label={t('vm.edit.general.biosType')}
-        fieldId="edit-vm-bios-type"
-        labelHelp={
-          <FieldHelp field={t('vm.edit.general.biosType')} content={t('fieldHelp.vm.biosType')} />
-        }
-      >
-        <FormSelect
-          id="edit-vm-bios-type"
-          aria-label={t('vm.edit.general.biosType')}
-          value={draft.biosType}
-          onChange={(_event, value) => set('biosType', value)}
-        >
-          {VM_BIOS_TYPE_OPTIONS.map((option) => (
-            <FormSelectOption key={option.value} value={option.value} label={t(option.labelId)} />
-          ))}
-        </FormSelect>
-      </FormGroup>
+      <BiosTypeField value={draft.biosType} onChange={(value) => set('biosType', value)} />
 
-      <FormGroup
-        label={t('templateForm.optimizedFor')}
-        fieldId="edit-vm-optimized-for"
-        labelHelp={
-          <FieldHelp
-            field={t('templateForm.optimizedFor')}
-            content={t('fieldHelp.vm.optimizedFor')}
-          />
-        }
-      >
-        <FormSelect
-          id="edit-vm-optimized-for"
-          aria-label={t('templateForm.optimizedFor')}
-          value={draft.optimizedFor}
-          onChange={(_event, value) => set('optimizedFor', value)}
-        >
-          {OPTIMIZED_FOR_OPTIONS.map((option) => (
-            <FormSelectOption key={option.value} value={option.value} label={t(option.labelId)} />
-          ))}
-        </FormSelect>
-      </FormGroup>
+      <OptimizedForField
+        value={draft.optimizedFor}
+        onChange={(value) => set('optimizedFor', value)}
+      />
 
       <FormGroup
         label={t('templateForm.stateless')}
@@ -193,23 +144,10 @@ export function GeneralSection({
         />
       </FormGroup>
 
-      <FormGroup
-        label={t('templateForm.deleteProtection')}
-        fieldId="edit-vm-delete-protected"
-        labelHelp={
-          <FieldHelp
-            field={t('templateForm.deleteProtection')}
-            content={t('fieldHelp.vm.deleteProtection')}
-          />
-        }
-      >
-        <Switch
-          id="edit-vm-delete-protected"
-          aria-label={t('templateForm.aria.deleteProtection')}
-          isChecked={draft.deleteProtected}
-          onChange={(_event, checked) => set('deleteProtected', checked)}
-        />
-      </FormGroup>
+      <DeleteProtectionField
+        value={draft.deleteProtected}
+        onChange={(checked) => set('deleteProtected', checked)}
+      />
 
       {/* Read-only identity rows, mirroring webadmin: the template binding is
           fixed at creation and the VM ID is immutable. */}
