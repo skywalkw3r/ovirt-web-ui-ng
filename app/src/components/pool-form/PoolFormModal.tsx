@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Alert,
+  AlertActionLink,
   Button,
   Form,
   FormGroup,
@@ -27,11 +28,18 @@ import { ConsoleSection } from '../edit-vm/ConsoleSection'
 import { CustomPropertiesSection } from '../edit-vm/CustomPropertiesSection'
 import { ResourceAllocationSection } from '../edit-vm/ResourceAllocationSection'
 import { SystemSection } from '../edit-vm/SystemSection'
-import { vmMemoryError, type VmBaseDraft } from '../edit-vm/vmBaseDraft'
+import {
+  allContentDeviceFields,
+  vmMemoryError,
+  type AllContentState,
+  type DeviceLoadFields,
+  type VmBaseDraft,
+} from '../edit-vm/vmBaseDraft'
 import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
 import { OptionsSelect } from '../forms/OptionsSelect'
+import { useTemplateAllContentDevices, useVmAllContentDevices } from '../../hooks/useAllContent'
 import { templateKeys, useClusters, useTemplates } from '../../hooks/useCatalog'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
 import { vmKeys } from '../../hooks/useVms'
@@ -89,6 +97,10 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 // sub-element. Edit: the pool's own fields are diffed the same way; the VM
 // tabs show the pool VM's settings read-only (the engine does not read them on
 // PUT, and webadmin's Edit Pool disables them too).
+//
+// Serial console, sound card and VirtIO-SCSI are on neither the template read
+// nor the VM read (the engine fills them on an all_content read only), so they
+// come from the entity's all_content read, as in the template dialog.
 export function PoolFormModal({
   pool,
   isOpen,
@@ -105,17 +117,25 @@ export function PoolFormModal({
   )
   const [draft, setDraft] = useState<PoolDraft>(baseline)
   // Re-seed when the modal is pointed at a different pool (or flips between
-  // create and edit). Tracking the id we last seeded from and resetting during
-  // render keeps the draft in sync without an extra commit/flicker.
+  // create and edit), and every time it opens: the pages keep it mounted while
+  // closed, so without this a cancelled draft (with its overrides in the other
+  // tabs) would come back on the next New pool. Tracking what we last seeded
+  // from and resetting during render keeps the draft in sync without an extra
+  // commit/flicker.
   const [seededId, setSeededId] = useState(pool?.id)
-  // The template the VM tabs were last seeded from (create mode).
+  const [seededOpen, setSeededOpen] = useState(isOpen)
+  // The template the VM tabs were last seeded from (create mode), and the
+  // template whose all_content device flags were last folded in.
   const [seededTemplateId, setSeededTemplateId] = useState('')
-  if (seededId !== pool?.id) {
+  const [devicesSeededFor, setDevicesSeededFor] = useState('')
+  if (seededOpen !== isOpen) setSeededOpen(isOpen)
+  if (seededId !== pool?.id || (isOpen && !seededOpen)) {
     setSeededId(pool?.id)
     const seeded = pool ? poolToDraft(pool) : blankDraft()
     setBaseline(seeded)
     setDraft(seeded)
     setSeededTemplateId('')
+    setDevicesSeededFor('')
   }
 
   const patch = useCallback((changes: Partial<PoolDraft>) => {
@@ -148,13 +168,32 @@ export function PoolFormModal({
     seededTemplateId !== draft.templateId
   ) {
     // Picking (another) template re-seeds every VM tab from it; the pool's
-    // own fields (General) are kept.
+    // own fields (General) are kept. The device flags go back to "not loaded"
+    // until that template's all_content read is folded in below.
     setSeededTemplateId(draft.templateId)
+    setDevicesSeededFor('')
     const vmBase = poolVmBaseDraft(template.data, template.data.large_icon?.id ?? '')
     setBaseline({ ...draft, ...vmBase })
     setDraft({ ...draft, ...vmBase })
   }
   const templateSeeded = !isEdit && draft.templateId !== '' && seededTemplateId === draft.templateId
+
+  // The template's serial console, sound card and VirtIO-SCSI, folded into
+  // BOTH draft and baseline once the tabs are seeded. The seed waits out a
+  // fetch in flight. A failed read leaves the switches disabled and their keys
+  // out of the POST, so the engine takes the devices from the template.
+  const templateDevices = useTemplateAllContentDevices(draft.templateId, pickersEnabled)
+  if (
+    templateSeeded &&
+    templateDevices.isSuccess &&
+    !templateDevices.isFetching &&
+    devicesSeededFor !== draft.templateId
+  ) {
+    setDevicesSeededFor(draft.templateId)
+    const fields = allContentDeviceFields(templateDevices.data)
+    setBaseline((current) => ({ ...current, ...fields }))
+    setDraft((current) => ({ ...current, ...fields }))
+  }
 
   // ── Edit: the pool VM the engine reports on the pool read (a representative
   // member), shown read-only. Same key and queryFn as the VM detail page.
@@ -164,9 +203,21 @@ export function PoolFormModal({
     queryFn: () => getVm(poolVmId),
     enabled: isOpen && poolVmId !== '',
   })
-  const vmView: VmBaseDraft | undefined = poolVm.data
-    ? poolVmBaseDraft(poolVm.data, vmLargeIconId(poolVm.data) ?? '')
+  const poolVmDevices = useVmAllContentDevices(poolVmId, isOpen && isEdit)
+  const vmView: (VmBaseDraft & DeviceLoadFields) | undefined = poolVm.data
+    ? {
+        ...poolVmBaseDraft(poolVm.data, vmLargeIconId(poolVm.data) ?? ''),
+        ...allContentDeviceFields(poolVmDevices.data),
+      }
     : undefined
+
+  // The all_content read behind the device switches of the tabs on show.
+  const devices = isEdit ? poolVmDevices : templateDevices
+  const devicesLoaded = isEdit ? vmView?.devicesLoaded === true : draft.devicesLoaded
+  const allContent: AllContentState = {
+    loaded: devicesLoaded,
+    failed: devices.isError && !devicesLoaded,
+  }
 
   // Section context: the pool's cluster feeds the CPU-profile list and the
   // memory over-commit derivation (create only; edit is a read-only view).
@@ -254,7 +305,9 @@ export function PoolFormModal({
             id="pool-cluster"
             ariaLabel={t('common.field.cluster')}
             value={draft.clusterId}
-            onChange={(value) => set('clusterId', value)}
+            // A CPU profile belongs to one cluster: a pick made under the
+            // previous cluster goes back to the template's.
+            onChange={(value) => patch({ clusterId: value, cpuProfileId: baseline.cpuProfileId })}
             query={clusters}
             placeholder={{ label: t('poolForm.cluster.placeholder'), isDisabled: true }}
           >
@@ -527,6 +580,7 @@ export function PoolFormModal({
             // /vmpools (display.type only sets one), so headless is offered
             // only when the template already is headless.
             allowHeadless={(isEdit ? vmDraft : baseline).graphicsProtocol === 'headless'}
+            allContent={allContent}
             usbLockedReason={isEdit ? undefined : fromTemplate}
             idPrefix={SECTION_ID_PREFIX}
           />,
@@ -540,6 +594,7 @@ export function PoolFormModal({
             draft={vmDraft}
             onChange={onChange}
             cpuProfiles={cpuProfiles}
+            allContent={allContent}
             virtioScsiLockedReason={isEdit ? undefined : fromTemplate}
             idPrefix={SECTION_ID_PREFIX}
           />,
@@ -569,6 +624,23 @@ export function PoolFormModal({
     >
       <ModalHeader title={title} labelId="pool-form-title" />
       <ModalBody id="pool-form-body">
+        {showVmTabs && allContent.failed && (
+          <Alert
+            variant="warning"
+            isInline
+            title={t('vmBase.devices.error.title')}
+            data-testid="pool-form-devices-error"
+            style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
+            actionLinks={
+              <AlertActionLink onClick={() => void devices.refetch()}>
+                {t('common.action.retry')}
+              </AlertActionLink>
+            }
+          >
+            {t('vmBase.devices.error.body')}
+            {devices.error instanceof Error ? ` (${devices.error.message})` : ''}
+          </Alert>
+        )}
         <ModalVerticalTabs
           idPrefix="pool-form"
           ariaLabel={t('poolForm.sections.ariaLabel')}

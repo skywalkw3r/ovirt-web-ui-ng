@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import '../../test/env'
+import { useState } from 'react'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getPool, listPools } from '../../api/resources/pools'
-import { getVm } from '../../api/resources/vms'
+import { getVm, getVmAllContentDevices } from '../../api/resources/vms'
 import { setSessionToken } from '../../api/session'
 import { FIND_TIMEOUT_MS, renderWithProviders } from '../../test/render'
 import { PoolFormModal } from './PoolFormModal'
@@ -36,6 +37,20 @@ afterEach(() => {
 })
 
 const find = { timeout: FIND_TIMEOUT_MS }
+
+// The create dialog as the pools page hosts it: mounted once, opened and
+// closed through isOpen.
+function ReopenablePoolForm() {
+  const [isOpen, setIsOpen] = useState(true)
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(true)}>
+        reopen
+      </button>
+      <PoolFormModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
+    </>
+  )
+}
 const GiB = 1024 ** 3
 
 // Reads made by the test itself (outside the rendered providers) need a session.
@@ -75,13 +90,23 @@ describe('PoolFormModal (create)', () => {
     await user.selectOptions(monitors, '1')
     const usb = screen.getByRole('switch', { name: 'USB enabled' }) as HTMLInputElement
     expect(usb.disabled).toBe(true)
-    // sound card is on in the template; turning it off rides at pool level
-    await user.click(screen.getByRole('switch', { name: 'Soundcard enabled' }))
+    // The sound card is on in the template. Only its all_content read says
+    // so, and the switch waits for it; turning it off rides at pool level.
+    const soundcard = (await screen.findByRole(
+      'switch',
+      { name: 'Soundcard enabled' },
+      find,
+    )) as HTMLInputElement
+    expect(soundcard.checked).toBe(true)
+    await user.click(soundcard)
 
     await user.click(screen.getByRole('tab', { name: 'Resource Allocation' }))
-    expect(
-      (screen.getByRole('switch', { name: 'VirtIO-SCSI Enabled' }) as HTMLInputElement).disabled,
-    ).toBe(true)
+    // locked to the template's controller, and showing it
+    const virtioScsi = screen.getByRole('switch', {
+      name: 'VirtIO-SCSI Enabled',
+    }) as HTMLInputElement
+    expect(virtioScsi.disabled).toBe(true)
+    expect(virtioScsi.checked).toBe(true)
     await user.selectOptions(screen.getByRole('combobox', { name: 'CPU Shares' }), '2048')
 
     await user.click(screen.getByRole('button', { name: 'Create' }))
@@ -113,8 +138,61 @@ describe('PoolFormModal (create)', () => {
       memory: 8 * GiB,
       cpu_shares: 2048,
       display: { type: 'spice', monitors: 1 },
-      soundcard_enabled: false,
     })
+    // the devices are on the all_content read only
+    expect(await asTest(() => getVmAllContentDevices(created!.vm!.id!))).toMatchObject({
+      soundcardEnabled: false,
+      virtioScsiEnabled: true,
+    })
+  })
+
+  it('leaves the device flags out when the template device read fails', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    requestSpy.mockImplementation((path, opts) =>
+      path.startsWith('/templates?') && path.includes('all_content=true')
+        ? Promise.reject(new Error('boom'))
+        : passthrough.request!(path, opts),
+    )
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+
+    await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'dark-pool')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+    await waitFor(
+      () => expect(screen.getByRole('option', { name: 'win2022-base' })).toBeTruthy(),
+      find,
+    )
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), 'tpl-02')
+
+    // the dialog says why, and the device switches stay disabled
+    expect(await screen.findByTestId('pool-form-devices-error', {}, find)).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'Console' }))
+    expect(
+      (screen.getByRole('switch', { name: 'Soundcard enabled' }) as HTMLInputElement).disabled,
+    ).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body).not.toHaveProperty('soundcard_enabled')
+    expect(body).not.toHaveProperty('vm')
+  })
+
+  it('starts from a blank draft every time it opens', async () => {
+    // The pages keep the dialog mounted while closed.
+    const user = userEvent.setup()
+    renderWithProviders(<ReopenablePoolForm />)
+    await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'left-over')
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'reopen' }, find))
+    const name = (await screen.findByRole(
+      'textbox',
+      { name: 'Pool name' },
+      find,
+    )) as HTMLInputElement
+    expect(name.value).toBe('')
   })
 })
 
@@ -128,6 +206,15 @@ describe('PoolFormModal (edit)', () => {
     await user.click(await screen.findByRole('tab', { name: 'System' }, find))
     const memory = screen.getByRole('spinbutton', { name: 'Memory Size (GB)' })
     expect(memory.closest('fieldset')?.disabled).toBe(true)
+    // the device switches show the pool VM's all_content read
+    const devices = await asTest(() => getVmAllContentDevices(pool.vm!.id!))
+    await user.click(screen.getByRole('tab', { name: 'Console' }))
+    const soundcard = (await screen.findByRole(
+      'switch',
+      { name: 'Soundcard enabled' },
+      find,
+    )) as HTMLInputElement
+    expect(soundcard.checked).toBe(devices.soundcardEnabled)
     expect(
       screen.getByText(
         'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',

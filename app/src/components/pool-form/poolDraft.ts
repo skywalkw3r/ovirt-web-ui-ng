@@ -1,9 +1,11 @@
 import type { VmPool } from '../../api/schemas/pool'
 import type { MessageId } from '../../i18n/messages/en'
 import {
+  allContentDeviceFields,
   MAX_MEMORY_RATIO,
   vmBaseChangedPayload,
   vmBaseToDraft,
+  type DeviceLoadFields,
   type VmBaseDraft,
   type VmBaseRead,
 } from '../edit-vm/vmBaseDraft'
@@ -72,7 +74,13 @@ export interface PoolFields {
 //    engine rebuilds the VM configuration from an existing pool VM, so new VMs
 //    added by growing the pool copy the current settings. Webadmin's Edit Pool
 //    likewise disables every VM tab (PoolEditPopupWidget.disableAllTabs).
-export interface PoolDraft extends PoolFields, VmBaseDraft {}
+//
+// Serial console, sound card and VirtIO-SCSI are all_content device flags
+// (vmBaseDraft.ts, "All-content device flags"): the template read the tabs are
+// seeded from never carries them, so every seed starts them "not loaded"
+// (devicesLoaded false) and the dialog folds the template's all_content read
+// into draft and baseline.
+export interface PoolDraft extends PoolFields, VmBaseDraft, DeviceLoadFields {}
 
 // A read whose max is absent or 0 shows webadmin's 4x default, so the System
 // section never presents "max 0" (max is only sent when the user changes it).
@@ -81,9 +89,11 @@ function withMaxDefault(base: VmBaseDraft): VmBaseDraft {
 }
 
 // The VmBase slice of a pool draft, read from a template (create: the base the
-// engine maps `vm` over) or from a pool VM (edit: the read-only view).
-export function poolVmBaseDraft(source: VmBaseRead, iconId = ''): VmBaseDraft {
-  return withMaxDefault(vmBaseToDraft(source, iconId))
+// engine maps `vm` over) or from a pool VM (edit: the read-only view). The
+// device flags are placeholders until the entity's all_content read is folded
+// in with allContentDeviceFields.
+export function poolVmBaseDraft(source: VmBaseRead, iconId = ''): VmBaseDraft & DeviceLoadFields {
+  return { ...withMaxDefault(vmBaseToDraft(source, iconId)), ...allContentDeviceFields(undefined) }
 }
 
 // Pool read model → pool fields. Every optional field gets a concrete fallback
@@ -145,10 +155,19 @@ const VM_KEYS_NOT_READ_BY_POOL_ADD = [
   'storage_error_resume_behaviour',
 ] as const
 
+// Whether both sides hold the template's all_content device flags. Until they
+// do, the serial console and sound card are placeholders, and a placeholder
+// sent as a change would add or remove a device the user never touched.
+function devicesRead(draft: PoolDraft, baseline: PoolDraft): boolean {
+  return draft.devicesLoaded && baseline.devicesLoaded
+}
+
 // The `vm` sub-element of POST /vmpools: the VmBase fields that moved from the
 // template, without the keys the pool add ignores. {} when nothing moved.
 export function poolVmOverrides(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
-  const overrides = vmBaseChangedPayload(draft, baseline)
+  const overrides = vmBaseChangedPayload(draft, baseline, {
+    devicesRead: devicesRead(draft, baseline),
+  })
   for (const key of VM_KEYS_NOT_READ_BY_POOL_ADD) delete overrides[key]
   return overrides
 }
@@ -171,7 +190,7 @@ export function newPoolPayload(draft: PoolDraft, baseline: PoolDraft): Record<st
     prestarted_vms: Number(draft.prestartedVms),
     max_user_vms: Number(draft.maxUserVms),
   }
-  if (draft.soundcardEnabled !== baseline.soundcardEnabled) {
+  if (devicesRead(draft, baseline) && draft.soundcardEnabled !== baseline.soundcardEnabled) {
     payload.soundcard_enabled = draft.soundcardEnabled
   }
   const vm = poolVmOverrides(draft, baseline)

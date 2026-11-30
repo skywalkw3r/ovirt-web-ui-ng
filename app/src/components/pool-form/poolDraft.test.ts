@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VmPool } from '../../api/schemas/pool'
 import { TemplateSchema } from '../../api/schemas/template'
+import { allContentDeviceFields } from '../edit-vm/vmBaseDraft'
 import {
   BLANK_TEMPLATE_ID,
   blankDraft,
@@ -32,13 +33,22 @@ const template = TemplateSchema.parse({
   large_icon: { id: 'icon-windows' },
 })
 
+// The template's all_content device flags, as the dialog folds them in.
+const templateDevices = allContentDeviceFields({
+  serialConsoleEnabled: false,
+  soundcardEnabled: true,
+  virtioScsiEnabled: true,
+})
+
 // A submittable create-mode draft seeded from `template`: the blank pool
-// defaults plus the three required fields the modal gates Save on. Returns the
-// draft and its baseline (the template seed).
+// defaults plus the three required fields the modal gates Save on, with the
+// template's device flags read. Returns the draft and its baseline (the
+// template seed).
 function seeded(overrides: Partial<PoolDraft> = {}): { draft: PoolDraft; baseline: PoolDraft } {
   const baseline: PoolDraft = {
     ...blankDraft(),
     ...poolVmBaseDraft(template, 'icon-windows'),
+    ...templateDevices,
     name: 'qa-pool',
     clusterId: 'cluster-01',
     templateId: 'tpl-02',
@@ -142,6 +152,23 @@ describe('newPoolPayload', () => {
     const payload = newPoolPayload(draft, baseline)
     expect(payload.soundcard_enabled).toBe(false)
     expect(payload).not.toHaveProperty('vm')
+  })
+
+  it('sends no device flag until the template all_content read was folded in', () => {
+    // Before that read the flags are placeholders (off), not the template's
+    // devices: sent as a change they would add or remove a device.
+    const baseline: PoolDraft = {
+      ...blankDraft(),
+      ...poolVmBaseDraft(template, 'icon-windows'),
+      name: 'qa-pool',
+      clusterId: 'cluster-01',
+      templateId: 'tpl-02',
+    }
+    expect(baseline.devicesLoaded).toBe(false)
+    const draft = { ...baseline, soundcardEnabled: true, serialConsoleEnabled: true, monitors: 1 }
+    const payload = newPoolPayload(draft, baseline)
+    expect(payload).not.toHaveProperty('soundcard_enabled')
+    expect(payload.vm).toEqual({ display: { monitors: 1 } })
   })
 })
 
@@ -284,14 +311,22 @@ describe('poolVmBaseDraft', () => {
       coresPerSocket: 4,
       graphicsProtocol: 'spice',
       monitors: 2,
-      soundcardEnabled: true,
-      virtioScsiEnabled: true,
       cpuShares: 1024,
       iconId: 'icon-windows',
     })
     expect(
       poolVmBaseDraft(TemplateSchema.parse({ id: 't', name: 't', memory: 1024 * MiB })),
     ).toMatchObject({ memoryMb: 1024, maxMemoryMb: 4096 })
+  })
+
+  it('leaves the device flags as placeholders, whatever the read carries', () => {
+    // A live template read never carries them; only the all_content read does.
+    expect(poolVmBaseDraft(template, 'icon-windows')).toMatchObject({
+      devicesLoaded: false,
+      soundcardEnabled: false,
+      serialConsoleEnabled: false,
+      virtioScsiEnabled: false,
+    })
   })
 })
 
