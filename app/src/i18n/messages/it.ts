@@ -2427,6 +2427,20 @@ export const it: LocaleCatalog = {
     'Le impostazioni delle VM sono fissate alla creazione del pool. Le VM aggiunte ampliando il pool le copiano.',
   'poolForm.vmSettings.loading': 'Caricamento delle impostazioni VM del pool',
   'poolForm.vmSettings.error': 'Impossibile caricare le impostazioni VM del pool.',
+  'poolForm.storage.title': 'Allocazione dello storage',
+  'poolForm.storage.autoSelect': 'Selezione automatica della destinazione',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Il motore sceglie il dominio di archiviazione di ogni disco in base allo spazio libero',
+  'poolForm.storage.disks.hint.manual':
+    'Ogni disco viene creato sul primo dominio di archiviazione attivo che contiene una copia del disco del template. Le destinazioni non si possono scegliere per singolo disco.',
+  'poolForm.storage.disks.hint.auto':
+    'Per ogni disco, il motore sceglie tra quelli mostrati il dominio di archiviazione con più spazio libero.',
+  'poolForm.storage.disks.ariaLabel': 'Dischi del template e relativi domini di archiviazione',
+  'poolForm.storage.disks.loading': 'Caricamento dei dischi del template',
+  'poolForm.storage.disks.error': 'Impossibile caricare i dischi del template.',
+  'poolForm.storage.disks.empty': 'Il template non ha dischi.',
+  'poolForm.storage.disks.noActive': 'Nessun dominio di archiviazione attivo contiene questo disco',
+  'poolForm.storage.disks.oneOf': 'Uno tra: {domains}',
   'clusters.remove.confirm.title': 'Rimuovere {name}?',
   'clusters.remove.confirm.body':
     'Il cluster verrà rimosso definitivamente. Questa operazione non può essere annullata.',
@@ -2700,6 +2714,8 @@ export const it: LocaleCatalog = {
     'Quante VM del pool il motore mantiene accese e pronte, così gli utenti ottengono una VM istantanea invece di attendere un avvio. Non può superare la dimensione del pool.',
   'fieldHelp.pool.maxUser':
     'Il numero massimo di VM che un singolo utente può prelevare da questo pool contemporaneamente.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Attivo: per ogni disco di una VM del pool, il motore sceglie il dominio di archiviazione con più spazio libero tra quelli che contengono una copia del disco del template. Disattivo: ogni disco va sul primo dominio attivo. Non si può modificare dopo la creazione del pool.',
   'fieldHelp.vm.cpuProfile':
     'Il profilo CPU (limiti QoS come un tetto di vCPU) applicato a questa VM, ricavato dal suo cluster.',
   'fieldHelp.vm.cpuShares':

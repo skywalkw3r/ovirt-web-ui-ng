@@ -180,6 +180,58 @@ describe('PoolFormModal (create)', () => {
     expect(body).not.toHaveProperty('vm')
   })
 
+  it('lists where the template disks go and sends auto_storage_select', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+
+    await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'sd-pool')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+    await waitFor(
+      () => expect(screen.getByRole('option', { name: 'centos-stream-9' })).toBeTruthy(),
+      find,
+    )
+    // tpl-01: centos9_root is copied to data and hosted_storage, centos9_data
+    // sits on data only
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), 'tpl-01')
+    await user.click(await screen.findByRole('tab', { name: 'Resource Allocation' }, find))
+
+    const autoSelect = screen.getByRole('switch', {
+      name: 'Auto select target',
+    }) as HTMLInputElement
+    expect(autoSelect.checked).toBe(false)
+    const table = await screen.findByRole(
+      'grid',
+      { name: 'Template disks and their storage domains' },
+      find,
+    )
+    const rowText = () =>
+      Array.from(table.querySelectorAll('tbody tr')).map((row) =>
+        Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent),
+      )
+    // off: the first active domain holding a copy of each disk
+    await waitFor(
+      () =>
+        expect(rowText()).toEqual([
+          ['centos9_root', '20 GiB', 'data'],
+          ['centos9_data', '50 GiB', 'data'],
+        ]),
+      find,
+    )
+    // on: the engine picks among the domains holding a copy
+    await user.click(autoSelect)
+    expect(rowText()).toEqual([
+      ['centos9_root', '20 GiB', 'One of: data, hosted_storage'],
+      ['centos9_data', '50 GiB', 'data'],
+    ])
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    const [body] = bodiesOf('POST', '/vmpools') as Record<string, unknown>[]
+    expect(body).toMatchObject({ name: 'sd-pool', auto_storage_select: true })
+  })
+
   it('starts from a blank draft every time it opens', async () => {
     // The pages keep the dialog mounted while closed.
     const user = userEvent.setup()
@@ -230,6 +282,23 @@ describe('PoolFormModal (edit)', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
 
     expect(bodiesOf('PUT', '/vmpools/pool-01')).toEqual([{ size: 6 }])
+  })
+
+  it('shows auto select target read-only, outside the VM fieldset', async () => {
+    // pool-01 carries auto_storage_select: 'true' in the fixtures; the engine
+    // refuses a change, so it is never sent
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Resource Allocation' }, find))
+    const autoSelect = screen.getByRole('textbox', {
+      name: 'Auto select target',
+    }) as HTMLInputElement
+    expect(autoSelect.value).toBe('Yes')
+    expect(autoSelect.readOnly).toBe(true)
+    expect(autoSelect.closest('fieldset')).toBeNull()
+    expect(screen.queryByRole('switch', { name: 'Auto select target' })).toBeNull()
   })
 
   it('closes without a request when nothing changed', async () => {

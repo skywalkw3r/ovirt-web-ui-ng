@@ -2437,6 +2437,20 @@ export const de: LocaleCatalog = {
     'VM-Einstellungen werden beim Erstellen des Pools festgelegt. VMs, die beim Vergrößern des Pools hinzukommen, übernehmen sie.',
   'poolForm.vmSettings.loading': 'VM-Einstellungen des Pools werden geladen',
   'poolForm.vmSettings.error': 'Die VM-Einstellungen des Pools konnten nicht geladen werden.',
+  'poolForm.storage.title': 'Speicherzuweisung',
+  'poolForm.storage.autoSelect': 'Ziel automatisch auswählen',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Die Engine wählt die Speicherdomäne jedes Datenträgers nach freiem Speicherplatz',
+  'poolForm.storage.disks.hint.manual':
+    'Jeder Datenträger wird auf der ersten aktiven Speicherdomäne angelegt, die eine Kopie des Vorlagen-Datenträgers enthält. Ziele lassen sich nicht pro Datenträger wählen.',
+  'poolForm.storage.disks.hint.auto':
+    'Für jeden Datenträger wählt die Engine unter den angezeigten Speicherdomänen die mit dem meisten freien Speicherplatz.',
+  'poolForm.storage.disks.ariaLabel': 'Vorlagen-Datenträger und ihre Speicherdomänen',
+  'poolForm.storage.disks.loading': 'Vorlagen-Datenträger werden geladen',
+  'poolForm.storage.disks.error': 'Die Vorlagen-Datenträger konnten nicht geladen werden.',
+  'poolForm.storage.disks.empty': 'Die Vorlage hat keine Datenträger.',
+  'poolForm.storage.disks.noActive': 'Keine aktive Speicherdomäne enthält diesen Datenträger',
+  'poolForm.storage.disks.oneOf': 'Eine von: {domains}',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',
@@ -2712,6 +2726,8 @@ export const de: LocaleCatalog = {
     'Wie viele Pool-VMs die Engine eingeschaltet und bereit hält, sodass Benutzer sofort eine VM erhalten, anstatt auf einen Start zu warten. Darf die Pool-Größe nicht überschreiten.',
   'fieldHelp.pool.maxUser':
     'Die maximale Anzahl an VMs, die ein einzelner Benutzer gleichzeitig aus diesem Pool entnehmen darf.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Ein: Für jeden Datenträger einer Pool-VM wählt die Engine unter den Speicherdomänen, die eine Kopie des Vorlagen-Datenträgers enthalten, die mit dem meisten freien Speicherplatz. Aus: Jeder Datenträger kommt auf die erste aktive. Lässt sich nach dem Anlegen des Pools nicht mehr ändern.',
   'fieldHelp.vm.cpuProfile':
     'Das CPU-Profil (QoS-Limits wie eine vCPU-Obergrenze), das auf diese VM angewendet und aus ihrem Cluster bezogen wird.',
   'fieldHelp.vm.cpuShares':

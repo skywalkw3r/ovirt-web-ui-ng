@@ -2841,6 +2841,21 @@ export const en = {
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
   'poolForm.vmSettings.error': 'The pool VM settings could not be loaded.',
+  // Pool dialog storage allocation (#73, PoolStorageAllocation)
+  'poolForm.storage.title': 'Storage allocation',
+  'poolForm.storage.autoSelect': 'Auto select target',
+  'poolForm.storage.autoSelect.switchLabel':
+    "The engine picks each disk's storage domain by free space",
+  'poolForm.storage.disks.hint.manual':
+    'Each disk is created on the first active storage domain that holds a copy of the template disk. Targets cannot be chosen per disk.',
+  'poolForm.storage.disks.hint.auto':
+    'For each disk, the engine picks the storage domain with the most free space among those shown.',
+  'poolForm.storage.disks.ariaLabel': 'Template disks and their storage domains',
+  'poolForm.storage.disks.loading': 'Loading the template disks',
+  'poolForm.storage.disks.error': 'The template disks could not be loaded.',
+  'poolForm.storage.disks.empty': 'The template has no disks.',
+  'poolForm.storage.disks.noActive': 'No active storage domain holds this disk',
+  'poolForm.storage.disks.oneOf': 'One of: {domains}',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3137,6 +3152,8 @@ export const en = {
     'How many pool VMs the engine keeps powered on and ready, so users get an instant VM instead of waiting for a boot. Cannot exceed the pool size.',
   'fieldHelp.pool.maxUser':
     'The maximum number of VMs a single user may take from this pool at once.',
+  'fieldHelp.pool.autoStorageSelect':
+    'On: for each disk of a pool VM, the engine picks the storage domain with the most free space among those that hold a copy of the template disk. Off: each disk goes to the first active one. Cannot be changed after the pool is created.',
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',
