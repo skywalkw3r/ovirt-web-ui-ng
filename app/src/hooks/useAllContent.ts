@@ -52,8 +52,8 @@ export function useTemplateTpm(templateId: string | undefined) {
 }
 
 // The template's all_content device flags (serial console, VirtIO-SCSI, sound
-// card), which the Edit Template dialog seeds its switches from. Not polled,
-// like the VM read.
+// card, TPM), which the Edit Template and New Pool dialogs seed their switches
+// from. Not polled, like the VM read.
 export function useTemplateAllContentDevices(templateId: string, enabled = true) {
   return useQuery({
     queryKey: allContentKeys.templateDevices(templateId),
