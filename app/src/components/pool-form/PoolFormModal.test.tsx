@@ -197,31 +197,34 @@ describe('PoolFormModal (create)', () => {
 })
 
 describe('PoolFormModal (edit)', () => {
-  it('shows the VM tabs read-only and sends only the changed pool fields', async () => {
+  const POOL_READ = '/vmpools/pool-01?all_content=true'
+  const readPaths = () => requestSpy.mock.calls.map(([path]) => path)
+
+  it('shows the pool VM configuration read-only and sends only the changed pool fields', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     const pool = await asTest(() => getPool('pool-01'))
     renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={onClose} />)
 
     await user.click(await screen.findByRole('tab', { name: 'System' }, find))
-    const memory = screen.getByRole('spinbutton', { name: 'Memory Size (GB)' })
+    const memory = screen.getByRole('spinbutton', { name: 'Memory Size (GB)' }) as HTMLInputElement
     expect(memory.closest('fieldset')?.disabled).toBe(true)
-    // the device switches show the pool VM's all_content read
-    const devices = await asTest(() => getVmAllContentDevices(pool.vm!.id!))
+    // the pool read's VM configuration (db-01, 16 GiB), not a member VM read
+    expect(memory.value).toBe('16')
+    expect(readPaths()).toContain(POOL_READ)
+    expect(readPaths().some((path) => path.startsWith('/vms/'))).toBe(false)
     await user.click(screen.getByRole('tab', { name: 'Console' }))
-    const soundcard = (await screen.findByRole(
-      'switch',
-      { name: 'Soundcard enabled' },
-      find,
-    )) as HTMLInputElement
-    expect(soundcard.checked).toBe(devices.soundcardEnabled)
     expect(
       screen.getByText(
         'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
       ),
     ).toBeTruthy()
 
+    // General names the template the pool read links by id
     await user.click(screen.getByRole('tab', { name: 'General' }))
+    const template = screen.getByRole('textbox', { name: 'Template' }) as HTMLInputElement
+    await waitFor(() => expect(template.value).toBe('centos-stream-9'), find)
+
     const size = screen.getByRole('spinbutton', { name: 'Number of VMs' })
     await user.clear(size)
     await user.type(size, '6')
@@ -231,14 +234,67 @@ describe('PoolFormModal (edit)', () => {
     expect(bodiesOf('PUT', '/vmpools/pool-01')).toEqual([{ size: 6 }])
   })
 
-  it('closes without a request when nothing changed', async () => {
+  it('shows the device flags the pool read carries', async () => {
+    // The pool VM's devices as doPopulate serves them, in string form.
+    requestSpy.mockImplementation(async (path, opts) => {
+      const body = await passthrough.request!(path, opts)
+      if (path !== POOL_READ) return body
+      const read = body as { vm: Record<string, unknown> }
+      return {
+        ...read,
+        vm: { ...read.vm, console: { enabled: 'true' }, soundcard_enabled: 'true' },
+      }
+    })
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
+    const soundcard = (await screen.findByRole(
+      'switch',
+      { name: 'Soundcard enabled' },
+      find,
+    )) as HTMLInputElement
+    expect(soundcard.checked).toBe(true)
+    const serial = screen.getByRole('switch', {
+      name: 'Enable VirtIO serial console',
+    }) as HTMLInputElement
+    expect(serial.checked).toBe(true)
+    expect(screen.queryByTestId('pool-form-devices-error')).toBeNull()
+  })
+
+  it('offers a retry when the pool read fails, then shows the VM tabs', async () => {
+    let failures = 1
+    requestSpy.mockImplementation((path, opts) => {
+      if (path === POOL_READ && failures > 0) {
+        failures -= 1
+        return Promise.reject(new Error('boom'))
+      }
+      return passthrough.request!(path, opts)
+    })
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    expect(
+      await screen.findByText('The pool VM settings could not be loaded.', { exact: false }, find),
+    ).toBeTruthy()
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByRole('tab', { name: 'System' }, find)).toBeTruthy()
+  })
+
+  it('shows General alone for a pool whose read carries no VM, and reads no more', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
     const pool = await asTest(() => getPool('pool-02'))
+    expect(pool.vm).toBeUndefined()
     renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={onClose} />)
 
     await user.click(await screen.findByRole('button', { name: 'Save' }, find))
     expect(onClose).toHaveBeenCalled()
     expect(bodiesOf('PUT', '/vmpools/pool-02')).toEqual([])
+    expect(screen.getAllByRole('tab')).toHaveLength(1)
+    expect(readPaths().some((path) => path.includes('all_content'))).toBe(false)
   })
 })

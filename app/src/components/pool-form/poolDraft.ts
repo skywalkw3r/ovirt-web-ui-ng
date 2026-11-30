@@ -1,4 +1,5 @@
-import type { VmPool } from '../../api/schemas/pool'
+import { allContentDevicesOf } from '../../api/resources/vms'
+import type { PoolVm, VmPool } from '../../api/schemas/pool'
 import type { MessageId } from '../../i18n/messages/en'
 import {
   allContentDeviceFields,
@@ -96,6 +97,17 @@ export function poolVmBaseDraft(source: VmBaseRead, iconId = ''): VmBaseDraft & 
   return { ...withMaxDefault(vmBaseToDraft(source, iconId)), ...allContentDeviceFields(undefined) }
 }
 
+// Edit mode's read-only view of the pool's VM configuration: the `vm` of the
+// pool's all_content read (getPoolAllContent), which carries the device flags
+// itself, so the view is complete (devicesLoaded) as soon as the read lands.
+export function poolVmView(vm: PoolVm): VmBaseDraft & DeviceLoadFields {
+  const iconId = (vm as { large_icon?: { id?: string } }).large_icon?.id ?? ''
+  return {
+    ...poolVmBaseDraft(vm, iconId),
+    ...allContentDeviceFields(allContentDevicesOf(vm)),
+  }
+}
+
 // Pool read model → pool fields. Every optional field gets a concrete fallback
 // so the draft has no undefined members. cluster/template ride from the read
 // model only to render the read-only edit rows — they are never sent back.
@@ -103,7 +115,7 @@ function poolFieldsOf(pool: VmPool): PoolFields {
   return {
     name: pool.name ?? '',
     clusterId: pool.cluster?.id ?? '',
-    templateId: pool.vm?.id ?? '',
+    templateId: pool.template?.id ?? '',
     description: pool.description ?? '',
     comment: pool.comment ?? '',
     type: pool.type ?? 'automatic',
@@ -115,8 +127,8 @@ function poolFieldsOf(pool: VmPool): PoolFields {
 }
 
 // Pool read model → draft (edit mode). PUT never reads the VmBase slice, so
-// it keeps its defaults here; the dialog shows the pool VM's settings
-// read-only from a poolVmBaseDraft of that VM instead.
+// it keeps its defaults here; the dialog shows the pool's VM configuration
+// read-only from poolVmView instead.
 export function poolToDraft(pool: VmPool): PoolDraft {
   return { ...poolVmBaseDraft({}), ...poolFieldsOf(pool) }
 }

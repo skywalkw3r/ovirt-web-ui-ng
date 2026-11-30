@@ -19,9 +19,7 @@ import {
   Switch,
   TextInput,
 } from '@patternfly/react-core'
-import { vmLargeIconId } from '../../api/resources/icons'
 import { getTemplate } from '../../api/resources/templates'
-import { getVm } from '../../api/resources/vms'
 import type { VmPool } from '../../api/schemas/pool'
 import { useT } from '../../i18n/useT'
 import { ConsoleSection } from '../edit-vm/ConsoleSection'
@@ -39,10 +37,9 @@ import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
 import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
 import { OptionsSelect } from '../forms/OptionsSelect'
-import { useTemplateAllContentDevices, useVmAllContentDevices } from '../../hooks/useAllContent'
+import { usePoolAllContent, useTemplateAllContentDevices } from '../../hooks/useAllContent'
 import { templateKeys, useClusters, useTemplates } from '../../hooks/useCatalog'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
-import { vmKeys } from '../../hooks/useVms'
 import {
   blankDraft,
   newPoolPayload,
@@ -50,6 +47,7 @@ import {
   poolEditPayload,
   poolToDraft,
   poolVmBaseDraft,
+  poolVmView,
   visibleTemplates,
   type PoolDraft,
 } from './poolDraft'
@@ -95,12 +93,13 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 // Create: picking a template seeds every VM tab from it and keeps that seed as
 // the BASELINE; the POST carries only what moved from it, as the `vm`
 // sub-element. Edit: the pool's own fields are diffed the same way; the VM
-// tabs show the pool VM's settings read-only (the engine does not read them on
-// PUT, and webadmin's Edit Pool disables them too).
+// tabs show the pool's VM configuration read-only (the engine does not read it
+// on PUT, and webadmin's Edit Pool disables those tabs too).
 //
-// Serial console, sound card and VirtIO-SCSI are on neither the template read
-// nor the VM read (the engine fills them on an all_content read only), so they
-// come from the entity's all_content read, as in the template dialog.
+// Serial console, sound card and VirtIO-SCSI are not on a plain read (the
+// engine fills them on an all_content read only), so create folds in the
+// template's all_content read, as in the template dialog, and edit reads the
+// pool with all_content, whose `vm` carries them.
 export function PoolFormModal({
   pool,
   isOpen,
@@ -155,11 +154,12 @@ export function PoolFormModal({
   const templates = useTemplates('', { enabled: pickersEnabled })
 
   // ── Create: the picked template's full read seeds the VM tabs. Same key
-  // and queryFn as the template detail page (useTemplate).
+  // and queryFn as the template detail page (useTemplate). Edit reads it too,
+  // for the name alone: the pool read links its template by id only.
   const template = useQuery({
     queryKey: templateKeys.detail(draft.templateId),
     queryFn: () => getTemplate(draft.templateId),
-    enabled: pickersEnabled && draft.templateId !== '',
+    enabled: isOpen && draft.templateId !== '',
   })
   if (
     !isEdit &&
@@ -177,6 +177,10 @@ export function PoolFormModal({
     setDraft({ ...draft, ...vmBase })
   }
   const templateSeeded = !isEdit && draft.templateId !== '' && seededTemplateId === draft.templateId
+  const editTemplateName =
+    pool?.template?.name ??
+    (template.data?.id === draft.templateId ? template.data.name : undefined) ??
+    (draft.templateId || '—')
 
   // The template's serial console, sound card and VirtIO-SCSI, folded into
   // BOTH draft and baseline once the tabs are seeded. The seed waits out a
@@ -195,28 +199,22 @@ export function PoolFormModal({
     setDraft((current) => ({ ...current, ...fields }))
   }
 
-  // ── Edit: the pool VM the engine reports on the pool read (a representative
-  // member), shown read-only. Same key and queryFn as the VM detail page.
-  const poolVmId = isEdit ? (pool.vm?.id ?? '') : ''
-  const poolVm = useQuery({
-    queryKey: vmKeys.detail(poolVmId),
-    queryFn: () => getVm(poolVmId),
-    enabled: isOpen && poolVmId !== '',
-  })
-  const poolVmDevices = useVmAllContentDevices(poolVmId, isOpen && isEdit)
-  const vmView: (VmBaseDraft & DeviceLoadFields) | undefined = poolVm.data
-    ? {
-        ...poolVmBaseDraft(poolVm.data, vmLargeIconId(poolVm.data) ?? ''),
-        ...allContentDeviceFields(poolVmDevices.data),
-      }
+  // ── Edit: the pool's VM configuration (what new members get) from the
+  // pool's own all_content read, device flags included, shown read-only. Only
+  // a pool whose read carries `vm` has one: an empty pool shows General alone.
+  const poolHasVm = isEdit && pool.vm !== undefined
+  const poolRead = usePoolAllContent(isEdit ? pool.id : '', isOpen && poolHasVm)
+  const poolVm = poolHasVm ? poolRead.data?.vm : undefined
+  const vmView: (VmBaseDraft & DeviceLoadFields) | undefined = poolVm
+    ? poolVmView(poolVm)
     : undefined
 
-  // The all_content read behind the device switches of the tabs on show.
-  const devices = isEdit ? poolVmDevices : templateDevices
-  const devicesLoaded = isEdit ? vmView?.devicesLoaded === true : draft.devicesLoaded
+  // The device switches of the tabs on show. In edit they come with the
+  // configuration itself, so they are loaded whenever the tabs are shown.
+  const devicesLoaded = isEdit ? vmView !== undefined : draft.devicesLoaded
   const allContent: AllContentState = {
     loaded: devicesLoaded,
-    failed: devices.isError && !devicesLoaded,
+    failed: !isEdit && templateDevices.isError && !devicesLoaded,
   }
 
   // Section context: the pool's cluster feeds the CPU-profile list and the
@@ -324,19 +322,15 @@ export function PoolFormModal({
         )}
       </FormGroup>
 
-      {/* The pool read model carries no template link — only the base VM
-          the engine built from it — so in edit the read-only row shows the
-          base VM id under an honest "Base VM" label, not "Template". */}
-      <FormGroup
-        label={isEdit ? t('poolForm.baseVm') : t('poolForm.template')}
-        isRequired={!isEdit}
-        fieldId="pool-template"
-      >
+      {/* In edit the pool read links its template by id only (absent on an
+          empty pool), so the row shows the name from the template read, and
+          the id until (or unless) that read lands. */}
+      <FormGroup label={t('poolForm.template')} isRequired={!isEdit} fieldId="pool-template">
         {isEdit ? (
           <TextInput
             id="pool-template"
-            aria-label={t('poolForm.baseVm')}
-            value={pool.vm?.id ?? '—'}
+            aria-label={t('poolForm.template')}
+            value={editTemplateName}
             readOnlyVariant="default"
           />
         ) : (
@@ -385,19 +379,19 @@ export function PoolFormModal({
             )}
           </>
         )}
-        {isEdit && poolVmId !== '' && poolVm.isPending && (
+        {poolHasVm && poolRead.isPending && (
           <Skeleton
             height="2.25rem"
             screenreaderText={t('poolForm.vmSettings.loading')}
             style={{ marginTop: 'var(--pf-t--global--spacer--sm)' }}
           />
         )}
-        {isEdit && poolVm.isError && (
+        {poolHasVm && poolRead.isError && (
           <FormHelperText>
             <HelperText>
               <HelperTextItem variant="error">
                 {t('poolForm.vmSettings.error')}{' '}
-                <Button variant="link" isInline onClick={() => void poolVm.refetch()}>
+                <Button variant="link" isInline onClick={() => void poolRead.refetch()}>
                   {t('common.action.retry')}
                 </Button>
               </HelperTextItem>
@@ -632,13 +626,13 @@ export function PoolFormModal({
             data-testid="pool-form-devices-error"
             style={{ marginBottom: 'var(--pf-t--global--spacer--md)' }}
             actionLinks={
-              <AlertActionLink onClick={() => void devices.refetch()}>
+              <AlertActionLink onClick={() => void templateDevices.refetch()}>
                 {t('common.action.retry')}
               </AlertActionLink>
             }
           >
             {t('vmBase.devices.error.body')}
-            {devices.error instanceof Error ? ` (${devices.error.message})` : ''}
+            {templateDevices.error instanceof Error ? ` (${templateDevices.error.message})` : ''}
           </Alert>
         )}
         <ModalVerticalTabs
