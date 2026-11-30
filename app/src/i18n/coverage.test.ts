@@ -90,6 +90,7 @@ describe('i18n catalog coverage', () => {
       ['notifications.bell.overCap', ['{BADGE_CAP}']],
       ['common.viewOptions.ariaLabelActive', ['{count}']],
       ['settings.menu.ariaLabel', ['{username}']],
+      ['vm.edit.section.hasErrors', ['{title}']],
       ['affinity.select.withCount', ['{count}', '{action}']],
     ]
     for (const [locale, catalog] of [['en', en] as const, ...CATALOGS]) {

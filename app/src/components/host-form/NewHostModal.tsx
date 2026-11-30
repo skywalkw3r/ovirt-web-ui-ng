@@ -386,6 +386,7 @@ export function NewHostModal({
             {
               key: 'general',
               title: t('hostForm.section.general'),
+              invalid: nameInvalid || addressInvalid || sshPortInvalid || clusterMissing,
               content: (
                 <GeneralSection draft={draft} set={set} clusters={clusters} clusterId={clusterId} />
               ),

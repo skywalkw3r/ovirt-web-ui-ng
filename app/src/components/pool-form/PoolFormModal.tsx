@@ -1005,7 +1005,17 @@ export function PoolFormModal({
   // The VM tabs: editable from the template seed in create, read-only from the
   // pool VM in edit.
   const sections: ModalTabSection[] = [
-    { key: 'general', title: t('vm.edit.section.general'), content: general },
+    {
+      key: 'general',
+      title: t('vm.edit.section.general'),
+      content: general,
+      // Every gate field but the template-seed wait lives on General.
+      invalid:
+        (!isEdit && (nameEmpty || clusterMissing || templateMissing)) ||
+        sizeInvalid ||
+        prestartedInvalid ||
+        maxUserInvalid,
+    },
   ]
   const vmDraft: (VmBaseDraft & VmBaseDepthDraft & TpmFields) | undefined = isEdit
     ? vmView
@@ -1027,6 +1037,7 @@ export function PoolFormModal({
       {
         key: 'system',
         title: t('vm.edit.section.system'),
+        invalid: memoryInvalid,
         content: wrap(
           <>
             {instanceTypePicker}

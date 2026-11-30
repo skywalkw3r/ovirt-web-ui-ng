@@ -412,7 +412,13 @@ export function ConfigureLocalStorageModal({ host, onClose }: { host: Host; onCl
         ariaLabel={t('host.configureLocalStorage.sectionsAria')}
         idPrefix="configure-local-storage"
         sections={[
-          { key: 'general', title: t('clusterForm.section.general'), content: general },
+          {
+            key: 'general',
+            title: t('clusterForm.section.general'),
+            content: general,
+            // Every field error resolveLocalStorage reports is a General field.
+            invalid: Object.keys(errors).length > 0,
+          },
           {
             key: 'optimization',
             title: t('clusterForm.section.optimization'),
