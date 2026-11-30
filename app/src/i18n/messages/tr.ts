@@ -2368,7 +2368,6 @@ export const tr: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Bir küme seçin',
   'poolForm.template': 'Şablon',
   'poolForm.template.placeholder': 'Bir şablon seçin',
-  'poolForm.baseVm': 'Temel VM',
   'poolForm.aria.description': 'Havuz açıklaması',
   'poolForm.aria.comment': 'Havuz yorumu',
   'poolForm.aria.type': 'Havuz türü',

@@ -2408,7 +2408,6 @@ export const fr: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Sélectionnez un cluster',
   'poolForm.template': 'Modèle',
   'poolForm.template.placeholder': 'Sélectionnez un modèle',
-  'poolForm.baseVm': 'VM de base',
   'poolForm.aria.description': 'Description du pool',
   'poolForm.aria.comment': 'Commentaire du pool',
   'poolForm.aria.type': 'Type de pool',

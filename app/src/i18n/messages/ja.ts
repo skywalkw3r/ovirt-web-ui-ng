@@ -2375,7 +2375,6 @@ export const ja: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'クラスターを選択',
   'poolForm.template': 'テンプレート',
   'poolForm.template.placeholder': 'テンプレートを選択',
-  'poolForm.baseVm': 'ベースVM',
   'poolForm.aria.description': 'プールの説明',
   'poolForm.aria.comment': 'プールのコメント',
   'poolForm.aria.type': 'プールタイプ',

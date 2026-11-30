@@ -2397,7 +2397,6 @@ export const ru: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Выберите кластер',
   'poolForm.template': 'Шаблон',
   'poolForm.template.placeholder': 'Выберите шаблон',
-  'poolForm.baseVm': 'Базовая ВМ',
   'poolForm.aria.description': 'Описание пула',
   'poolForm.aria.comment': 'Комментарий пула',
   'poolForm.aria.type': 'Тип пула',

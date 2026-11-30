@@ -2337,7 +2337,6 @@ export const ko: LocaleCatalog = {
   'poolForm.cluster.placeholder': '클러스터 선택',
   'poolForm.template': '템플릿',
   'poolForm.template.placeholder': '템플릿 선택',
-  'poolForm.baseVm': '기본 VM',
   'poolForm.aria.description': '풀 설명',
   'poolForm.aria.comment': '풀 주석',
   'poolForm.aria.type': '풀 유형',

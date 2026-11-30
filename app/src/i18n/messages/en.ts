@@ -2823,7 +2823,6 @@ export const en = {
   'poolForm.cluster.placeholder': 'Select a cluster',
   'poolForm.template': 'Template',
   'poolForm.template.placeholder': 'Select a template',
-  'poolForm.baseVm': 'Base VM',
   'poolForm.aria.description': 'Pool description',
   'poolForm.aria.comment': 'Pool comment',
   'poolForm.aria.type': 'Pool type',

@@ -2279,7 +2279,6 @@ export const zhCN: LocaleCatalog = {
   'poolForm.cluster.placeholder': '选择一个集群',
   'poolForm.template': '模板',
   'poolForm.template.placeholder': '选择一个模板',
-  'poolForm.baseVm': '基础虚拟机',
   'poolForm.aria.description': '池描述',
   'poolForm.aria.comment': '池注释',
   'poolForm.aria.type': '池类型',

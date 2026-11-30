@@ -2419,7 +2419,6 @@ export const de: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Cluster auswählen',
   'poolForm.template': 'Vorlage',
   'poolForm.template.placeholder': 'Vorlage auswählen',
-  'poolForm.baseVm': 'Basis-VM',
   'poolForm.aria.description': 'Poolbeschreibung',
   'poolForm.aria.comment': 'Poolkommentar',
   'poolForm.aria.type': 'Pool-Typ',
