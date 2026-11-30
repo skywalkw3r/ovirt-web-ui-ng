@@ -2432,6 +2432,20 @@ export const fr: LocaleCatalog = {
     'Les paramètres de VM sont fixés à la création du pool. Les VM ajoutées en agrandissant le pool les copient.',
   'poolForm.vmSettings.loading': 'Chargement des paramètres de VM du pool',
   'poolForm.vmSettings.error': "Les paramètres de VM du pool n'ont pas pu être chargés.",
+  'poolForm.storage.title': 'Allocation du stockage',
+  'poolForm.storage.autoSelect': 'Sélection automatique de la cible',
+  'poolForm.storage.autoSelect.switchLabel':
+    "Le moteur choisit le domaine de stockage de chaque disque selon l'espace libre",
+  'poolForm.storage.disks.hint.manual':
+    'Chaque disque est créé sur le premier domaine de stockage actif qui contient une copie du disque du modèle. Les cibles ne peuvent pas être choisies disque par disque.',
+  'poolForm.storage.disks.hint.auto':
+    "Pour chaque disque, le moteur choisit, parmi ceux affichés, le domaine de stockage disposant du plus d'espace libre.",
+  'poolForm.storage.disks.ariaLabel': 'Disques du modèle et leurs domaines de stockage',
+  'poolForm.storage.disks.loading': 'Chargement des disques du modèle',
+  'poolForm.storage.disks.error': "Les disques du modèle n'ont pas pu être chargés.",
+  'poolForm.storage.disks.empty': "Le modèle n'a aucun disque.",
+  'poolForm.storage.disks.noActive': 'Aucun domaine de stockage actif ne contient ce disque',
+  'poolForm.storage.disks.oneOf': "L'un de : {domains}",
   'clusters.remove.confirm.title': 'Supprimer {name} ?',
   'clusters.remove.confirm.body':
     'Le cluster sera supprimé définitivement. Cette action est irréversible.',
@@ -2707,6 +2721,8 @@ export const fr: LocaleCatalog = {
     'Nombre de VMs du pool que le moteur maintient allumées et prêtes, afin que les utilisateurs obtiennent une VM instantanément au lieu d’attendre un démarrage. Ne peut pas dépasser la taille du pool.',
   'fieldHelp.pool.maxUser':
     'Le nombre maximal de VMs qu’un même utilisateur peut prendre dans ce pool à la fois.',
+  'fieldHelp.pool.autoStorageSelect':
+    "Activé : pour chaque disque d'une VM du pool, le moteur choisit le domaine de stockage disposant du plus d'espace libre parmi ceux qui contiennent une copie du disque du modèle. Désactivé : chaque disque va sur le premier domaine actif. Ne peut plus être modifié une fois le pool créé.",
   'fieldHelp.vm.cpuProfile':
     "Le profil CPU (limites QoS telles qu'un plafond de vCPU) appliqué à cette VM, issu de son cluster.",
   'fieldHelp.vm.cpuShares':

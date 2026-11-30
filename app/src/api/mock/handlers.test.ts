@@ -771,6 +771,36 @@ describe('VM pool CRUD (mock)', () => {
     })
   })
 
+  it('stores auto_storage_select on create, off when the body omits it', async () => {
+    const auto = await settle(
+      createPool({
+        name: 'auto-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-01' },
+        auto_storage_select: true,
+      }),
+    )
+    expect(auto.auto_storage_select).toBe(true)
+    expect((await settle(getPool(auto.id))).auto_storage_select).toBe(true)
+    const plain = await settle(
+      createPool({ name: 'plain-pool', cluster: { id: 'cluster-01' }, template: { id: 'tpl-01' } }),
+    )
+    expect(plain.auto_storage_select).toBe(false)
+  })
+
+
+  it('rejects an auto_storage_select change on update (VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT)', async () => {
+    // pool-01 carries auto_storage_select: 'true' (string form) in the fixtures
+    await settleRejection(updatePool('pool-01', { auto_storage_select: false }), {
+      status: 409,
+      message: expect.stringContaining('auto storage select'),
+    })
+    // the same value is not a change
+    const updated = await settle(updatePool('pool-01', { auto_storage_select: true }))
+    expect(updated.auto_storage_select).toBe(true)
+  })
+
+
   it('409s deleting a pool that still has running VMs (delete guard)', async () => {
     // pool-02 (class-lab) carries running_vms: 3 in the fixtures
     await settleRejection(deletePool('pool-02'), {

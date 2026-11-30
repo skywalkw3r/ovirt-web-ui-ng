@@ -2417,6 +2417,20 @@ export const ptBR: LocaleCatalog = {
     'As configurações de VM são definidas na criação do pool. As VMs adicionadas ao aumentar o pool as copiam.',
   'poolForm.vmSettings.loading': 'Carregando as configurações de VM do pool',
   'poolForm.vmSettings.error': 'Não foi possível carregar as configurações de VM do pool.',
+  'poolForm.storage.title': 'Alocação de armazenamento',
+  'poolForm.storage.autoSelect': 'Selecionar destino automaticamente',
+  'poolForm.storage.autoSelect.switchLabel':
+    'O engine escolhe o domínio de armazenamento de cada disco pelo espaço livre',
+  'poolForm.storage.disks.hint.manual':
+    'Cada disco é criado no primeiro domínio de armazenamento ativo que tem uma cópia do disco do modelo. Os destinos não podem ser escolhidos por disco.',
+  'poolForm.storage.disks.hint.auto':
+    'Para cada disco, o engine escolhe, entre os mostrados, o domínio de armazenamento com mais espaço livre.',
+  'poolForm.storage.disks.ariaLabel': 'Discos do modelo e seus domínios de armazenamento',
+  'poolForm.storage.disks.loading': 'Carregando os discos do modelo',
+  'poolForm.storage.disks.error': 'Não foi possível carregar os discos do modelo.',
+  'poolForm.storage.disks.empty': 'O modelo não tem discos.',
+  'poolForm.storage.disks.noActive': 'Nenhum domínio de armazenamento ativo tem este disco',
+  'poolForm.storage.disks.oneOf': 'Um de: {domains}',
   'clusters.remove.confirm.title': 'Remover {name}?',
   'clusters.remove.confirm.body':
     'O cluster será removido permanentemente. Isso não pode ser desfeito.',
@@ -2690,6 +2704,8 @@ export const ptBR: LocaleCatalog = {
     'Quantas VMs do pool o engine mantém ligadas e prontas, para que os usuários obtenham uma VM instantânea em vez de esperar por uma inicialização. Não pode exceder o tamanho do pool.',
   'fieldHelp.pool.maxUser':
     'O número máximo de VMs que um único usuário pode obter deste pool ao mesmo tempo.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Ativado: para cada disco de uma VM do pool, o engine escolhe o domínio de armazenamento com mais espaço livre entre os que têm uma cópia do disco do modelo. Desativado: cada disco vai para o primeiro ativo. Não pode ser alterado depois que o pool é criado.',
   'fieldHelp.vm.cpuProfile':
     'O perfil de CPU (limites de QoS, como um teto de vCPU) aplicado a esta VM, obtido de seu cluster.',
   'fieldHelp.vm.cpuShares':

@@ -60,11 +60,14 @@ describe('getPool', () => {
       size: '5',
       type: 'automatic',
       stateful: 'true',
+      auto_storage_select: 'false',
       cluster: { id: 'cluster-01' },
     })
     const pool = await getPool('pool-01')
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/ovirt-engine/api/vmpools/pool-01')
     expect(pool.stateful).toBe(true)
+    // string scalar on the live engine
+    expect(pool.auto_storage_select).toBe(false)
     expect(pool.size).toBe(5)
     expect(pool.cluster?.id).toBe('cluster-01')
   })

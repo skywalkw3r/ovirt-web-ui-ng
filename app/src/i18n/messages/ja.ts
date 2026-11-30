@@ -2399,6 +2399,20 @@ export const ja: LocaleCatalog = {
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
   'poolForm.vmSettings.error': 'プールのVM設定を読み込めませんでした。',
+  'poolForm.storage.title': 'ストレージの割り当て',
+  'poolForm.storage.autoSelect': 'ターゲットを自動選択',
+  'poolForm.storage.autoSelect.switchLabel':
+    'エンジンが空き容量に基づいて各ディスクのストレージドメインを選択します',
+  'poolForm.storage.disks.hint.manual':
+    '各ディスクは、テンプレートディスクのコピーを持つ最初のアクティブなストレージドメインに作成されます。ディスクごとにターゲットを選択することはできません。',
+  'poolForm.storage.disks.hint.auto':
+    '各ディスクについて、エンジンは表示されたストレージドメインの中から空き容量が最も多いものを選択します。',
+  'poolForm.storage.disks.ariaLabel': 'テンプレートディスクとそのストレージドメイン',
+  'poolForm.storage.disks.loading': 'テンプレートディスクを読み込んでいます',
+  'poolForm.storage.disks.error': 'テンプレートディスクを読み込めませんでした。',
+  'poolForm.storage.disks.empty': 'このテンプレートにはディスクがありません。',
+  'poolForm.storage.disks.noActive': 'このディスクを持つアクティブなストレージドメインがありません',
+  'poolForm.storage.disks.oneOf': '次のいずれか: {domains}',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',
@@ -2671,6 +2685,8 @@ export const ja: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     'ユーザーが起動を待たずに即座にVMを取得できるように、エンジンが電源オンで待機させておくプールVMの数。プールサイズを超えることはできません。',
   'fieldHelp.pool.maxUser': '単一のユーザーがこのプールから一度に取得できるVMの最大数。',
+  'fieldHelp.pool.autoStorageSelect':
+    'オン: プールVMの各ディスクについて、エンジンはテンプレートディスクのコピーを持つストレージドメインの中から空き容量が最も多いものを選択します。オフ: 各ディスクは最初のアクティブなストレージドメインに配置されます。プールの作成後は変更できません。',
   'fieldHelp.vm.cpuProfile':
     'このVMに適用されるCPUプロファイル（vCPU上限などのQoS制限）。クラスターから取得されます。',
   'fieldHelp.vm.cpuShares':

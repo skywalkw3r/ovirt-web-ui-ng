@@ -51,6 +51,7 @@ import {
   visibleTemplates,
   type PoolDraft,
 } from './poolDraft'
+import { PoolStorageAllocation } from './PoolStorageAllocation'
 import './PoolFormModal.css'
 
 // Element-id namespace of the shared sections inside this dialog.
@@ -583,15 +584,31 @@ export function PoolFormModal({
       {
         key: 'resource-allocation',
         title: t('vm.edit.section.resourceAllocation'),
-        content: wrap(
-          <ResourceAllocationSection
-            draft={vmDraft}
-            onChange={onChange}
-            cpuProfiles={cpuProfiles}
-            allContent={allContent}
-            virtioScsiLockedReason={isEdit ? undefined : fromTemplate}
-            idPrefix={SECTION_ID_PREFIX}
-          />,
+        content: (
+          <>
+            {wrap(
+              <ResourceAllocationSection
+                draft={vmDraft}
+                onChange={onChange}
+                cpuProfiles={cpuProfiles}
+                allContent={allContent}
+                virtioScsiLockedReason={isEdit ? undefined : fromTemplate}
+                idPrefix={SECTION_ID_PREFIX}
+              />,
+            )}
+            {/* A pool-level setting, not part of the VM configuration, so it
+                sits outside the read-only VM fieldset in edit. */}
+            {isEdit ? (
+              <PoolStorageAllocation mode="edit" autoSelect={draft.autoStorageSelect} />
+            ) : (
+              <PoolStorageAllocation
+                mode="create"
+                templateId={draft.templateId}
+                autoSelect={draft.autoStorageSelect}
+                onChange={(on) => set('autoStorageSelect', on)}
+              />
+            )}
+          </>
         ),
       },
       {

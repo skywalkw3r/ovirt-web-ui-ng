@@ -99,6 +99,7 @@ describe('newPoolPayload', () => {
       prestartedVms: '1',
       maxUserVms: '2',
       stateful: true,
+      autoStorageSelect: true,
     })
     // Exact equality is the point: anything extra or missing here would ride
     // the POST and either 400 or stomp what the template provides.
@@ -108,12 +109,19 @@ describe('newPoolPayload', () => {
       template: { id: 'tpl-02' },
       type: 'manual',
       stateful: true,
+      auto_storage_select: true,
       description: 'lab pool',
       comment: 'q3',
       size: 4,
       prestarted_vms: 1,
       max_user_vms: 2,
     })
+  })
+
+  it('always sends auto_storage_select, off by default as in webadmin', () => {
+    // The engine reads it on create only, so it rides explicitly like stateful.
+    const { draft, baseline } = seeded()
+    expect(newPoolPayload(draft, baseline).auto_storage_select).toBe(false)
   })
 
   it('coerces the string-valued numeric fields to numbers', () => {
@@ -224,7 +232,7 @@ describe('poolEditPayload', () => {
 
   it('never sends the immutable fields or any VM setting', () => {
     // The engine's UpdateVmPoolCommand hard-rejects a change to the pool's
-    // identity fields, and BackendVmPoolResource.update ignores `vm`.
+    // identity fields and auto_storage_select, and BackendVmPoolResource.update ignores `vm`.
     const baseline = poolToDraft(pool)
     const draft: PoolDraft = {
       ...baseline,
@@ -233,6 +241,7 @@ describe('poolEditPayload', () => {
       templateId: 'tpl-02',
       type: 'automatic',
       stateful: false,
+      autoStorageSelect: true,
       memoryMb: 4096,
       soundcardEnabled: true,
       description: 'grown',
@@ -302,6 +311,17 @@ describe('poolToDraft', () => {
     expect(poolToDraft({ id: 'p', name: 'n', stateful: false }).stateful).toBe(false)
     // absent on the read → defaults off
     expect(poolToDraft({ id: 'p', name: 'n' }).stateful).toBe(false)
+  })
+
+  it('reads the coerced auto_storage_select boolean from the pool read model', () => {
+    expect(poolToDraft({ id: 'p', name: 'n', auto_storage_select: true }).autoStorageSelect).toBe(
+      true,
+    )
+    expect(poolToDraft({ id: 'p', name: 'n', auto_storage_select: false }).autoStorageSelect).toBe(
+      false,
+    )
+    // absent on the read → defaults off
+    expect(poolToDraft({ id: 'p', name: 'n' }).autoStorageSelect).toBe(false)
   })
 })
 
@@ -396,6 +416,7 @@ describe('blankDraft', () => {
       prestartedVms: '0',
       maxUserVms: '1',
       stateful: false,
+      autoStorageSelect: false,
     })
   })
 })

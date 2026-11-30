@@ -36,6 +36,14 @@ export const VmPoolSchema = z.looseObject({
   // after create (UpdateVmPoolCommand: VM_POOL_CANNOT_CHANGE_POOL_STATEFUL_OPTION).
   // Live engine serializes it as a JSON string — accept both forms.
   stateful: z.union([z.boolean(), z.stringbool()]).optional(),
+  // Auto select target: the engine picks, per disk, the storage domain with
+  // the most free space among those holding a copy of the template disk;
+  // otherwise each disk goes to the first active one
+  // (CommonVmPoolCommand.ensureDestinationImageMap). VmPoolMapper maps it both
+  // ways; immutable after create (UpdateVmPoolCommand:
+  // VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT). JSON string on the live
+  // engine — accept both forms.
+  auto_storage_select: z.union([z.boolean(), z.stringbool()]).optional(),
   // The pool's VM configuration: what new member VMs get. Every pool read
   // (BackendVmPoolsResource.deprecatedPopulate, list and single, when size > 0)
   // maps it from GetVmDataByPoolId, a member VM's data with the template's

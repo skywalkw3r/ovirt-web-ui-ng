@@ -2301,6 +2301,18 @@ export const zhCN: LocaleCatalog = {
   'poolForm.vmSettings.readOnly': '虚拟机设置在创建池时确定。扩大池时添加的虚拟机会复制这些设置。',
   'poolForm.vmSettings.loading': '正在加载池的虚拟机设置',
   'poolForm.vmSettings.error': '无法加载池的虚拟机设置。',
+  'poolForm.storage.title': '存储分配',
+  'poolForm.storage.autoSelect': '自动选择目标',
+  'poolForm.storage.autoSelect.switchLabel': '引擎根据可用空间为每个磁盘选择存储域',
+  'poolForm.storage.disks.hint.manual':
+    '每个磁盘都创建在第一个包含模板磁盘副本的活动存储域上。无法为单个磁盘选择目标。',
+  'poolForm.storage.disks.hint.auto': '对于每个磁盘，引擎从所示存储域中选择可用空间最多的一个。',
+  'poolForm.storage.disks.ariaLabel': '模板磁盘及其存储域',
+  'poolForm.storage.disks.loading': '正在加载模板磁盘',
+  'poolForm.storage.disks.error': '无法加载模板磁盘。',
+  'poolForm.storage.disks.empty': '该模板没有磁盘。',
+  'poolForm.storage.disks.noActive': '没有活动存储域包含此磁盘',
+  'poolForm.storage.disks.oneOf': '以下之一：{domains}',
   'clusters.remove.confirm.title': '移除 {name}？',
   'clusters.remove.confirm.body': '该集群将被永久移除。此操作无法撤消。',
   'clusters.remove.confirm.typeLabel': '输入「{name}」以确认',
@@ -2562,6 +2574,8 @@ export const zhCN: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     '引擎保持开机就绪的池内虚拟机数量，使用户可即时获得虚拟机而无需等待启动。不能超过池大小。',
   'fieldHelp.pool.maxUser': '单个用户一次可从此池获取的最大虚拟机数量。',
+  'fieldHelp.pool.autoStorageSelect':
+    '开启：对于池内虚拟机的每个磁盘，引擎从包含模板磁盘副本的存储域中选择可用空间最多的一个。关闭：每个磁盘放在第一个活动存储域上。创建池后无法更改。',
   'fieldHelp.vm.cpuProfile':
     '应用于此虚拟机的 CPU 配置文件（诸如 vCPU 上限之类的 QoS 限制），取自其所在集群。',
   'fieldHelp.vm.cpuShares':

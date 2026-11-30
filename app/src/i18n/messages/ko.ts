@@ -2360,6 +2360,20 @@ export const ko: LocaleCatalog = {
     'VM 설정은 풀을 만들 때 고정됩니다. 풀을 늘려 추가되는 VM은 이 설정을 복사합니다.',
   'poolForm.vmSettings.loading': '풀 VM 설정을 불러오는 중',
   'poolForm.vmSettings.error': '풀 VM 설정을 불러올 수 없습니다.',
+  'poolForm.storage.title': '스토리지 할당',
+  'poolForm.storage.autoSelect': '대상 자동 선택',
+  'poolForm.storage.autoSelect.switchLabel':
+    '엔진이 여유 공간을 기준으로 각 디스크의 스토리지 도메인을 선택합니다',
+  'poolForm.storage.disks.hint.manual':
+    '각 디스크는 템플릿 디스크의 사본이 있는 첫 번째 활성 스토리지 도메인에 생성됩니다. 디스크별로 대상을 선택할 수는 없습니다.',
+  'poolForm.storage.disks.hint.auto':
+    '각 디스크에 대해 엔진이 표시된 스토리지 도메인 중 여유 공간이 가장 많은 도메인을 선택합니다.',
+  'poolForm.storage.disks.ariaLabel': '템플릿 디스크와 해당 스토리지 도메인',
+  'poolForm.storage.disks.loading': '템플릿 디스크를 불러오는 중',
+  'poolForm.storage.disks.error': '템플릿 디스크를 불러올 수 없습니다.',
+  'poolForm.storage.disks.empty': '템플릿에 디스크가 없습니다.',
+  'poolForm.storage.disks.noActive': '이 디스크가 있는 활성 스토리지 도메인이 없습니다',
+  'poolForm.storage.disks.oneOf': '다음 중 하나: {domains}',
   'clusters.remove.confirm.title': '{name}을(를) 제거하시겠습니까?',
   'clusters.remove.confirm.body': '클러스터가 영구적으로 제거됩니다. 실행 취소할 수 없습니다.',
   'clusters.remove.confirm.typeLabel': '확인하려면 "{name}" 입력',
@@ -2630,6 +2644,8 @@ export const ko: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     '엔진이 전원을 켜고 준비 상태로 유지하는 풀 VM의 수로, 사용자가 부팅을 기다리지 않고 즉시 VM을 받을 수 있게 합니다. 풀 크기를 초과할 수 없습니다.',
   'fieldHelp.pool.maxUser': '한 사용자가 이 풀에서 동시에 사용할 수 있는 최대 VM 수입니다.',
+  'fieldHelp.pool.autoStorageSelect':
+    '켜기: 풀 VM의 각 디스크에 대해 엔진이 템플릿 디스크의 사본이 있는 스토리지 도메인 중 여유 공간이 가장 많은 도메인을 선택합니다. 끄기: 각 디스크는 첫 번째 활성 도메인에 배치됩니다. 풀을 만든 후에는 변경할 수 없습니다.',
   'fieldHelp.vm.cpuProfile':
     '해당 클러스터에서 가져와 이 VM에 적용되는 CPU 프로필(vCPU 상한과 같은 QoS 제한)입니다.',
   'fieldHelp.vm.cpuShares':

@@ -2392,6 +2392,20 @@ export const tr: LocaleCatalog = {
     "VM ayarları havuz oluşturulurken sabitlenir. Havuz büyütülünce eklenen VM'ler bu ayarları kopyalar.",
   'poolForm.vmSettings.loading': 'Havuz VM ayarları yükleniyor',
   'poolForm.vmSettings.error': 'Havuz VM ayarları yüklenemedi.',
+  'poolForm.storage.title': 'Depolama tahsisi',
+  'poolForm.storage.autoSelect': 'Hedefi otomatik seç',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Motor her diskin depolama alanını boş alana göre seçer',
+  'poolForm.storage.disks.hint.manual':
+    'Her disk, şablon diskinin bir kopyasını içeren ilk etkin depolama alanında oluşturulur. Hedefler disk başına seçilemez.',
+  'poolForm.storage.disks.hint.auto':
+    'Motor her disk için gösterilenler arasından en çok boş alana sahip depolama alanını seçer.',
+  'poolForm.storage.disks.ariaLabel': 'Şablon diskleri ve depolama alanları',
+  'poolForm.storage.disks.loading': 'Şablon diskleri yükleniyor',
+  'poolForm.storage.disks.error': 'Şablon diskleri yüklenemedi.',
+  'poolForm.storage.disks.empty': 'Şablonun diski yok.',
+  'poolForm.storage.disks.noActive': 'Bu diski içeren etkin depolama alanı yok',
+  'poolForm.storage.disks.oneOf': 'Şunlardan biri: {domains}',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',
@@ -2663,6 +2677,8 @@ export const tr: LocaleCatalog = {
     "Motorun kaç havuz VM'sini açık ve hazır tuttuğu, böylece kullanıcılar bir önyükleme beklemek yerine anında bir VM alır. Havuz boyutunu aşamaz.",
   'fieldHelp.pool.maxUser':
     'Tek bir kullanıcının bu havuzdan aynı anda alabileceği maksimum VM sayısı.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Açık: motor, havuz VM’sinin her diski için şablon diskinin kopyasını içeren depolama alanları arasından en çok boş alana sahip olanı seçer. Kapalı: her disk ilk etkin alana gider. Havuz oluşturulduktan sonra değiştirilemez.',
   'fieldHelp.vm.cpuProfile':
     "Bu VM'ye uygulanan, kümesinden alınan CPU profili (vCPU sınırı gibi QoS limitleri).",
   'fieldHelp.vm.cpuShares':
