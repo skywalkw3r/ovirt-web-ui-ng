@@ -12384,13 +12384,79 @@ function vmMatchesTerm(vm: MockVm, term: string): boolean {
   }
 }
 
+// The VM search's sortby fields the UI emits (useVms' VM_SEARCH_SORT_FIELDS),
+// each mapped to the fixture value it orders by. Host and data center resolve
+// through the inventories like the grid's joins; a field the fixtures cannot
+// order by (type: MockVm carries none) or an unknown one keeps the fixture
+// order (unmodeled syntax broadens rather than errors).
+function vmSortValue(vm: MockVm, field: string): string | number | undefined {
+  switch (field) {
+    case 'name':
+      return vm.name
+    case 'comment':
+      return vm.comment || undefined
+    case 'description':
+      return vm.description || undefined
+    case 'memory':
+      return vm.memory === undefined ? undefined : Number(vm.memory)
+    case 'creationdate':
+      return vm.creation_time === undefined ? undefined : Number(vm.creation_time)
+    case 'cluster':
+      return vm.cluster?.name
+    case 'host':
+      return hosts.find((h) => h.id === vm.host?.id)?.name
+    case 'datacenter': {
+      const cluster = clusters.find((c) => c.id === vm.cluster?.id)
+      return cluster?.data_center?.id
+    }
+    case 'uptime': {
+      const elapsed = vm.statistics?.statistic.find((s) => s.name === 'elapsed.time')
+      const value = elapsed?.values.value[0]?.datum
+      return value === undefined ? undefined : Number(value)
+    }
+    default:
+      return undefined
+  }
+}
+
+// Search tail clauses: `sortby <field> [asc|desc]` orders the result and
+// `page N` selects the Nth window of the collection's max= rows (the GET
+// /vms route applies the window). Neither is a match term.
+const VM_SORTBY_CLAUSE = /\bsortby\s+([\w.]+)(?:\s+(asc|desc))?/i
+const VM_PAGE_CLAUSE = /\bpage\s+(\d+)/i
+
+export function vmSearchPage(search: string | null): number | undefined {
+  const match = VM_PAGE_CLAUSE.exec(search ?? '')
+  return match === null ? undefined : Number(match[1])
+}
+
 function searchVms(search: string | null): MockVm[] {
   if (!search) return vms
-  const terms = search
+  const sortby = VM_SORTBY_CLAUSE.exec(search)
+  const bare = search
+    .replace(new RegExp(VM_SORTBY_CLAUSE, 'gi'), '')
+    .replace(new RegExp(VM_PAGE_CLAUSE, 'gi'), '')
+  const terms = bare
     .split(' and ')
     .map((term) => term.trim())
     .filter((term) => term !== '')
-  return vms.filter((vm) => terms.every((term) => vmMatchesTerm(vm, term)))
+  const matched = vms.filter((vm) => terms.every((term) => vmMatchesTerm(vm, term)))
+  if (sortby === null) return matched
+  const field = sortby[1].toLowerCase()
+  const sign = sortby[2]?.toLowerCase() === 'desc' ? -1 : 1
+  // rows without a value sort last in both directions, like the grid's sortRows
+  return [...matched].sort((a, b) => {
+    const left = vmSortValue(a, field)
+    const right = vmSortValue(b, field)
+    if (left === undefined || right === undefined) {
+      return left === right ? 0 : left === undefined ? 1 : -1
+    }
+    const order =
+      typeof left === 'number' && typeof right === 'number'
+        ? left - right
+        : String(left).localeCompare(String(right), undefined, { numeric: true })
+    return order * sign
+  })
 }
 
 // GET /events?search=... — the host detail Events tab emits host.name=<name>,
@@ -13153,7 +13219,17 @@ const routes: MockRoute[] = [
     handle: (_params, _body, query) => {
       const follows = (query.get('follow') ?? '').split(',')
       // the device flags ride all_content reads only (allContentView)
-      let vms: MockVm[] = searchVms(query.get('search')).map((vm) => allContentView(vm, query))
+      let vms: MockVm[] = searchVms(query.get('search'))
+      // max= bounds the result; with a `page N` search clause it is the window
+      // size and the Nth window is served (rows (N-1)*max … N*max-1). Without
+      // max= the read stays the unbounded full collection.
+      const max = Number(query.get('max'))
+      if (query.get('max') !== null && Number.isInteger(max) && max >= 0) {
+        const page = vmSearchPage(query.get('search')) ?? 1
+        const start = (Math.max(page, 1) - 1) * max
+        vms = vms.slice(start, start + max)
+      }
+      vms = vms.map((vm) => allContentView(vm, query))
       // follow=disk_attachments inlines each VM's attachment rows (bare disk
       // { id } links suffice) — listDiskVms' modeled reverse-lookup rung reads
       // this; the engine omits the key for VMs with no disks. Decorated on the
