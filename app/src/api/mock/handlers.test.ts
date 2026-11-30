@@ -666,6 +666,55 @@ describe('VM pool CRUD (mock)', () => {
     })
   })
 
+  it('applies a pool-level instance type over the template, then vm over that', async () => {
+    const created = await settle(
+      createPool({
+        name: 'typed-pool',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        size: 1,
+        instance_type: { id: 'instance-type-large' },
+        vm: {
+          cpu: { topology: { sockets: 1, cores: 1, threads: 1 } },
+          os: { type: 'rhel_9x64' },
+          bios: { type: 'q35_ovmf' },
+          type: 'server',
+          delete_protected: true,
+          quota: { id: 'quota-02' },
+        },
+      }),
+    )
+    expect(created.instance_type?.id).toBe('instance-type-large')
+    const member = await settle(getVm(created.vm!.id!))
+    expect(member).toMatchObject({
+      // the instance type's memory and monitors replace the template's
+      memory: 4 * 1024 ** 3,
+      memory_policy: { guaranteed: 2 * 1024 ** 3 },
+      // vm wins over the instance type
+      cpu: { topology: { sockets: 1, cores: 1, threads: 1 } },
+      // the template's graphics stay
+      display: { type: 'spice', monitors: 2 },
+      os: { type: 'rhel_9x64' },
+      bios: { type: 'q35_ovmf' },
+      type: 'server',
+      delete_protected: true,
+      quota: { id: 'quota-02' },
+    })
+    await settle(deletePool(created.id))
+  })
+
+  it('404s a create naming an unknown instance type', async () => {
+    await settleRejection(
+      createPool({
+        name: 'ghost-type',
+        cluster: { id: 'cluster-01' },
+        template: { id: 'tpl-02' },
+        instance_type: { id: 'instance-type-99' },
+      }),
+      { status: 404 },
+    )
+  })
+
   it('removes the member VMs with the pool', async () => {
     const created = await settle(
       createPool({
