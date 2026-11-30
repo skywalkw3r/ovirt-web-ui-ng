@@ -4,7 +4,11 @@ import { TemplateSchema } from '../../api/schemas/template'
 import {
   allContentDeviceFields,
   applyVmBaseChanges,
+  buildCompatibilityVersion,
   fieldSetter,
+  videoTypeChange,
+  videoTypeForProtocol,
+  videoTypeOptions,
   vmBaseChangedPayload,
   vmBaseToDraft,
   vmMemoryError,
@@ -24,7 +28,15 @@ const wire = {
   high_availability: { enabled: 'true', priority: '50' },
   lease: { storage_domain: { id: 'sd-01' } },
   storage_error_resume_behaviour: 'kill',
-  display: { type: 'spice', monitors: '2', smartcard_enabled: 'true', copy_paste_enabled: 'false' },
+  display: {
+    type: 'spice',
+    monitors: '2',
+    smartcard_enabled: 'true',
+    copy_paste_enabled: 'false',
+    allow_override: 'true',
+    disconnect_action_delay: '3',
+  },
+  custom_compatibility_version: { major: '4', minor: '6' },
   usb: { enabled: 'true' },
   soundcard_enabled: 'true',
   console: { enabled: 'true' },
@@ -77,6 +89,9 @@ describe('vmBaseToDraft', () => {
       virtioScsiMultiQueues: 4,
       customProperties: [{ name: 'sap_agent', value: 'true' }],
       iconId: 'icon-1',
+      allowConsoleReconnect: true,
+      disconnectActionDelay: 3,
+      customCompatibilityVersion: '4.6',
     })
   })
 
@@ -93,6 +108,9 @@ describe('vmBaseToDraft', () => {
       multiQueuesEnabled: true,
       customProperties: [],
       iconId: '',
+      allowConsoleReconnect: false,
+      disconnectActionDelay: 0,
+      customCompatibilityVersion: '',
     })
   })
 })
@@ -139,6 +157,81 @@ describe('vmBaseChangedPayload', () => {
   it('never writes headless and never sends a zero memory limit', () => {
     const draft: VmBaseDraft = { ...baseline, graphicsProtocol: 'headless', maxMemoryMb: 0 }
     expect(vmBaseChangedPayload(draft, baseline)).toEqual({})
+  })
+})
+
+describe('console and compatibility fields', () => {
+  const baseline: VmBaseDraft = vmBaseToDraft(VmSchema.parse(wire), 'icon-1')
+
+  it('sends strict user checking and the delay inside display, only when moved', () => {
+    const draft: VmBaseDraft = {
+      ...baseline,
+      allowConsoleReconnect: false,
+      disconnectActionDelay: 10,
+    }
+    expect(vmBaseChangedPayload(draft, baseline)).toEqual({
+      display: { allow_override: false, disconnect_action_delay: 10 },
+    })
+    expect(vmBaseChangedPayload({ ...baseline, disconnectActionDelay: 0 }, baseline)).toEqual({
+      display: { disconnect_action_delay: 0 },
+    })
+  })
+
+  it('sends a picked compatibility version and {} to follow the cluster again', () => {
+    expect(
+      vmBaseChangedPayload({ ...baseline, customCompatibilityVersion: '4.8' }, baseline),
+    ).toEqual({ custom_compatibility_version: { major: 4, minor: 8 } })
+    expect(vmBaseChangedPayload({ ...baseline, customCompatibilityVersion: '' }, baseline)).toEqual(
+      { custom_compatibility_version: {} },
+    )
+  })
+
+  it('reads a missing minor as 0 and a version without major as the cluster level', () => {
+    expect(vmBaseToDraft({ custom_compatibility_version: { major: 4 } })).toMatchObject({
+      customCompatibilityVersion: '4.0',
+    })
+    expect(vmBaseToDraft({ custom_compatibility_version: {} })).toMatchObject({
+      customCompatibilityVersion: '',
+    })
+    expect(buildCompatibilityVersion('4.7')).toEqual({ major: 4, minor: 7 })
+    expect(buildCompatibilityVersion('')).toEqual({})
+    expect(buildCompatibilityVersion('bogus')).toEqual({})
+  })
+})
+
+describe('video type helpers', () => {
+  it('offers QXL for SPICE, VGA and Bochs for VNC, nothing for headless', () => {
+    expect(videoTypeOptions('spice', 'qxl')).toEqual(['qxl'])
+    expect(videoTypeOptions('vnc', 'vga')).toEqual(['vga', 'bochs'])
+    expect(videoTypeOptions('vnc', 'vga', false)).toEqual(['vga'])
+    expect(videoTypeOptions('headless', '')).toEqual([])
+  })
+
+  it('folds in a loaded value the protocol would not offer', () => {
+    // A VNC console on a QXL device (webadmin can set it up).
+    expect(videoTypeOptions('vnc', 'qxl')).toEqual(['qxl', 'vga', 'bochs'])
+    expect(videoTypeOptions('vnc', 'cirrus', false)).toEqual(['cirrus', 'vga'])
+  })
+
+  it('follows a protocol change only when the current type no longer fits', () => {
+    expect(videoTypeForProtocol('vnc', 'qxl')).toBe('vga')
+    expect(videoTypeForProtocol('spice', 'bochs')).toBe('qxl')
+    expect(videoTypeForProtocol('vnc', 'bochs')).toBe('bochs')
+    expect(videoTypeForProtocol('vnc', 'bochs', false)).toBe('vga')
+    // headless keeps the value; the form never sends it while headless
+    expect(videoTypeForProtocol('headless', 'qxl')).toBe('qxl')
+  })
+
+  it('sends a moved video type unless unreported or headless', () => {
+    const baseline = { videoType: 'vga' }
+    expect(videoTypeChange({ videoType: 'bochs', graphicsProtocol: 'vnc' }, baseline)).toBe('bochs')
+    expect(videoTypeChange({ videoType: 'vga', graphicsProtocol: 'vnc' }, baseline)).toBeUndefined()
+    expect(
+      videoTypeChange({ videoType: 'bochs', graphicsProtocol: 'headless' }, baseline),
+    ).toBeUndefined()
+    expect(
+      videoTypeChange({ videoType: 'qxl', graphicsProtocol: 'spice' }, { videoType: '' }),
+    ).toBeUndefined()
   })
 })
 

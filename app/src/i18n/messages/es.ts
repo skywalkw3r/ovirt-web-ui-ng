@@ -4580,6 +4580,19 @@ export const es: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Máquina emulada personalizada',
   'vm.edit.system.customCpuModel': 'Modelo de CPU personalizado',
   'vm.edit.system.clusterDefault.placeholder': 'Predeterminado del clúster',
+  'vm.edit.console.videoType': 'Tipo de vídeo',
+  'fieldHelp.vm.videoType':
+    'La tarjeta de vídeo emulada. Las consolas SPICE usan QXL; las consolas VNC usan VGA o Bochs (Bochs requiere firmware UEFI). Se aplica la próxima vez que se inicie la VM.',
+  'vm.edit.console.strictUser.field': 'Comprobación estricta de usuarios',
+  'vm.edit.console.allowReconnect': 'Desactivar la comprobación estricta de usuarios',
+  'fieldHelp.vm.allowReconnect':
+    'Con la comprobación estricta de usuarios (predeterminada), una vez que un usuario ha abierto la consola desde que se inició la VM, el motor rechaza a cualquier otro usuario hasta que la VM se reinicie. Desactívela para que otro usuario pueda tomar la sesión de consola.',
+  'vm.edit.console.disconnectActionDelay': 'Retraso de la acción de desconexión (minutos)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Cuántos minutos esperar tras cerrarse la última sesión de consola antes de apagar la VM. Solo se usa con la acción de desconexión Apagar.',
+  'vm.edit.system.customCompatibilityVersion': 'Versión de compatibilidad personalizada',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Ejecutar con su propio nivel de compatibilidad en lugar del del clúster, por ejemplo para mantener un nivel anterior tras actualizar el clúster. El centro de datos debe admitir el nivel elegido.',
   'vm.edit.console.sso.field': 'Inicio de sesión único',
   'vm.edit.console.sso': 'Usar el inicio de sesión único del agente invitado',
   'vm.edit.console.fileTransfer.field': 'Transferencia de archivos SPICE',

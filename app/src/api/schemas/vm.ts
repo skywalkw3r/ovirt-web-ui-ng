@@ -94,6 +94,14 @@ export const VmSchema = z.looseObject({
   // for this VM only (webadmin's Custom Emulated Machine / Custom CPU Type).
   custom_emulated_machine: z.string().optional(),
   custom_cpu_model: z.string().optional(),
+  // System depth: the VM's own compatibility level ({ major, minor }); absent
+  // follows the cluster's. Numeric scalars arrive as JSON strings.
+  custom_compatibility_version: z
+    .looseObject({
+      major: z.coerce.number().optional(),
+      minor: z.coerce.number().optional(),
+    })
+    .optional(),
   // What the VM does when paused by an unrecoverable storage I/O error
   // (api-model VmStorageErrorResumeBehaviour): auto_resume | leave_paused | kill.
   storage_error_resume_behaviour: z.string().optional(),
@@ -281,6 +289,12 @@ export const VmSchema = z.looseObject({
       // opened the console since boot, the engine refuses every other user's
       // ticket (409) until a cold reboot. true = "Disable strict user checking".
       allow_override: z.union([z.boolean(), z.stringbool()]).optional(),
+      // Minutes the engine waits before a SHUTDOWN disconnect action runs.
+      disconnect_action_delay: z.coerce.number().optional(),
+      // The video device (api-model VideoType: vga | bochs | cirrus | qxl).
+      // Reported by engines whose api-model has it (ovirt-engine 4.5.7+), and
+      // only while the VM has a graphics device.
+      video_type: z.string().optional(),
     })
     .optional(),
   usb: z.looseObject({ enabled: z.union([z.boolean(), z.stringbool()]).optional() }).optional(),

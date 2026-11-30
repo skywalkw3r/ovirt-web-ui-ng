@@ -4312,6 +4312,19 @@ export const zhCN: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': '自定义模拟机器',
   'vm.edit.system.customCpuModel': '自定义 CPU 型号',
   'vm.edit.system.clusterDefault.placeholder': '集群默认',
+  'vm.edit.console.videoType': '视频类型',
+  'fieldHelp.vm.videoType':
+    '模拟的显卡。SPICE 控制台使用 QXL；VNC 控制台使用 VGA 或 Bochs（Bochs 需要 UEFI 固件）。在虚拟机下次启动时生效。',
+  'vm.edit.console.strictUser.field': '严格用户检查',
+  'vm.edit.console.allowReconnect': '禁用严格用户检查',
+  'fieldHelp.vm.allowReconnect':
+    '启用严格用户检查（默认）时，自虚拟机启动后一旦有用户打开过控制台，引擎会拒绝其他所有用户，直到虚拟机重启。禁用后，其他用户可以接管控制台会话。',
+  'vm.edit.console.disconnectActionDelay': '断开操作延迟（分钟）',
+  'fieldHelp.vm.disconnectActionDelay':
+    '最后一个控制台会话关闭后，关闭虚拟机前等待的分钟数。仅用于“关机”断开操作。',
+  'vm.edit.system.customCompatibilityVersion': '自定义兼容性版本',
+  'fieldHelp.vm.customCompatibilityVersion':
+    '使用自己的兼容性级别而不是集群的级别运行，例如在集群升级后保留较旧的级别。数据中心必须支持所选级别。',
   'vm.edit.console.sso.field': '单点登录',
   'vm.edit.console.sso': '使用客户机代理单点登录',
   'vm.edit.console.fileTransfer.field': 'SPICE 文件传输',

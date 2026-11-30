@@ -40,6 +40,7 @@ import {
   buildCdromChange,
   baselineAfterVmSave,
   baselineWithWatchdog,
+  bochsAllowed,
   buildWatchdogChange,
   draftToPayload,
   editRequiresRestart,
@@ -626,6 +627,14 @@ export function EditVmModal({
                   draft={draft}
                   onChange={patch}
                   allContent={{ loaded: draft.devicesLoaded, failed: devicesFailed }}
+                  // Only when the read reported the video type: an engine
+                  // without the field (before 4.5.7) would not accept it, and
+                  // a headless VM's read has no display block to carry it.
+                  videoType={
+                    baseline.videoType !== ''
+                      ? { draft, onChange: patch, bochs: bochsAllowed(draft.biosType) }
+                      : undefined
+                  }
                 />
               ),
             },

@@ -109,6 +109,50 @@ describe('TemplateFormModal (edit)', () => {
   })
 })
 
+describe('TemplateFormModal (edit): strict user checking, delay, compatibility version', () => {
+  it('shows the read values and saves only the moved ones', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    // tpl-01: strict user checking disabled, a 5 minute delay, level 4.6
+    const template = await readTemplate('tpl-01')
+    renderWithProviders(<TemplateFormModal template={template} isOpen onClose={onClose} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Console' }, find))
+    const strict = (await screen.findByRole(
+      'switch',
+      { name: 'Disable strict user checking' },
+      find,
+    )) as HTMLInputElement
+    expect(strict.checked).toBe(true)
+    const delay = screen.getByRole('spinbutton', {
+      name: 'Disconnect action delay (minutes)',
+    }) as HTMLInputElement
+    expect(delay.value).toBe('5')
+    // the template update path does not map the video type: not offered
+    expect(screen.queryByRole('combobox', { name: 'Video type' })).toBeNull()
+    await user.click(strict)
+
+    await user.click(screen.getByRole('tab', { name: 'System' }))
+    const version = screen.getByRole('combobox', {
+      name: 'Custom compatibility version',
+    }) as HTMLSelectElement
+    expect(version.value).toBe('4.6')
+    await user.selectOptions(version, '4.8')
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+    expect(bodiesOf('PUT', '/templates/tpl-01')).toEqual([
+      {
+        display: { allow_override: false },
+        custom_compatibility_version: { major: 4, minor: 8 },
+      },
+    ])
+    const saved = await readTemplate('tpl-01')
+    expect(saved.display).toMatchObject({ allow_override: false, disconnect_action_delay: 5 })
+    expect(saved.custom_compatibility_version).toEqual({ major: 4, minor: 8 })
+  })
+})
+
 describe('TemplateFormModal (create)', () => {
   it('creates a template from a powered-off VM with the overrides only', async () => {
     const user = userEvent.setup()

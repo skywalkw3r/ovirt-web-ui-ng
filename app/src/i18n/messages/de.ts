@@ -4606,6 +4606,19 @@ export const de: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Benutzerdefinierte emulierte Maschine',
   'vm.edit.system.customCpuModel': 'Benutzerdefiniertes CPU-Modell',
   'vm.edit.system.clusterDefault.placeholder': 'Cluster-Standard',
+  'vm.edit.console.videoType': 'Videotyp',
+  'fieldHelp.vm.videoType':
+    'Die emulierte Grafikkarte. SPICE-Konsolen verwenden QXL, VNC-Konsolen VGA oder Bochs (Bochs erfordert UEFI-Firmware). Wird beim nächsten Start der VM wirksam.',
+  'vm.edit.console.strictUser.field': 'Strikte Benutzerprüfung',
+  'vm.edit.console.allowReconnect': 'Strikte Benutzerprüfung deaktivieren',
+  'fieldHelp.vm.allowReconnect':
+    'Bei strikter Benutzerprüfung (Standard) lehnt die Engine alle anderen Benutzer bis zum Neustart der VM ab, sobald ein Benutzer seit dem Start der VM die Konsole geöffnet hat. Deaktivieren Sie sie, damit ein anderer Benutzer die Konsolensitzung übernehmen kann.',
+  'vm.edit.console.disconnectActionDelay': 'Verzögerung der Trennungsaktion (Minuten)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Wie viele Minuten nach dem Schließen der letzten Konsolensitzung gewartet wird, bevor die VM heruntergefahren wird. Gilt nur für die Trennungsaktion Herunterfahren.',
+  'vm.edit.system.customCompatibilityVersion': 'Benutzerdefinierte Kompatibilitätsversion',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Mit einer eigenen Kompatibilitätsstufe statt der des Clusters ausführen, etwa um nach einem Cluster-Upgrade eine ältere Stufe beizubehalten. Das Rechenzentrum muss die gewählte Stufe unterstützen.',
   'vm.edit.console.sso.field': 'Single Sign-On',
   'vm.edit.console.sso': 'Single Sign-On über den Gast-Agenten verwenden',
   'vm.edit.console.fileTransfer.field': 'SPICE-Dateiübertragung',

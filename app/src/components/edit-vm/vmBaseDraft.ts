@@ -8,7 +8,8 @@ import type { MessageId } from '../../i18n/messages/en'
 // pure VmBase fields are shared:
 //
 //   SystemSection             SystemFields            (+ overcommitPercent, topologyLocked)
-//   ConsoleSection            ConsoleFields           (+ allowHeadless, allContent)
+//   ConsoleSection            ConsoleFields           (+ allowHeadless, allContent,
+//                                                       videoType: VM-only, opt-in)
 //   HighAvailabilitySection   HighAvailabilityFields  (+ watchdog: VM-only, opt-in)
 //   ResourceAllocationSection ResourceAllocationFields (+ cpuProfiles query,
 //                                                       allContent,
@@ -87,6 +88,9 @@ export interface SystemFields extends MemoryFields {
   // per-entity overrides of the cluster's machine type / CPU model ('' = cluster default)
   customEmulatedMachine: string
   customCpuModel: string
+  // the entity's own compatibility level ('' = cluster's; else "major.minor",
+  // custom_compatibility_version)
+  customCompatibilityVersion: string
 }
 
 export interface ConsoleFields {
@@ -105,6 +109,56 @@ export interface ConsoleFields {
   serialConsoleEnabled: boolean
   // '' = engine default
   disconnectAction: string
+  // minutes before a SHUTDOWN disconnect action runs (display.disconnect_action_delay)
+  disconnectActionDelay: number
+  // webadmin's "Disable strict user checking" (display.allow_override, VmBase
+  // allowConsoleReconnect): another user may take over an open console without
+  // the VM being rebooted first
+  allowConsoleReconnect: boolean
+}
+
+// VM only: the video device (display.video_type: 'vga' | 'bochs' | 'cirrus' |
+// 'qxl'; '' = not reported). Only the VM update path maps it
+// (BackendVmResource sets defaultDisplayType from it, ovirt-engine 4.5.7+);
+// VmBaseMapper does not, so a template's is read-only. Sending it also
+// replaces the graphics devices with the one it implies (DisplayHelper
+// .setGraphicsToParams: qxl → SPICE, vga/bochs/cirrus → VNC), so the options
+// follow the graphics protocol (videoTypeOptions).
+export interface VideoTypeFields {
+  videoType: string
+}
+
+// The video types to offer for a graphics protocol: SPICE needs QXL; VNC gets
+// VGA and Bochs (QXL there would switch the VM to SPICE, see above). Bochs
+// needs UEFI firmware (webadmin's getSupportedDisplayTypes), so it is left out
+// when the form knows the firmware is BIOS. The loaded value is folded in when
+// it falls outside the list, so the select stays controlled and an untouched
+// value is never rewritten. Headless has no video device: nothing to offer.
+export function videoTypeOptions(protocol: string, current: string, bochs = true): string[] {
+  const offered =
+    protocol === 'spice' ? ['qxl'] : protocol === 'vnc' ? (bochs ? ['vga', 'bochs'] : ['vga']) : []
+  return current !== '' && !offered.includes(current) ? [current, ...offered] : offered
+}
+
+// The video type to keep when the graphics protocol changes: the current one
+// while the new protocol still offers it, else the first the protocol offers
+// ('' for headless). Keeps the pair the body sends consistent, since the
+// engine derives the graphics device from video_type when both are set.
+export function videoTypeForProtocol(protocol: string, current: string, bochs = true): string {
+  const offered = videoTypeOptions(protocol, '', bochs)
+  return offered.includes(current) ? current : (offered[0] ?? current)
+}
+
+// The display.video_type value to send, or undefined when it is unchanged or
+// cannot be sent: nothing was reported (an engine without the field), or the
+// draft is headless (no video device; the headless removal is the form's).
+export function videoTypeChange(
+  draft: VideoTypeFields & Pick<ConsoleFields, 'graphicsProtocol'>,
+  baseline: VideoTypeFields,
+): string | undefined {
+  if (baseline.videoType === '' || draft.videoType === '') return undefined
+  if (draft.graphicsProtocol === 'headless') return undefined
+  return draft.videoType !== baseline.videoType ? draft.videoType : undefined
 }
 
 export interface HighAvailabilityFields {
@@ -250,6 +304,8 @@ export interface VmBaseRead {
     smartcard_enabled?: boolean
     file_transfer_enabled?: boolean
     copy_paste_enabled?: boolean
+    allow_override?: boolean
+    disconnect_action_delay?: number
   }
   usb?: { enabled?: boolean }
   soundcard_enabled?: boolean
@@ -259,6 +315,7 @@ export interface VmBaseRead {
   serial_number?: { policy?: string; value?: string }
   custom_emulated_machine?: string
   custom_cpu_model?: string
+  custom_compatibility_version?: { major?: number; minor?: number }
   cpu_profile?: { id?: string }
   cpu_shares?: number
   io?: { threads?: number }
@@ -279,6 +336,23 @@ function bytesToMb(bytes: number | undefined): number {
 function graphicsProtocolOf(source: VmBaseRead): string {
   const type = source.display?.type
   return type === 'spice' || type === 'vnc' ? type : 'headless'
+}
+
+// "major.minor", or '' when the entity follows its cluster (the engine omits
+// the element) or the read carries no usable major.
+function compatibilityVersionOf(source: VmBaseRead): string {
+  const version = source.custom_compatibility_version
+  if (version?.major === undefined || Number.isNaN(version.major)) return ''
+  return `${version.major}.${version.minor ?? 0}`
+}
+
+// The custom_compatibility_version body for a draft value. '' clears the
+// override: an element without major/minor maps to Version(-1, -1), which
+// VmBaseMapper turns into null (isNotValid), the cluster's level.
+export function buildCompatibilityVersion(value: string): Record<string, unknown> {
+  const [major, minor] = value.split('.').map(Number)
+  if (value === '' || major === undefined || Number.isNaN(major)) return {}
+  return { major, minor: minor !== undefined && !Number.isNaN(minor) ? minor : 0 }
 }
 
 // The engine omits the wrapper (or the inner array) when no property is set.
@@ -307,6 +381,7 @@ export function vmBaseToDraft(source: VmBaseRead, iconId = ''): VmBaseDraft {
     customSerialNumber: source.serial_number?.value ?? '',
     customEmulatedMachine: source.custom_emulated_machine ?? '',
     customCpuModel: source.custom_cpu_model ?? '',
+    customCompatibilityVersion: compatibilityVersionOf(source),
     haEnabled: source.high_availability?.enabled ?? false,
     haPriority: source.high_availability?.priority ?? 1,
     leaseStorageDomainId: source.lease?.storage_domain?.id ?? '',
@@ -314,6 +389,10 @@ export function vmBaseToDraft(source: VmBaseRead, iconId = ''): VmBaseDraft {
     monitors: source.display?.monitors ?? 1,
     usbEnabled: source.usb?.enabled ?? false,
     disconnectAction: source.display?.disconnect_action ?? '',
+    disconnectActionDelay: source.display?.disconnect_action_delay ?? 0,
+    // Off (strict user checking) is the engine default; a headless entity's
+    // read carries no display block at all.
+    allowConsoleReconnect: source.display?.allow_override ?? false,
     graphicsProtocol: graphicsProtocolOf(source),
     vncKeyboardLayout: source.display?.keyboard_layout ?? '',
     smartcardEnabled: source.display?.smartcard_enabled ?? false,
@@ -454,6 +533,17 @@ export function applyVmBaseChanges(
   if (draft.spiceCopyPaste !== baseline.spiceCopyPaste) {
     child(payload, 'display').copy_paste_enabled = draft.spiceCopyPaste
   }
+  // Strict user checking and the shutdown delay: VmBaseMapper maps both for
+  // VMs, templates and pools (display.allow_override, .disconnect_action_delay).
+  if (draft.allowConsoleReconnect !== baseline.allowConsoleReconnect) {
+    child(payload, 'display').allow_override = draft.allowConsoleReconnect
+  }
+  if (
+    draft.disconnectActionDelay !== baseline.disconnectActionDelay &&
+    draft.disconnectActionDelay >= 0
+  ) {
+    child(payload, 'display').disconnect_action_delay = draft.disconnectActionDelay
+  }
   // Both are all_content device flags: sent only once they were read.
   if (devicesRead && draft.soundcardEnabled !== baseline.soundcardEnabled) {
     payload.soundcard_enabled = draft.soundcardEnabled
@@ -478,6 +568,13 @@ export function applyVmBaseChanges(
   }
   if (draft.customCpuModel !== baseline.customCpuModel) {
     payload.custom_cpu_model = draft.customCpuModel
+  }
+  // Custom compatibility version: { major, minor }, or {} to follow the
+  // cluster again (buildCompatibilityVersion).
+  if (draft.customCompatibilityVersion !== baseline.customCompatibilityVersion) {
+    payload.custom_compatibility_version = buildCompatibilityVersion(
+      draft.customCompatibilityVersion,
+    )
   }
   // Hardware-clock time zone. '' clears it to the engine default.
   if (draft.hardwareClockTimezone !== baseline.hardwareClockTimezone) {
