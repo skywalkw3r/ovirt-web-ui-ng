@@ -2386,6 +2386,12 @@ export const tr: LocaleCatalog = {
     "VM ayarları havuz oluşturulurken sabitlenir. Havuz büyütülünce eklenen VM'ler bu ayarları kopyalar.",
   'poolForm.vmSettings.loading': 'Havuz VM ayarları yükleniyor',
   'poolForm.vmSettings.error': 'Havuz VM ayarları yüklenemedi.',
+  'poolForm.spiceProxyEnabled': 'SPICE proxy’sini geçersiz kıl',
+  'poolForm.spiceProxy': 'Geçersiz kılan SPICE proxy adresi',
+  'poolForm.spiceProxy.headless': 'Havuz VM’lerinin grafik konsolu olmadığı sürece kullanılamaz.',
+  'poolForm.spiceProxy.error.required': 'SPICE proxy adresini girin veya geçersiz kılmayı kapatın.',
+  'poolForm.spiceProxy.error.format':
+    'Adresi [protokol://]ana makine[:bağlantı noktası] biçiminde girin, örneğin http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',
@@ -2657,6 +2663,8 @@ export const tr: LocaleCatalog = {
     "Motorun kaç havuz VM'sini açık ve hazır tuttuğu, böylece kullanıcılar bir önyükleme beklemek yerine anında bir VM alır. Havuz boyutunu aşamaz.",
   'fieldHelp.pool.maxUser':
     'Tek bir kullanıcının bu havuzdan aynı anda alabileceği maksimum VM sayısı.',
+  'fieldHelp.pool.spiceProxy':
+    'Bu havuzun VM’lerine giden SPICE konsol bağlantılarını kümenin veya genel SPICE proxy’si yerine bu proxy üzerinden yönlendirin. Diğer konsol ayarlarından farklı olarak havuz oluşturulduktan sonra da değiştirilebilir.',
   'fieldHelp.vm.cpuProfile':
     "Bu VM'ye uygulanan, kümesinden alınan CPU profili (vCPU sınırı gibi QoS limitleri).",
   'fieldHelp.vm.cpuShares':

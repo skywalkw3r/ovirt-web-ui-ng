@@ -29,10 +29,16 @@ import { CustomPropertiesSection } from '../edit-vm/CustomPropertiesSection'
 import { ResourceAllocationSection } from '../edit-vm/ResourceAllocationSection'
 import { SystemSection } from '../edit-vm/SystemSection'
 import {
-  allContentDeviceFields,
+  effectiveTpmEnabled,
+  tpmAvailability,
+  tpmLevelWarning,
+  type TpmAvailability,
+} from '../edit-vm/editVmDraft'
+import {
   vmMemoryError,
   type AllContentState,
   type DeviceLoadFields,
+  type TpmFields,
   type VmBaseDraft,
 } from '../edit-vm/vmBaseDraft'
 import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
@@ -40,16 +46,23 @@ import { FieldHelp } from '../forms/FieldHelp'
 import { ModalVerticalTabs, type ModalTabSection } from '../forms/ModalVerticalTabs'
 import { OptionsSelect } from '../forms/OptionsSelect'
 import { useTemplateAllContentDevices, useVmAllContentDevices } from '../../hooks/useAllContent'
-import { templateKeys, useClusters, useTemplates } from '../../hooks/useCatalog'
+import {
+  templateKeys,
+  useClusters,
+  useOperatingSystems,
+  useTemplates,
+} from '../../hooks/useCatalog'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
 import { vmKeys } from '../../hooks/useVms'
 import {
   blankDraft,
   newPoolPayload,
   POOL_TYPES,
+  poolAllContentFields,
   poolEditPayload,
   poolToDraft,
   poolVmBaseDraft,
+  spiceProxyError,
   visibleTemplates,
   type PoolDraft,
 } from './poolDraft'
@@ -59,6 +72,9 @@ import './PoolFormModal.css'
 const SECTION_ID_PREFIX = 'pool-form'
 
 const noChange = () => {}
+
+// The edit view's TPM toggle is display-only (inside the read-only fieldset).
+const TPM_READ_ONLY: TpmAvailability = { state: 'editable' }
 
 // A VM tab in edit mode: the engine ignores the VM configuration on PUT
 // /vmpools/{id}, so the section is shown for reference only. A disabled
@@ -98,9 +114,13 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 // tabs show the pool VM's settings read-only (the engine does not read them on
 // PUT, and webadmin's Edit Pool disables them too).
 //
-// Serial console, sound card and VirtIO-SCSI are on neither the template read
-// nor the VM read (the engine fills them on an all_content read only), so they
-// come from the entity's all_content read, as in the template dialog.
+// Serial console, sound card, VirtIO-SCSI and the TPM are on neither the
+// template read nor the VM read (the engine fills them on an all_content read
+// only), so they come from the entity's all_content read, as in the template
+// dialog.
+//
+// One Console field is the pool's own and stays editable in edit: the SPICE
+// proxy override (pool-level display.proxy, which PUT reads too).
 export function PoolFormModal({
   pool,
   isOpen,
@@ -178,7 +198,7 @@ export function PoolFormModal({
   }
   const templateSeeded = !isEdit && draft.templateId !== '' && seededTemplateId === draft.templateId
 
-  // The template's serial console, sound card and VirtIO-SCSI, folded into
+  // The template's serial console, sound card, VirtIO-SCSI and TPM, folded into
   // BOTH draft and baseline once the tabs are seeded. The seed waits out a
   // fetch in flight. A failed read leaves the switches disabled and their keys
   // out of the POST, so the engine takes the devices from the template.
@@ -190,7 +210,7 @@ export function PoolFormModal({
     devicesSeededFor !== draft.templateId
   ) {
     setDevicesSeededFor(draft.templateId)
-    const fields = allContentDeviceFields(templateDevices.data)
+    const fields = poolAllContentFields(templateDevices.data)
     setBaseline((current) => ({ ...current, ...fields }))
     setDraft((current) => ({ ...current, ...fields }))
   }
@@ -204,10 +224,10 @@ export function PoolFormModal({
     enabled: isOpen && poolVmId !== '',
   })
   const poolVmDevices = useVmAllContentDevices(poolVmId, isOpen && isEdit)
-  const vmView: (VmBaseDraft & DeviceLoadFields) | undefined = poolVm.data
+  const vmView: (VmBaseDraft & TpmFields & DeviceLoadFields) | undefined = poolVm.data
     ? {
         ...poolVmBaseDraft(poolVm.data, vmLargeIconId(poolVm.data) ?? ''),
-        ...allContentDeviceFields(poolVmDevices.data),
+        ...poolAllContentFields(poolVmDevices.data),
       }
     : undefined
 
@@ -222,10 +242,28 @@ export function PoolFormModal({
   // Section context: the pool's cluster feeds the CPU-profile list and the
   // memory over-commit derivation (create only; edit is a read-only view).
   const clusterId = draft.clusterId
-  const overcommitPercent = clusters.data?.find((cluster) => cluster.id === clusterId)
-    ?.memory_policy?.over_commit?.percent
+  const chosenCluster = clusters.data?.find((cluster) => cluster.id === clusterId)
+  const overcommitPercent = chosenCluster?.memory_policy?.over_commit?.percent
   const showVmTabs = templateSeeded || vmView !== undefined
   const cpuProfiles = useCpuProfileOptions(showVmTabs ? clusterId : '')
+
+  // ── Create: the TPM gate, as the New VM wizard derives it. The members take
+  // the template's chipset and guest OS (the pool dialog does not edit them)
+  // and the chosen cluster's level, default firmware and architecture. The
+  // POST carries the gated value, and only when it differs from the template's
+  // device.
+  const operatingSystems = useOperatingSystems({ enabled: pickersEnabled })
+  const templateRead = templateSeeded ? template.data : undefined
+  const tpmGate = tpmAvailability({
+    clusterVersion: chosenCluster?.version,
+    architecture: chosenCluster?.cpu?.architecture ?? templateRead?.cpu?.architecture,
+    biosType: templateRead?.bios?.type ?? '',
+    clusterBiosType: chosenCluster?.bios_type,
+    osTpmSupport: operatingSystems.data?.find((os) => os.name === templateRead?.os?.type)
+      ?.tpm_support,
+  })
+  const tpmLevelNotice =
+    effectiveTpmEnabled(draft.tpmEnabled, tpmGate) && tpmLevelWarning(chosenCluster?.version)
 
   const create = useCreatePool()
   const update = useUpdatePool()
@@ -241,7 +279,9 @@ export function PoolFormModal({
       }
       update.mutate({ id: pool.id, payload }, { onSuccess: () => onClose() })
     } else {
-      create.mutate(newPoolPayload(draft, baseline), { onSuccess: () => onClose() })
+      create.mutate(newPoolPayload(draft, baseline, { tpmAvailability: tpmGate }), {
+        onSuccess: () => onClose(),
+      })
     }
   }
 
@@ -261,12 +301,15 @@ export function PoolFormModal({
   const maxUserInvalid = !Number.isInteger(maxUser) || maxUser < 1 || maxUser > size
   // The VM tabs only validate in create; in edit they are a read-only view.
   const memoryInvalid = !isEdit && templateSeeded && vmMemoryError(draft) !== undefined
+  // The SPICE proxy is a pool field: checked in both modes.
+  const proxyError = spiceProxyError(draft, baseline)
   const invalid =
     (!isEdit && (nameEmpty || clusterMissing || templateMissing || !templateSeeded)) ||
     sizeInvalid ||
     prestartedInvalid ||
     maxUserInvalid ||
-    memoryInvalid
+    memoryInvalid ||
+    proxyError !== undefined
 
   const title = isEdit ? t('poolForm.title.edit', { name: pool.name }) : t('poolForm.title.new')
   const currentType = POOL_TYPES.find((poolType) => poolType.value === draft.type)
@@ -541,12 +584,74 @@ export function PoolFormModal({
     </Form>
   )
 
+  // The Console tab's pool-level SPICE proxy override (webadmin's "Override
+  // SPICE proxy"), outside the read-only fieldset so it stays editable in edit.
+  // Like webadmin, a pool without a graphical console cannot turn it on (one
+  // that has it on can still turn it off).
+  const spiceProxy = (headless: boolean) => (
+    <Form onSubmit={(event) => event.preventDefault()}>
+      <FormGroup
+        label={t('poolForm.spiceProxyEnabled')}
+        fieldId={`${SECTION_ID_PREFIX}-spice-proxy-enabled`}
+        labelHelp={
+          <FieldHelp
+            field={t('poolForm.spiceProxyEnabled')}
+            content={t('fieldHelp.pool.spiceProxy')}
+          />
+        }
+      >
+        <Switch
+          id={`${SECTION_ID_PREFIX}-spice-proxy-enabled`}
+          aria-label={t('poolForm.spiceProxyEnabled')}
+          isChecked={draft.spiceProxyEnabled}
+          isDisabled={headless && !draft.spiceProxyEnabled}
+          onChange={(_event, checked) => set('spiceProxyEnabled', checked)}
+        />
+        {headless && !draft.spiceProxyEnabled && (
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>{t('poolForm.spiceProxy.headless')}</HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        )}
+      </FormGroup>
+      {draft.spiceProxyEnabled && (
+        <FormGroup
+          label={t('poolForm.spiceProxy')}
+          isRequired
+          fieldId={`${SECTION_ID_PREFIX}-spice-proxy`}
+        >
+          <TextInput
+            id={`${SECTION_ID_PREFIX}-spice-proxy`}
+            isRequired
+            aria-label={t('poolForm.spiceProxy')}
+            placeholder="http://proxy.example.com:3128"
+            value={draft.spiceProxy}
+            validated={proxyError !== undefined ? 'error' : 'default'}
+            onChange={(_event, value) => set('spiceProxy', value)}
+          />
+          {proxyError !== undefined && (
+            <FormHelperText>
+              <HelperText>
+                <HelperTextItem variant="error">{t(proxyError)}</HelperTextItem>
+              </HelperText>
+            </FormHelperText>
+          )}
+        </FormGroup>
+      )}
+    </Form>
+  )
+
   // The VM tabs: editable from the template seed in create, read-only from the
   // pool VM in edit.
   const sections: ModalTabSection[] = [
     { key: 'general', title: t('vm.edit.section.general'), content: general },
   ]
-  const vmDraft: VmBaseDraft | undefined = isEdit ? vmView : templateSeeded ? draft : undefined
+  const vmDraft: (VmBaseDraft & TpmFields) | undefined = isEdit
+    ? vmView
+    : templateSeeded
+      ? draft
+      : undefined
   if (showVmTabs && vmDraft) {
     const onChange = isEdit ? noChange : patch
     const fromTemplate = t('poolForm.fromTemplate')
@@ -572,18 +677,23 @@ export function PoolFormModal({
       {
         key: 'console',
         title: t('vm.edit.section.console'),
-        content: wrap(
-          <ConsoleSection
-            draft={vmDraft}
-            onChange={onChange}
-            // Removing the graphics device is not expressible in POST
-            // /vmpools (display.type only sets one), so headless is offered
-            // only when the template already is headless.
-            allowHeadless={(isEdit ? vmDraft : baseline).graphicsProtocol === 'headless'}
-            allContent={allContent}
-            usbLockedReason={isEdit ? undefined : fromTemplate}
-            idPrefix={SECTION_ID_PREFIX}
-          />,
+        content: (
+          <>
+            {wrap(
+              <ConsoleSection
+                draft={vmDraft}
+                onChange={onChange}
+                // Removing the graphics device is not expressible in POST
+                // /vmpools (display.type only sets one), so headless is offered
+                // only when the template already is headless.
+                allowHeadless={(isEdit ? vmDraft : baseline).graphicsProtocol === 'headless'}
+                allContent={allContent}
+                usbLockedReason={isEdit ? undefined : fromTemplate}
+                idPrefix={SECTION_ID_PREFIX}
+              />,
+            )}
+            {spiceProxy(vmDraft.graphicsProtocol === 'headless')}
+          </>
         ),
       },
       {
@@ -594,6 +704,24 @@ export function PoolFormModal({
             draft={vmDraft}
             onChange={onChange}
             cpuProfiles={cpuProfiles}
+            // The pool-level tpm_enabled POST reads; the edit view shows the
+            // pool VM's device (PUT does not read it).
+            tpm={
+              isEdit
+                ? {
+                    draft: vmDraft,
+                    onChange: noChange,
+                    availability: TPM_READ_ONLY,
+                    removalPending: false,
+                  }
+                : {
+                    draft,
+                    onChange: patch,
+                    availability: tpmGate,
+                    removalPending: false,
+                    levelWarning: tpmLevelNotice,
+                  }
+            }
             allContent={allContent}
             virtioScsiLockedReason={isEdit ? undefined : fromTemplate}
             idPrefix={SECTION_ID_PREFIX}
@@ -612,6 +740,14 @@ export function PoolFormModal({
         ),
       },
     )
+  } else if (isEdit) {
+    // Edit without the pool VM's settings (still loading, failed, or a pool
+    // with no VM): the Console tab still carries the pool's own SPICE proxy.
+    sections.push({
+      key: 'console',
+      title: t('vm.edit.section.console'),
+      content: spiceProxy(false),
+    })
   }
 
   return (

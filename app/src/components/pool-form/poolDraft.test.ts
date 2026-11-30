@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { VmPool } from '../../api/schemas/pool'
 import { TemplateSchema } from '../../api/schemas/template'
-import { allContentDeviceFields } from '../edit-vm/vmBaseDraft'
 import {
   BLANK_TEMPLATE_ID,
   blankDraft,
+  effectiveSpiceProxy,
   newPoolPayload,
+  poolAllContentFields,
   poolEditPayload,
   type PoolDraft,
   poolToDraft,
   poolVmBaseDraft,
   poolVmOverrides,
+  spiceProxyError,
   visibleTemplates,
 } from './poolDraft'
 
@@ -34,10 +36,11 @@ const template = TemplateSchema.parse({
 })
 
 // The template's all_content device flags, as the dialog folds them in.
-const templateDevices = allContentDeviceFields({
+const templateDevices = poolAllContentFields({
   serialConsoleEnabled: false,
   soundcardEnabled: true,
   virtioScsiEnabled: true,
+  tpmEnabled: false,
 })
 
 // A submittable create-mode draft seeded from `template`: the blank pool
@@ -165,10 +168,72 @@ describe('newPoolPayload', () => {
       templateId: 'tpl-02',
     }
     expect(baseline.devicesLoaded).toBe(false)
-    const draft = { ...baseline, soundcardEnabled: true, serialConsoleEnabled: true, monitors: 1 }
+    const draft = {
+      ...baseline,
+      soundcardEnabled: true,
+      serialConsoleEnabled: true,
+      tpmEnabled: true,
+      monitors: 1,
+    }
     const payload = newPoolPayload(draft, baseline)
     expect(payload).not.toHaveProperty('soundcard_enabled')
+    expect(payload).not.toHaveProperty('tpm_enabled')
     expect(payload.vm).toEqual({ display: { monitors: 1 } })
+  })
+
+  it('sends the TPM at pool level only when it differs from the template device', () => {
+    const { draft, baseline } = seeded({ tpmEnabled: true })
+    const payload = newPoolPayload(draft, baseline)
+    expect(payload.tpm_enabled).toBe(true)
+    // pool level, never inside vm
+    expect(payload).not.toHaveProperty('vm')
+    // untouched: the members inherit the template's device
+    const untouched = seeded()
+    expect(newPoolPayload(untouched.draft, untouched.baseline)).not.toHaveProperty('tpm_enabled')
+  })
+
+  it('sends a TPM removal from a template that has one', () => {
+    const { draft, baseline } = seeded({ tpmEnabled: false })
+    const withTpm = { ...baseline, tpmEnabled: true }
+    expect(newPoolPayload(draft, withTpm).tpm_enabled).toBe(false)
+  })
+
+  it('sends the gated TPM value: forced on when required, off when unavailable', () => {
+    const { draft, baseline } = seeded()
+    expect(
+      newPoolPayload(draft, baseline, {
+        tpmAvailability: { state: 'required', reasonId: 'vm.edit.resources.tpm.reason.required' },
+      }).tpm_enabled,
+    ).toBe(true)
+    const withTpm = { ...baseline, tpmEnabled: true }
+    expect(
+      newPoolPayload({ ...draft, tpmEnabled: true }, withTpm, {
+        tpmAvailability: { state: 'unavailable', reasonId: 'vm.edit.resources.tpm.reason.uefi' },
+      }).tpm_enabled,
+    ).toBe(false)
+    // a forced value equal to the template's device is not sent
+    expect(
+      newPoolPayload({ ...draft, tpmEnabled: true }, withTpm, {
+        tpmAvailability: { state: 'required', reasonId: 'vm.edit.resources.tpm.reason.required' },
+      }),
+    ).not.toHaveProperty('tpm_enabled')
+  })
+
+  it('sends the SPICE proxy override at pool level, trimmed', () => {
+    const { draft, baseline } = seeded({
+      spiceProxyEnabled: true,
+      spiceProxy: '  http://proxy.example.com:3128 ',
+    })
+    const payload = newPoolPayload(draft, baseline)
+    expect(payload.display).toEqual({ proxy: 'http://proxy.example.com:3128' })
+    // not the VM's display block
+    expect(payload).not.toHaveProperty('vm')
+  })
+
+  it('sends no SPICE proxy while the override is off', () => {
+    // an address typed and then switched off is not an override
+    const { draft, baseline } = seeded({ spiceProxyEnabled: false, spiceProxy: 'proxy:3128' })
+    expect(newPoolPayload(draft, baseline)).not.toHaveProperty('display')
   })
 })
 
@@ -246,7 +311,116 @@ describe('poolEditPayload', () => {
   })
 })
 
+describe('poolEditPayload (SPICE proxy)', () => {
+  const pool: VmPool = {
+    id: 'pool-01',
+    name: 'dev-pool',
+    size: 5,
+    display: { proxy: 'http://proxy.example.com:3128' },
+  }
+
+  it('sends a changed proxy (PUT reads display.proxy)', () => {
+    const baseline = poolToDraft(pool)
+    const draft = { ...baseline, spiceProxy: 'spice://other.example.com:3129' }
+    expect(poolEditPayload(draft, baseline)).toEqual({
+      display: { proxy: 'spice://other.example.com:3129' },
+    })
+  })
+
+  it('clears the proxy with an empty string when the override is turned off', () => {
+    const baseline = poolToDraft(pool)
+    expect(poolEditPayload({ ...baseline, spiceProxyEnabled: false }, baseline)).toEqual({
+      display: { proxy: '' },
+    })
+  })
+
+  it('sets an override on a pool without one', () => {
+    const baseline = poolToDraft({ id: 'pool-02', name: 'class-lab' })
+    const draft = { ...baseline, spiceProxyEnabled: true, spiceProxy: '10.0.0.5:3128' }
+    expect(poolEditPayload(draft, baseline)).toEqual({ display: { proxy: '10.0.0.5:3128' } })
+  })
+
+  it('sends nothing for an untouched proxy or one only re-spaced', () => {
+    const baseline = poolToDraft(pool)
+    expect(poolEditPayload({ ...baseline }, baseline)).toEqual({})
+    expect(
+      poolEditPayload({ ...baseline, spiceProxy: ' http://proxy.example.com:3128 ' }, baseline),
+    ).toEqual({})
+  })
+
+  it('never sends the TPM, which PUT does not read', () => {
+    const baseline = poolToDraft(pool)
+    expect(poolEditPayload({ ...baseline, tpmEnabled: !baseline.tpmEnabled }, baseline)).toEqual({})
+  })
+})
+
+describe('spiceProxyError', () => {
+  const off = { ...blankDraft() }
+  const on = (spiceProxy: string) => ({ ...off, spiceProxyEnabled: true, spiceProxy })
+
+  it('is clear while the override is off', () => {
+    expect(spiceProxyError({ ...off, spiceProxy: 'not a proxy' }, off)).toBeUndefined()
+  })
+
+  it('requires an address once the override is on', () => {
+    expect(spiceProxyError(on(''), off)).toBe('poolForm.spiceProxy.error.required')
+    expect(spiceProxyError(on('   '), off)).toBe('poolForm.spiceProxy.error.required')
+  })
+
+  it.each([
+    'proxy.example.com',
+    'proxy.example.com:3128',
+    'http://proxy.example.com:3128',
+    'spice://proxy:3129',
+    '192.168.1.10:3128',
+    'http://[2001:db8::1]:3128',
+    '[fe80::1]',
+  ])('accepts %s ([protocol://]host[:port], as webadmin does)', (address) => {
+    expect(spiceProxyError(on(address), off)).toBeUndefined()
+  })
+
+  it.each([
+    'http://',
+    'proxy.example.com:',
+    'proxy.example.com:123456',
+    'http://proxy.example.com:3128/path',
+    'proxy example.com',
+    '-proxy.example.com',
+    '2001:db8::1',
+    'ht-tp://proxy',
+  ])('rejects %s', (address) => {
+    expect(spiceProxyError(on(address), off)).toBe('poolForm.spiceProxy.error.format')
+  })
+
+  it('does not re-check a stored proxy the edit leaves as it is', () => {
+    // a proxy set through the API in a form this check does not know never
+    // blocks an unrelated save
+    const stored = on('proxy.example.com/odd')
+    expect(spiceProxyError(stored, stored)).toBeUndefined()
+    expect(spiceProxyError(stored, off)).toBe('poolForm.spiceProxy.error.format')
+  })
+})
+
+describe('effectiveSpiceProxy', () => {
+  it('is the trimmed address while the override is on, else none', () => {
+    const draft = { ...blankDraft(), spiceProxy: ' proxy:3128 ' }
+    expect(effectiveSpiceProxy(draft)).toBe('')
+    expect(effectiveSpiceProxy({ ...draft, spiceProxyEnabled: true })).toBe('proxy:3128')
+  })
+})
+
 describe('poolToDraft', () => {
+  it('reads the SPICE proxy override from the pool read (display.proxy)', () => {
+    expect(
+      poolToDraft({ id: 'p', name: 'n', display: { proxy: 'http://proxy:3128' } }),
+    ).toMatchObject({ spiceProxyEnabled: true, spiceProxy: 'http://proxy:3128' })
+    // VmPoolMapper omits display when the pool has no proxy
+    expect(poolToDraft({ id: 'p', name: 'n' })).toMatchObject({
+      spiceProxyEnabled: false,
+      spiceProxy: '',
+    })
+  })
+
   it('maps a fully populated pool read model onto the pool fields', () => {
     const pool: VmPool = {
       id: 'pool-01',
@@ -321,11 +495,45 @@ describe('poolVmBaseDraft', () => {
 
   it('leaves the device flags as placeholders, whatever the read carries', () => {
     // A live template read never carries them; only the all_content read does.
-    expect(poolVmBaseDraft(template, 'icon-windows')).toMatchObject({
+    expect(
+      poolVmBaseDraft(
+        TemplateSchema.parse({ id: 't', name: 't', tpm_enabled: 'true', soundcard_enabled: true }),
+      ),
+    ).toMatchObject({
       devicesLoaded: false,
       soundcardEnabled: false,
       serialConsoleEnabled: false,
       virtioScsiEnabled: false,
+      tpmEnabled: false,
+    })
+  })
+})
+
+describe('poolAllContentFields', () => {
+  it('folds the all_content read in, the TPM included', () => {
+    expect(
+      poolAllContentFields({
+        serialConsoleEnabled: true,
+        soundcardEnabled: false,
+        virtioScsiEnabled: true,
+        tpmEnabled: true,
+      }),
+    ).toEqual({
+      devicesLoaded: true,
+      serialConsoleEnabled: true,
+      soundcardEnabled: false,
+      virtioScsiEnabled: true,
+      tpmEnabled: true,
+    })
+  })
+
+  it('gives the not-loaded placeholders before the read', () => {
+    expect(poolAllContentFields(undefined)).toEqual({
+      devicesLoaded: false,
+      serialConsoleEnabled: false,
+      soundcardEnabled: false,
+      virtioScsiEnabled: false,
+      tpmEnabled: false,
     })
   })
 })
@@ -343,6 +551,9 @@ describe('blankDraft', () => {
       prestartedVms: '0',
       maxUserVms: '1',
       stateful: false,
+      spiceProxyEnabled: false,
+      spiceProxy: '',
+      tpmEnabled: false,
     })
   })
 })

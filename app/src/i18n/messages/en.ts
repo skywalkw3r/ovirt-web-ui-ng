@@ -2841,6 +2841,12 @@ export const en = {
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
   'poolForm.vmSettings.error': 'The pool VM settings could not be loaded.',
+  'poolForm.spiceProxyEnabled': 'Override SPICE proxy',
+  'poolForm.spiceProxy': 'Overridden SPICE proxy address',
+  'poolForm.spiceProxy.headless': 'Not available while the pool VMs have no graphical console.',
+  'poolForm.spiceProxy.error.required': 'Enter the SPICE proxy address, or turn the override off.',
+  'poolForm.spiceProxy.error.format':
+    'Enter the address as [protocol://]host[:port], for example http://proxy.example.com:3128.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3137,6 +3143,8 @@ export const en = {
     'How many pool VMs the engine keeps powered on and ready, so users get an instant VM instead of waiting for a boot. Cannot exceed the pool size.',
   'fieldHelp.pool.maxUser':
     'The maximum number of VMs a single user may take from this pool at once.',
+  'fieldHelp.pool.spiceProxy':
+    "Route SPICE console connections to this pool's VMs through this proxy instead of the cluster's or the global SPICE proxy. Unlike the other console settings, it can be changed after the pool is created.",
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',

@@ -2393,6 +2393,13 @@ export const ja: LocaleCatalog = {
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
   'poolForm.vmSettings.error': 'プールのVM設定を読み込めませんでした。',
+  'poolForm.spiceProxyEnabled': 'SPICEプロキシを上書き',
+  'poolForm.spiceProxy': '上書きするSPICEプロキシのアドレス',
+  'poolForm.spiceProxy.headless': 'プールのVMにグラフィカルコンソールがない間は使用できません。',
+  'poolForm.spiceProxy.error.required':
+    'SPICEプロキシのアドレスを入力するか、上書きをオフにしてください。',
+  'poolForm.spiceProxy.error.format':
+    'アドレスは [プロトコル://]ホスト[:ポート] の形式で入力してください（例: http://proxy.example.com:3128）。',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',
@@ -2665,6 +2672,8 @@ export const ja: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     'ユーザーが起動を待たずに即座にVMを取得できるように、エンジンが電源オンで待機させておくプールVMの数。プールサイズを超えることはできません。',
   'fieldHelp.pool.maxUser': '単一のユーザーがこのプールから一度に取得できるVMの最大数。',
+  'fieldHelp.pool.spiceProxy':
+    'このプールのVMへのSPICEコンソール接続を、クラスターまたはグローバルのSPICEプロキシではなくこのプロキシ経由でルーティングします。他のコンソール設定とは異なり、プールの作成後も変更できます。',
   'fieldHelp.vm.cpuProfile':
     'このVMに適用されるCPUプロファイル（vCPU上限などのQoS制限）。クラスターから取得されます。',
   'fieldHelp.vm.cpuShares':

@@ -2411,6 +2411,14 @@ export const ptBR: LocaleCatalog = {
     'As configurações de VM são definidas na criação do pool. As VMs adicionadas ao aumentar o pool as copiam.',
   'poolForm.vmSettings.loading': 'Carregando as configurações de VM do pool',
   'poolForm.vmSettings.error': 'Não foi possível carregar as configurações de VM do pool.',
+  'poolForm.spiceProxyEnabled': 'Substituir proxy do SPICE',
+  'poolForm.spiceProxy': 'Endereço do proxy do SPICE substituto',
+  'poolForm.spiceProxy.headless':
+    'Indisponível enquanto as VMs do pool não tiverem console gráfico.',
+  'poolForm.spiceProxy.error.required':
+    'Informe o endereço do proxy do SPICE ou desative a substituição.',
+  'poolForm.spiceProxy.error.format':
+    'Informe o endereço como [protocolo://]host[:porta], por exemplo http://proxy.example.com:3128.',
   'clusters.remove.confirm.title': 'Remover {name}?',
   'clusters.remove.confirm.body':
     'O cluster será removido permanentemente. Isso não pode ser desfeito.',
@@ -2684,6 +2692,8 @@ export const ptBR: LocaleCatalog = {
     'Quantas VMs do pool o engine mantém ligadas e prontas, para que os usuários obtenham uma VM instantânea em vez de esperar por uma inicialização. Não pode exceder o tamanho do pool.',
   'fieldHelp.pool.maxUser':
     'O número máximo de VMs que um único usuário pode obter deste pool ao mesmo tempo.',
+  'fieldHelp.pool.spiceProxy':
+    'Roteia as conexões de console SPICE para as VMs deste pool por meio deste proxy em vez do proxy SPICE do cluster ou do global. Ao contrário das demais configurações de console, pode ser alterado depois que o pool é criado.',
   'fieldHelp.vm.cpuProfile':
     'O perfil de CPU (limites de QoS, como um teto de vCPU) aplicado a esta VM, obtido de seu cluster.',
   'fieldHelp.vm.cpuShares':
