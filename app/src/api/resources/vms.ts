@@ -158,6 +158,15 @@ export interface VmAllContentDevices {
 
 export async function getVmAllContentDevices(id: string): Promise<VmAllContentDevices> {
   const vm = VmSchema.parse(await request(`/vms/${encodeURIComponent(id)}?all_content=true`))
+  return allContentDevicesOf(vm)
+}
+
+// The device flags of a VM representation read with all_content (a VM read,
+// or the `vm` of a pool read, which BackendVmPoolsResource.doPopulate fills
+// through the same BackendVmDeviceHelper calls).
+export function allContentDevicesOf(
+  vm: Pick<Vm, 'console' | 'virtio_scsi' | 'soundcard_enabled' | 'rng_device' | 'tpm_enabled'>,
+): VmAllContentDevices {
   return {
     serialConsoleEnabled: vm.console?.enabled ?? false,
     virtioScsiEnabled: vm.virtio_scsi?.enabled ?? false,

@@ -31,6 +31,10 @@ export const TemplateSchema = z.looseObject({
     .looseObject({
       type: z.string().optional(),
       boot: z.looseObject({ devices: z.looseObject({}).optional() }).optional(),
+      // custom direct-kernel boot (Boot Options), as on a VM
+      kernel: z.string().optional(),
+      initrd: z.string().optional(),
+      cmdline: z.string().optional(),
     })
     .optional(),
   // Linked entities — bare { id, href } without ?follow=, inlined with name
@@ -65,6 +69,8 @@ export const TemplateSchema = z.looseObject({
   cpu: z
     .looseObject({
       architecture: z.string().optional(),
+      // 'host_passthrough' = Pass-Through Host CPU (Host)
+      mode: z.string().optional(),
       topology: z
         .looseObject({
           sockets: z.coerce.number().optional(),
@@ -72,8 +78,27 @@ export const TemplateSchema = z.looseObject({
           threads: z.coerce.number().optional(),
         })
         .optional(),
+      // manual CPU pinning (api-model CpuTune), as on a VM
+      cpu_tune: z
+        .looseObject({
+          vcpu_pins: z
+            .looseObject({
+              vcpu_pin: z
+                .array(
+                  z.looseObject({
+                    vcpu: z.coerce.number().optional(),
+                    cpu_set: z.string().optional(),
+                  }),
+                )
+                .optional(),
+            })
+            .optional(),
+        })
+        .optional(),
     })
     .optional(),
+  // api-model CpuPinningPolicy (4.5+)
+  cpu_pinning_policy: z.string().optional(),
   bios: z
     .looseObject({
       type: z.string().optional(),
@@ -90,6 +115,12 @@ export const TemplateSchema = z.looseObject({
       single_qxl_pci: BooleanishSchema.optional(),
       file_transfer_enabled: BooleanishSchema.optional(),
       copy_paste_enabled: BooleanishSchema.optional(),
+      // Disable strict user checking (VmBase allowConsoleReconnect).
+      allow_override: BooleanishSchema.optional(),
+      disconnect_action_delay: z.coerce.number().optional(),
+      // Read-only for a template: the engine reports it (4.5.7+) but its
+      // template update path does not map it.
+      video_type: z.string().optional(),
     })
     .optional(),
   usb: z.looseObject({ enabled: BooleanishSchema.optional() }).optional(),
@@ -151,8 +182,85 @@ export const TemplateSchema = z.looseObject({
     .optional(),
   custom_emulated_machine: z.string().optional(),
   custom_cpu_model: z.string().optional(),
+  custom_compatibility_version: z
+    .looseObject({
+      major: z.coerce.number().optional(),
+      minor: z.coerce.number().optional(),
+    })
+    .optional(),
   // Icon: a bare { id } link on a plain read
   large_icon: z.looseObject({ id: z.string().optional() }).optional(),
+  // ── The depth tabs the pool dialog seeds from the template
+  // (vmBaseDraft.ts VmBaseDepthRead). Same wire shapes as schemas/vm.ts.
+  // Host: placement (VmBaseMapper maps it for templates too) and migration.
+  placement_policy: z
+    .looseObject({
+      affinity: z.string().optional(),
+      hosts: z.looseObject({ host: z.array(LinkedEntity).optional() }).optional(),
+    })
+    .optional(),
+  migration_downtime: z.coerce.number().optional(),
+  migration: z
+    .looseObject({
+      auto_converge: z.string().optional(),
+      compressed: z.string().optional(),
+      encrypted: z.string().optional(),
+      policy: z.looseObject({ id: z.string().optional() }).optional(),
+      parallel_migrations_policy: z.string().optional(),
+      custom_parallel_migrations: z.coerce.number().optional(),
+    })
+    .optional(),
+  // Initial Run. A stored root password reads back as "******"
+  // (InitializationMapper), never the password itself.
+  initialization: z
+    .looseObject({
+      host_name: z.string().optional(),
+      user_name: z.string().optional(),
+      root_password: z.string().optional(),
+      authorized_ssh_keys: z.string().optional(),
+      regenerate_ssh_keys: BooleanishSchema.optional(),
+      dns_servers: z.string().optional(),
+      dns_search: z.string().optional(),
+      timezone: z.string().optional(),
+      custom_script: z.string().optional(),
+      domain: z.string().optional(),
+      nic_configurations: z
+        .looseObject({
+          nic_configuration: z
+            .array(
+              z.looseObject({
+                name: z.string().optional(),
+                on_boot: BooleanishSchema.optional(),
+                boot_protocol: z.string().optional(),
+                ip: z
+                  .looseObject({
+                    address: z.string().optional(),
+                    netmask: z.string().optional(),
+                    gateway: z.string().optional(),
+                    version: z.string().optional(),
+                  })
+                  .optional(),
+              }),
+            )
+            .optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  // Random Generator device: an all_content field (BackendTemplate(s)Resource
+  // doPopulate), absent when the template has none; see
+  // resources/templates.ts getTemplateAllContentDevices.
+  rng_device: z
+    .looseObject({
+      source: z.string().optional(),
+      rate: z
+        .looseObject({
+          bytes: z.coerce.number().optional(),
+          period: z.coerce.number().optional(),
+        })
+        .optional(),
+    })
+    .optional(),
 })
 
 // JSON quirk: the "template" key is omitted when the list is empty.

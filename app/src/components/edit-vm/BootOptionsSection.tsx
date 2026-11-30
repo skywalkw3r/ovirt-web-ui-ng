@@ -14,26 +14,26 @@ import {
 import { useIsoImages, useVmCdrom } from '../../hooks/useVmCd'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
-import { BOOT_DEVICE_OPTIONS, type EditVmDraft } from './editVmDraft'
+import { BOOT_DEVICE_OPTIONS } from './editVmDraft'
+import { fieldSetter, type BootFields, type CdFields, type SectionChange } from './vmBaseDraft'
 
-// Presentational "Boot Options" section of the Edit Virtual Machine modal. Most
-// controls are draft-backed (first/second boot device drive vm.os.boot.devices;
-// the boot-menu switch toggles vm.bios.boot_menu; kernel/initrd/cmdline drive
-// os.*). The Attach CD picker is the exception: the current tray isn't on the vm
-// read, so it fetches the ISO catalog + the persisted CD (read-only reuse of the
-// Change CD hooks) and seeds the draft once.
-export function BootOptionsSection({
-  draft,
-  set,
-}: {
-  draft: EditVmDraft
-  set: <K extends keyof EditVmDraft>(key: K, value: EditVmDraft[K]) => void
-}) {
+// The next-boot CD of a VM (VM only: the /vms/{id}/cdroms subcollection).
+export interface BootCdContext {
+  vmId: string
+  draft: CdFields
+  onChange: SectionChange<CdFields>
+}
+
+// The Attach CD picker. The current tray isn't on the vm read, so it fetches
+// the ISO catalog + the persisted CD (read-only reuse of the Change CD hooks)
+// and seeds the draft once.
+function AttachCdField({ cd, idPrefix }: { cd: BootCdContext; idPrefix: string }) {
   const t = useT()
+  const { vmId, draft, onChange } = cd
   const isos = useIsoImages(true)
   // current=false → the persisted next-boot CD (Edit VM persists for next boot),
   // matching Change CD's stopped-VM path.
-  const currentCd = useVmCdrom(draft.id, false, draft.id !== '')
+  const currentCd = useVmCdrom(vmId, false, vmId !== '')
 
   // Seed the picker from the persisted tray exactly once — only while the user
   // hasn't touched it (cdTouched), so switching away and back to the Boot tab
@@ -42,20 +42,70 @@ export function BootOptionsSection({
   useEffect(() => {
     if (!draft.cdTouched && currentCd.isSuccess) {
       const current = currentCd.data ?? ''
-      if (draft.attachedCdId !== current) set('attachedCdId', current)
+      if (draft.attachedCdId !== current) onChange({ attachedCdId: current })
     }
-  }, [draft.cdTouched, draft.attachedCdId, currentCd.isSuccess, currentCd.data, set])
+  }, [draft.cdTouched, draft.attachedCdId, currentCd.isSuccess, currentCd.data, onChange])
 
-  const changeCd = (fileId: string) => {
-    set('attachedCdId', fileId)
-    set('cdTouched', true)
-  }
+  return (
+    <FormGroup label={t('vm.edit.boot.attachCd')} fieldId={`${idPrefix}-boot-attach-cd`}>
+      <FormSelect
+        id={`${idPrefix}-boot-attach-cd`}
+        aria-label={t('vm.edit.boot.attachCd')}
+        value={draft.attachedCdId}
+        isDisabled={isos.isPending || isos.isError}
+        onChange={(_event, value) => onChange({ attachedCdId: value, cdTouched: true })}
+      >
+        <FormSelectOption value="" label={t('vm.edit.boot.attachCd.none')} />
+        {isos.data?.map((iso) => (
+          <FormSelectOption key={iso.id} value={iso.id} label={iso.name} />
+        ))}
+      </FormSelect>
+      {isos.isError && (
+        <FormHelperText>
+          <HelperText>
+            <HelperTextItem variant="error">
+              {t('vm.edit.boot.attachCd.error')}{' '}
+              <Button variant="link" isInline onClick={() => void isos.refetch()}>
+                {t('common.action.retry')}
+              </Button>
+            </HelperTextItem>
+          </HelperText>
+        </FormHelperText>
+      )}
+      {isos.isSuccess && isos.data.length === 0 && (
+        <FormHelperText>
+          <HelperText>
+            <HelperTextItem variant="warning">{t('vm.edit.boot.attachCd.empty')}</HelperTextItem>
+          </HelperText>
+        </FormHelperText>
+      )}
+    </FormGroup>
+  )
+}
+
+// Boot Options section, one of the shared VmBase sections (contract in
+// vmBaseDraft.ts). Every control is draft-backed: first/second boot device
+// drive os.boot.devices, the boot-menu switch bios.boot_menu, kernel/initrd/
+// cmdline os.*. With `cd` (Edit VM) it also offers the Attach CD picker.
+export function BootOptionsSection({
+  draft,
+  onChange,
+  cd,
+  idPrefix = 'edit-vm',
+}: {
+  draft: BootFields
+  onChange: SectionChange<BootFields>
+  cd?: BootCdContext
+  idPrefix?: string
+}) {
+  const t = useT()
+  const set = fieldSetter(onChange)
 
   return (
     <Form onSubmit={(event) => event.preventDefault()}>
       <FormGroup
         label={t('vm.edit.boot.firstDevice')}
-        fieldId="boot-first-device"
+        fieldId={`${idPrefix}-boot-first-device`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.boot.firstDevice')}
@@ -64,7 +114,7 @@ export function BootOptionsSection({
         }
       >
         <FormSelect
-          id="boot-first-device"
+          id={`${idPrefix}-boot-first-device`}
           aria-label={t('vm.edit.boot.firstDevice')}
           value={draft.firstBootDevice}
           onChange={(_event, value) => set('firstBootDevice', value)}
@@ -75,9 +125,9 @@ export function BootOptionsSection({
         </FormSelect>
       </FormGroup>
 
-      <FormGroup label={t('vm.edit.boot.secondDevice')} fieldId="boot-second-device">
+      <FormGroup label={t('vm.edit.boot.secondDevice')} fieldId={`${idPrefix}-boot-second-device`}>
         <FormSelect
-          id="boot-second-device"
+          id={`${idPrefix}-boot-second-device`}
           aria-label={t('vm.edit.boot.secondDevice')}
           value={draft.secondBootDevice}
           onChange={(_event, value) => set('secondBootDevice', value)}
@@ -90,62 +140,30 @@ export function BootOptionsSection({
 
       <FormGroup
         label={t('vm.edit.boot.bootMenu')}
-        fieldId="boot-menu-enabled"
+        fieldId={`${idPrefix}-boot-menu-enabled`}
         labelHelp={
           <FieldHelp field={t('vm.edit.boot.bootMenu')} content={t('fieldHelp.vm.bootMenu')} />
         }
       >
         <Switch
-          id="boot-menu-enabled"
+          id={`${idPrefix}-boot-menu-enabled`}
           aria-label={t('vm.edit.boot.bootMenu')}
           isChecked={draft.bootMenuEnabled}
           onChange={(_event, checked) => set('bootMenuEnabled', checked)}
         />
       </FormGroup>
 
-      <FormGroup label={t('vm.edit.boot.attachCd')} fieldId="boot-attach-cd">
-        <FormSelect
-          id="boot-attach-cd"
-          aria-label={t('vm.edit.boot.attachCd')}
-          value={draft.attachedCdId}
-          isDisabled={isos.isPending || isos.isError}
-          onChange={(_event, value) => changeCd(value)}
-        >
-          <FormSelectOption value="" label={t('vm.edit.boot.attachCd.none')} />
-          {isos.data?.map((iso) => (
-            <FormSelectOption key={iso.id} value={iso.id} label={iso.name} />
-          ))}
-        </FormSelect>
-        {isos.isError && (
-          <FormHelperText>
-            <HelperText>
-              <HelperTextItem variant="error">
-                {t('vm.edit.boot.attachCd.error')}{' '}
-                <Button variant="link" isInline onClick={() => void isos.refetch()}>
-                  {t('common.action.retry')}
-                </Button>
-              </HelperTextItem>
-            </HelperText>
-          </FormHelperText>
-        )}
-        {isos.isSuccess && isos.data.length === 0 && (
-          <FormHelperText>
-            <HelperText>
-              <HelperTextItem variant="warning">{t('vm.edit.boot.attachCd.empty')}</HelperTextItem>
-            </HelperText>
-          </FormHelperText>
-        )}
-      </FormGroup>
+      {cd !== undefined && <AttachCdField cd={cd} idPrefix={idPrefix} />}
 
       <FormGroup
         label={t('vm.edit.boot.kernelPath')}
-        fieldId="boot-kernel-path"
+        fieldId={`${idPrefix}-boot-kernel-path`}
         labelHelp={
           <FieldHelp field={t('vm.edit.boot.kernelPath')} content={t('fieldHelp.vm.kernelPath')} />
         }
       >
         <TextInput
-          id="boot-kernel-path"
+          id={`${idPrefix}-boot-kernel-path`}
           aria-label={t('vm.edit.boot.kernelPath')}
           value={draft.kernelPath}
           onChange={(_event, value) => set('kernelPath', value)}
@@ -154,13 +172,13 @@ export function BootOptionsSection({
 
       <FormGroup
         label={t('vm.edit.boot.initrdPath')}
-        fieldId="boot-initrd-path"
+        fieldId={`${idPrefix}-boot-initrd-path`}
         labelHelp={
           <FieldHelp field={t('vm.edit.boot.initrdPath')} content={t('fieldHelp.vm.initrdPath')} />
         }
       >
         <TextInput
-          id="boot-initrd-path"
+          id={`${idPrefix}-boot-initrd-path`}
           aria-label={t('vm.edit.boot.initrdPath')}
           value={draft.initrdPath}
           onChange={(_event, value) => set('initrdPath', value)}
@@ -169,7 +187,7 @@ export function BootOptionsSection({
 
       <FormGroup
         label={t('vm.edit.boot.kernelParams')}
-        fieldId="boot-kernel-params"
+        fieldId={`${idPrefix}-boot-kernel-params`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.boot.kernelParams')}
@@ -178,7 +196,7 @@ export function BootOptionsSection({
         }
       >
         <TextInput
-          id="boot-kernel-params"
+          id={`${idPrefix}-boot-kernel-params`}
           aria-label={t('vm.edit.boot.kernelParams')}
           value={draft.kernelParams}
           onChange={(_event, value) => set('kernelParams', value)}

@@ -2369,7 +2369,6 @@ export const tr: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Bir küme seçin',
   'poolForm.template': 'Şablon',
   'poolForm.template.placeholder': 'Bir şablon seçin',
-  'poolForm.baseVm': 'Temel VM',
   'poolForm.aria.description': 'Havuz açıklaması',
   'poolForm.aria.comment': 'Havuz yorumu',
   'poolForm.aria.type': 'Havuz türü',
@@ -2389,10 +2388,60 @@ export const tr: LocaleCatalog = {
   'poolForm.template.loading': 'Şablon yapılandırması yükleniyor',
   'poolForm.template.error': 'Şablon yapılandırması yüklenemedi.',
   'poolForm.fromTemplate': 'Şablondan gelir. Havuz bunu değiştiremez.',
+  'poolForm.numa.fromTemplate': 'Sanal NUMA düğümleri şablondan gelir. Havuz bunları değiştiremez.',
+  'poolForm.rng.removalLocked':
+    'Şablonun Rastgele Sayı Üreteci aygıtı kalır. Havuz bunu kaldıramaz.',
+  'poolForm.initialRun.storedPassword':
+    'Şablonda kayıtlı bir parola var. Korumak için bu alanı boş bırakın.',
   'poolForm.vmSettings.readOnly':
     "VM ayarları havuz oluşturulurken sabitlenir. Havuz büyütülünce eklenen VM'ler bu ayarları kopyalar.",
   'poolForm.vmSettings.loading': 'Havuz VM ayarları yükleniyor',
   'poolForm.vmSettings.error': 'Havuz VM ayarları yüklenemedi.',
+  'poolForm.storage.title': 'Depolama tahsisi',
+  'poolForm.storage.autoSelect': 'Hedefi otomatik seç',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Motor her diskin depolama alanını boş alana göre seçer',
+  'poolForm.storage.disks.hint.manual':
+    'Her disk, şablon diskinin bir kopyasını içeren ilk etkin depolama alanında oluşturulur. Hedefler disk başına seçilemez.',
+  'poolForm.storage.disks.hint.auto':
+    'Motor her disk için gösterilenler arasından en çok boş alana sahip depolama alanını seçer.',
+  'poolForm.storage.disks.ariaLabel': 'Şablon diskleri ve depolama alanları',
+  'poolForm.storage.disks.loading': 'Şablon diskleri yükleniyor',
+  'poolForm.storage.disks.error': 'Şablon diskleri yüklenemedi.',
+  'poolForm.storage.disks.empty': 'Şablonun diski yok.',
+  'poolForm.storage.disks.noActive': 'Bu diski içeren etkin depolama alanı yok',
+  'poolForm.storage.disks.oneOf': 'Şunlardan biri: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE proxy’sini geçersiz kıl',
+  'poolForm.spiceProxy': 'Geçersiz kılan SPICE proxy adresi',
+  'poolForm.spiceProxy.headless': 'Havuz VM’lerinin grafik konsolu olmadığı sürece kullanılamaz.',
+  'poolForm.spiceProxy.error.required': 'SPICE proxy adresini girin veya geçersiz kılmayı kapatın.',
+  'poolForm.spiceProxy.error.format':
+    'Adresi [protokol://]ana makine[:bağlantı noktası] biçiminde girin, örneğin http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Örnek türü',
+  'poolForm.instanceType.custom': 'Özel',
+  'poolForm.instanceType.hint':
+    'Bir örnek türü seçmek bellek, CPU, monitör, akıllı kart ve GÇ iş parçacıklarını ondan ayarlar. Sonrasında değiştirdikleriniz onu geçersiz kılar.',
+  'fieldHelp.pool.instanceType':
+    'Önceden tanımlanmış bir donanım profili. Havuz VM’leri şablonun değerleri yerine onun belleğini, CPU topolojisini, monitörlerini, akıllı kartını ve GÇ iş parçacıklarını alır. Özel, şablonun değerlerini korur.',
+  'poolForm.quota': 'Kota',
+  'poolForm.quota.placeholder': 'Bir kota seçin',
+  'fieldHelp.pool.quota':
+    'Havuz VM’lerinin CPU, bellek ve depolama tükettiği kota. Yalnızca veri merkezi kotaları uyguladığında gösterilir.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Şablon sürümü',
+  'poolForm.templateVersion.latest': 'En son sürüm',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Sürüm {number}',
+  'poolForm.templateVersion.moveNote': 'Kaydetmek, havuzdaki mevcut VM’leri bu sürüme taşır.',
+  'poolForm.seal': 'Mühürlü',
+  'poolForm.seal.checkboxLabel': 'Havuzun oluşturduğu VM’leri mühürle (yalnızca Linux)',
+  'poolForm.seal.editNote': 'Yalnızca bu kaydetmenin havuza eklediği VM’lere uygulanır.',
+  'poolForm.seal.windows': 'Mühürleme Windows VM’leri için kullanılamaz.',
+  'fieldHelp.pool.templateVersion':
+    'Havuzdaki VM’lerin oluşturulduğu şablon sürümü. En son sürüm, VM’lerin en yeni sürümü izlemesini sağlar; yeni bir sürümü bir sonraki başlatmada alırlar. Durum bilgili bir havuzda En son sürüm sunulmaz.',
+  'fieldHelp.pool.seal':
+    'Havuzun oluşturduğu her VM’den makineye özgü verileri (SSH ana bilgisayar anahtarları, ağ yapılandırması, günlükler) kaldırır; böylece her VM yeni bir kimlik alır. Yalnızca Linux.',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',
@@ -2664,6 +2713,10 @@ export const tr: LocaleCatalog = {
     "Motorun kaç havuz VM'sini açık ve hazır tuttuğu, böylece kullanıcılar bir önyükleme beklemek yerine anında bir VM alır. Havuz boyutunu aşamaz.",
   'fieldHelp.pool.maxUser':
     'Tek bir kullanıcının bu havuzdan aynı anda alabileceği maksimum VM sayısı.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Açık: motor, havuz VM’sinin her diski için şablon diskinin kopyasını içeren depolama alanları arasından en çok boş alana sahip olanı seçer. Kapalı: her disk ilk etkin alana gider. Havuz oluşturulduktan sonra değiştirilemez.',
+  'fieldHelp.pool.spiceProxy':
+    'Bu havuzun VM’lerine giden SPICE konsol bağlantılarını kümenin veya genel SPICE proxy’si yerine bu proxy üzerinden yönlendirin. Diğer konsol ayarlarından farklı olarak havuz oluşturulduktan sonra da değiştirilebilir.',
   'fieldHelp.vm.cpuProfile':
     "Bu VM'ye uygulanan, kümesinden alınan CPU profili (vCPU sınırı gibi QoS limitleri).",
   'fieldHelp.vm.cpuShares':
@@ -4488,6 +4541,19 @@ export const tr: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Özel öykünülmüş makine',
   'vm.edit.system.customCpuModel': 'Özel CPU modeli',
   'vm.edit.system.clusterDefault.placeholder': 'Küme varsayılanı',
+  'vm.edit.console.videoType': 'Video türü',
+  'fieldHelp.vm.videoType':
+    'Öykünülen ekran kartı. SPICE konsolları QXL, VNC konsolları VGA veya Bochs kullanır (Bochs için UEFI ürün yazılımı gerekir). VM bir sonraki başlatılışında geçerli olur.',
+  'vm.edit.console.strictUser.field': 'Katı kullanıcı denetimi',
+  'vm.edit.console.allowReconnect': 'Katı kullanıcı denetimini devre dışı bırak',
+  'fieldHelp.vm.allowReconnect':
+    'Katı kullanıcı denetimi açıkken (varsayılan), VM başladıktan sonra bir kullanıcı konsolu açtığında motor, VM yeniden başlatılana kadar diğer tüm kullanıcıları reddeder. Başka bir kullanıcının konsol oturumunu devralabilmesi için devre dışı bırakın.',
+  'vm.edit.console.disconnectActionDelay': 'Bağlantı kesme eylemi gecikmesi (dakika)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Son konsol oturumu kapandıktan sonra VM kapatılmadan önce kaç dakika bekleneceği. Yalnızca Kapat bağlantı kesme eylemiyle kullanılır.',
+  'vm.edit.system.customCompatibilityVersion': 'Özel uyumluluk sürümü',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Kümenin uyumluluk düzeyi yerine kendi uyumluluk düzeyiyle çalıştırır; örneğin küme yükseltmesinden sonra eski bir düzeyi korumak için. Seçilen düzeyi veri merkezinin desteklemesi gerekir.',
   'vm.edit.console.sso.field': 'Tek oturum açma',
   'vm.edit.console.sso': 'Konuk aracısıyla tek oturum açmayı kullan',
   'vm.edit.console.fileTransfer.field': 'SPICE dosya aktarımı',
@@ -4659,6 +4725,8 @@ export const tr: LocaleCatalog = {
     'Konuğun gördüğü sanal NUMA düğümü sayısı. vCPU’lar ve bellek bunlara dağıtılır; belleğini yerel tutmak için bir düğümü bir ana makine NUMA düğümüne sabitleyin. Yalnızca kapalı bir sanal makinede değiştirilir.',
   'vm.edit.numa.title': 'Sanal NUMA',
   'vm.edit.numa.count': 'NUMA düğümü sayısı',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Sanal NUMA düğümü yok} one {# sanal NUMA düğümü} other {# sanal NUMA düğümü}}',
   'vm.edit.numa.loading': 'Sanal NUMA düğümleri yükleniyor',
   'vm.edit.numa.loadError': 'Sanal NUMA düğümleri yüklenemedi; değiştirilmeden bırakıldılar',
   'vm.edit.numa.hint.running':

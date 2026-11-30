@@ -29,6 +29,16 @@ export function isExclusivePinningPolicy(policy: string): boolean {
   return policy === 'dedicated' || policy === 'isolate_threads'
 }
 
+// Dedicated / Isolate Threads need engine config IsDedicatedSupported, which
+// is on from cluster compatibility 4.7 (FeatureSupported.isDedicatePolicySupported).
+export function clusterSupportsDedicated(
+  version: { major?: number; minor?: number } | undefined,
+): boolean {
+  const major = version?.major ?? 0
+  const minor = version?.minor ?? 0
+  return major > 4 || (major === 4 && minor >= 7)
+}
+
 // A validation failure the section renders through t(id, values).
 export interface DraftError {
   id: MessageId

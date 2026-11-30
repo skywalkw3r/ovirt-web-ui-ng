@@ -2420,7 +2420,6 @@ export const de: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Cluster auswählen',
   'poolForm.template': 'Vorlage',
   'poolForm.template.placeholder': 'Vorlage auswählen',
-  'poolForm.baseVm': 'Basis-VM',
   'poolForm.aria.description': 'Poolbeschreibung',
   'poolForm.aria.comment': 'Poolkommentar',
   'poolForm.aria.type': 'Pool-Typ',
@@ -2440,10 +2439,64 @@ export const de: LocaleCatalog = {
   'poolForm.template.loading': 'Vorlagenkonfiguration wird geladen',
   'poolForm.template.error': 'Die Vorlagenkonfiguration konnte nicht geladen werden.',
   'poolForm.fromTemplate': 'Stammt aus der Vorlage. Ein Pool kann es nicht ändern.',
+  'poolForm.numa.fromTemplate':
+    'Virtuelle NUMA-Knoten stammen aus der Vorlage. Ein Pool kann sie nicht ändern.',
+  'poolForm.rng.removalLocked':
+    'Das Zufallsgenerator-Gerät der Vorlage bleibt erhalten. Ein Pool kann es nicht entfernen.',
+  'poolForm.initialRun.storedPassword':
+    'Die Vorlage hat ein gespeichertes Kennwort. Lassen Sie dieses Feld leer, um es beizubehalten.',
   'poolForm.vmSettings.readOnly':
     'VM-Einstellungen werden beim Erstellen des Pools festgelegt. VMs, die beim Vergrößern des Pools hinzukommen, übernehmen sie.',
   'poolForm.vmSettings.loading': 'VM-Einstellungen des Pools werden geladen',
   'poolForm.vmSettings.error': 'Die VM-Einstellungen des Pools konnten nicht geladen werden.',
+  'poolForm.storage.title': 'Speicherzuweisung',
+  'poolForm.storage.autoSelect': 'Ziel automatisch auswählen',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Die Engine wählt die Speicherdomäne jedes Datenträgers nach freiem Speicherplatz',
+  'poolForm.storage.disks.hint.manual':
+    'Jeder Datenträger wird auf der ersten aktiven Speicherdomäne angelegt, die eine Kopie des Vorlagen-Datenträgers enthält. Ziele lassen sich nicht pro Datenträger wählen.',
+  'poolForm.storage.disks.hint.auto':
+    'Für jeden Datenträger wählt die Engine unter den angezeigten Speicherdomänen die mit dem meisten freien Speicherplatz.',
+  'poolForm.storage.disks.ariaLabel': 'Vorlagen-Datenträger und ihre Speicherdomänen',
+  'poolForm.storage.disks.loading': 'Vorlagen-Datenträger werden geladen',
+  'poolForm.storage.disks.error': 'Die Vorlagen-Datenträger konnten nicht geladen werden.',
+  'poolForm.storage.disks.empty': 'Die Vorlage hat keine Datenträger.',
+  'poolForm.storage.disks.noActive': 'Keine aktive Speicherdomäne enthält diesen Datenträger',
+  'poolForm.storage.disks.oneOf': 'Eine von: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE-Proxy überschreiben',
+  'poolForm.spiceProxy': 'Adresse des überschreibenden SPICE-Proxys',
+  'poolForm.spiceProxy.headless':
+    'Nicht verfügbar, solange die Pool-VMs keine grafische Konsole haben.',
+  'poolForm.spiceProxy.error.required':
+    'Geben Sie die Adresse des SPICE-Proxys ein oder schalten Sie das Überschreiben aus.',
+  'poolForm.spiceProxy.error.format':
+    'Geben Sie die Adresse als [Protokoll://]Host[:Port] ein, zum Beispiel http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Instanztyp',
+  'poolForm.instanceType.custom': 'Benutzerdefiniert',
+  'poolForm.instanceType.hint':
+    'Ein Instanztyp setzt Arbeitsspeicher, CPUs, Monitore, Smartcard und IO-Threads. Was Sie danach ändern, überschreibt ihn.',
+  'fieldHelp.pool.instanceType':
+    'Ein vordefiniertes Hardwareprofil. Die Pool-VMs erhalten dessen Arbeitsspeicher, CPU-Topologie, Monitore, Smartcard und IO-Threads statt der Werte der Vorlage. Benutzerdefiniert behält die Werte der Vorlage.',
+  'poolForm.quota': 'Kontingent',
+  'poolForm.quota.placeholder': 'Kontingent auswählen',
+  'fieldHelp.pool.quota':
+    'Das Kontingent, aus dem die Pool-VMs CPU, Arbeitsspeicher und Speicher verbrauchen. Wird nur angezeigt, wenn das Rechenzentrum Kontingente erzwingt.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Vorlagenversion',
+  'poolForm.templateVersion.latest': 'Neueste Version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote':
+    'Beim Speichern werden die vorhandenen VMs des Pools auf diese Version umgestellt.',
+  'poolForm.seal': 'Versiegelt',
+  'poolForm.seal.checkboxLabel': 'Vom Pool erstellte VMs versiegeln (nur Linux)',
+  'poolForm.seal.editNote': 'Gilt nur für die VMs, die dieses Speichern dem Pool hinzufügt.',
+  'poolForm.seal.windows': 'Versiegeln ist für Windows-VMs nicht verfügbar.',
+  'fieldHelp.pool.templateVersion':
+    'Die Vorlagenversion, aus der die VMs des Pools erstellt werden. Mit „Neueste Version“ folgen sie der jeweils neuesten Version und übernehmen eine neue Version bei ihrem nächsten Start. Ein zustandsbehafteter Pool bietet „Neueste Version“ nicht an.',
+  'fieldHelp.pool.seal':
+    'Entfernt maschinenspezifische Daten (SSH-Hostschlüssel, Netzwerkkonfiguration, Protokolle) aus jeder VM, die der Pool erstellt, sodass jede VM eine neue Identität erhält. Nur Linux.',
   'clusters.remove.confirm.title': '{name} entfernen?',
   'clusters.remove.confirm.body':
     'Der Cluster wird dauerhaft entfernt. Dies kann nicht rückgängig gemacht werden.',
@@ -2719,6 +2772,10 @@ export const de: LocaleCatalog = {
     'Wie viele Pool-VMs die Engine eingeschaltet und bereit hält, sodass Benutzer sofort eine VM erhalten, anstatt auf einen Start zu warten. Darf die Pool-Größe nicht überschreiten.',
   'fieldHelp.pool.maxUser':
     'Die maximale Anzahl an VMs, die ein einzelner Benutzer gleichzeitig aus diesem Pool entnehmen darf.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Ein: Für jeden Datenträger einer Pool-VM wählt die Engine unter den Speicherdomänen, die eine Kopie des Vorlagen-Datenträgers enthalten, die mit dem meisten freien Speicherplatz. Aus: Jeder Datenträger kommt auf die erste aktive. Lässt sich nach dem Anlegen des Pools nicht mehr ändern.',
+  'fieldHelp.pool.spiceProxy':
+    'Leitet SPICE-Konsolenverbindungen zu den VMs dieses Pools über diesen Proxy statt über den SPICE-Proxy des Clusters oder den globalen. Anders als die übrigen Konsoleneinstellungen lässt er sich nach dem Erstellen des Pools noch ändern.',
   'fieldHelp.vm.cpuProfile':
     'Das CPU-Profil (QoS-Limits wie eine vCPU-Obergrenze), das auf diese VM angewendet und aus ihrem Cluster bezogen wird.',
   'fieldHelp.vm.cpuShares':
@@ -4582,6 +4639,19 @@ export const de: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Benutzerdefinierte emulierte Maschine',
   'vm.edit.system.customCpuModel': 'Benutzerdefiniertes CPU-Modell',
   'vm.edit.system.clusterDefault.placeholder': 'Cluster-Standard',
+  'vm.edit.console.videoType': 'Videotyp',
+  'fieldHelp.vm.videoType':
+    'Die emulierte Grafikkarte. SPICE-Konsolen verwenden QXL, VNC-Konsolen VGA oder Bochs (Bochs erfordert UEFI-Firmware). Wird beim nächsten Start der VM wirksam.',
+  'vm.edit.console.strictUser.field': 'Strikte Benutzerprüfung',
+  'vm.edit.console.allowReconnect': 'Strikte Benutzerprüfung deaktivieren',
+  'fieldHelp.vm.allowReconnect':
+    'Bei strikter Benutzerprüfung (Standard) lehnt die Engine alle anderen Benutzer bis zum Neustart der VM ab, sobald ein Benutzer seit dem Start der VM die Konsole geöffnet hat. Deaktivieren Sie sie, damit ein anderer Benutzer die Konsolensitzung übernehmen kann.',
+  'vm.edit.console.disconnectActionDelay': 'Verzögerung der Trennungsaktion (Minuten)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Wie viele Minuten nach dem Schließen der letzten Konsolensitzung gewartet wird, bevor die VM heruntergefahren wird. Gilt nur für die Trennungsaktion Herunterfahren.',
+  'vm.edit.system.customCompatibilityVersion': 'Benutzerdefinierte Kompatibilitätsversion',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Mit einer eigenen Kompatibilitätsstufe statt der des Clusters ausführen, etwa um nach einem Cluster-Upgrade eine ältere Stufe beizubehalten. Das Rechenzentrum muss die gewählte Stufe unterstützen.',
   'vm.edit.console.sso.field': 'Single Sign-On',
   'vm.edit.console.sso': 'Single Sign-On über den Gast-Agenten verwenden',
   'vm.edit.console.fileTransfer.field': 'SPICE-Dateiübertragung',
@@ -4757,6 +4827,8 @@ export const de: LocaleCatalog = {
     'Wie viele virtuelle NUMA-Knoten der Gast sieht. vCPUs und Arbeitsspeicher werden auf sie verteilt; binden Sie einen Knoten an einen Host-NUMA-Knoten, damit sein Speicher lokal bleibt. Nur bei einer ausgeschalteten VM änderbar.',
   'vm.edit.numa.title': 'Virtuelles NUMA',
   'vm.edit.numa.count': 'Anzahl der NUMA-Knoten',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Keine virtuellen NUMA-Knoten} one {# virtueller NUMA-Knoten} other {# virtuelle NUMA-Knoten}}',
   'vm.edit.numa.loading': 'Virtuelle NUMA-Knoten werden geladen',
   'vm.edit.numa.loadError':
     'Die virtuellen NUMA-Knoten konnten nicht geladen werden; sie bleiben unverändert',

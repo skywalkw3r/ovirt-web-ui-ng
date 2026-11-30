@@ -20,25 +20,69 @@ export async function getPool(id: string): Promise<VmPool> {
   return VmPoolSchema.parse(await request(`/vmpools/${encodeURIComponent(id)}`))
 }
 
-// Webadmin-style create: POST the new pool's fields (name, cluster.{id},
-// template.{id}, size, prestarted_vms?, max_user_vms?, type), plus a `vm`
-// sub-element with the VM settings that override the template's (see
-// components/pool-form/poolDraft.ts for what the engine reads). The engine answers
-// with the full created pool, which we parse through VmPoolSchema so the create
-// modal gets a coerced read model — mirror resources/clusters.ts createCluster.
-export async function createPool(body: Record<string, unknown>): Promise<VmPool> {
-  return VmPoolSchema.parse(await request('/vmpools', { method: 'POST', body }))
+// GET /vmpools/{id}?all_content=true — the pool read Edit pool's VM tabs show.
+// Its `vm` is the pool's VM configuration (GetVmDataByPoolId: what new members
+// get, which can differ from any one member's current settings) and, with
+// all_content, BackendVmPoolsResource.doPopulate adds that VM's console,
+// VirtIO-SCSI, sound card, RNG and TPM devices (allContentDevicesOf). Read
+// only for a pool whose plain read carries `vm`: doPopulate looks the pool VM
+// up whether or not the pool has any, and on an empty one that lookup has no
+// VM to find (ovirt-engine master sources, not tested live). Bare otherwise,
+// like getPool.
+export async function getPoolAllContent(id: string): Promise<VmPool> {
+  return VmPoolSchema.parse(await request(`/vmpools/${encodeURIComponent(id)}?all_content=true`))
 }
 
-// Webadmin-style edit: PUT the changed fields back. name/cluster/template/type
-// are immutable after create (UpdateVmPoolCommand rejects them) and `vm` is
-// ignored on PUT, so the edit modal only sends the changed
-// description/comment/size/prestarted_vms/max_user_vms. The
-// engine answers with the full updated pool, parsed through VmPoolSchema —
-// mirror resources/clusters.ts updateCluster.
-export async function updatePool(id: string, body: Record<string, unknown>): Promise<VmPool> {
+// The URL flags POST and PUT /vmpools read. `seal` is not a body field: both
+// BackendVmPoolsResource.add and BackendVmPoolResource.update read it from the
+// URL (setupSealing). Left out, the engine passes null, and AddVmCommand
+// .shouldSealVm never seals a pool VM on null, so false and absent mean the
+// same. request() appends the path verbatim to the API base, so the flag is
+// composed into the path, as in createTemplate.
+export interface PoolWriteOptions {
+  seal?: boolean
+}
+
+function poolWriteQuery(opts: PoolWriteOptions): string {
+  return opts.seal === undefined ? '' : `?seal=${opts.seal ? 'true' : 'false'}`
+}
+
+// Webadmin-style create: POST the new pool's fields (name, cluster.{id},
+// template.{id} (a template version), use_latest_template_version, size,
+// prestarted_vms?, max_user_vms?, type, and the pool-level soundcard_enabled?,
+// tpm_enabled? and display.proxy?), plus a `vm` sub-element with the VM
+// settings that override the template's (see components/pool-form/poolDraft.ts
+// for what the engine reads). The engine answers with the full created pool,
+// which we parse through VmPoolSchema so the create modal gets a coerced read
+// model — mirror resources/clusters.ts createCluster.
+export async function createPool(
+  body: Record<string, unknown>,
+  opts: PoolWriteOptions = {},
+): Promise<VmPool> {
   return VmPoolSchema.parse(
-    await request(`/vmpools/${encodeURIComponent(id)}`, { method: 'PUT', body }),
+    await request(`/vmpools${poolWriteQuery(opts)}`, { method: 'POST', body }),
+  )
+}
+
+// Webadmin-style edit: PUT the changed fields back. name/cluster/type are
+// immutable after create (UpdateVmPoolCommand rejects them) and `vm` is
+// ignored on PUT, so the edit modal only sends the changed
+// description/comment/size/prestarted_vms/max_user_vms, the pool-level SPICE
+// proxy (display.proxy, '' to clear it), plus template and
+// use_latest_template_version when the template version moved (the engine
+// then moves the pool's existing VMs to it). The engine answers with the full
+// updated pool, parsed through VmPoolSchema — mirror resources/clusters.ts
+// updateCluster.
+export async function updatePool(
+  id: string,
+  body: Record<string, unknown>,
+  opts: PoolWriteOptions = {},
+): Promise<VmPool> {
+  return VmPoolSchema.parse(
+    await request(`/vmpools/${encodeURIComponent(id)}${poolWriteQuery(opts)}`, {
+      method: 'PUT',
+      body,
+    }),
   )
 }
 
