@@ -2427,6 +2427,17 @@ export const it: LocaleCatalog = {
     'Le impostazioni delle VM sono fissate alla creazione del pool. Le VM aggiunte ampliando il pool le copiano.',
   'poolForm.vmSettings.loading': 'Caricamento delle impostazioni VM del pool',
   'poolForm.vmSettings.error': 'Impossibile caricare le impostazioni VM del pool.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Tipo di istanza',
+  'poolForm.instanceType.custom': 'Personalizzato',
+  'poolForm.instanceType.hint':
+    'Scegliendo un tipo di istanza, memoria, CPU, monitor, smartcard e thread IO vengono presi da esso. Ciò che modifichi dopo lo sovrascrive.',
+  'fieldHelp.pool.instanceType':
+    'Un profilo hardware predefinito. Le VM del pool ricevono la sua memoria, topologia CPU, monitor, smartcard e thread IO al posto di quelli del template. Personalizzato mantiene quelli del template.',
+  'poolForm.quota': 'Quota',
+  'poolForm.quota.placeholder': 'Seleziona una quota',
+  'fieldHelp.pool.quota':
+    'La quota da cui le VM del pool consumano CPU, memoria e storage. Mostrata solo quando il data center applica le quote.',
   'clusters.remove.confirm.title': 'Rimuovere {name}?',
   'clusters.remove.confirm.body':
     'Il cluster verrà rimosso definitivamente. Questa operazione non può essere annullata.',

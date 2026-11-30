@@ -2295,6 +2295,17 @@ export const zhCN: LocaleCatalog = {
   'poolForm.vmSettings.readOnly': '虚拟机设置在创建池时确定。扩大池时添加的虚拟机会复制这些设置。',
   'poolForm.vmSettings.loading': '正在加载池的虚拟机设置',
   'poolForm.vmSettings.error': '无法加载池的虚拟机设置。',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': '实例类型',
+  'poolForm.instanceType.custom': '自定义',
+  'poolForm.instanceType.hint':
+    '选择实例类型后，内存、CPU、显示器、智能卡和 IO 线程将取自该实例类型。之后所做的更改会覆盖它。',
+  'fieldHelp.pool.instanceType':
+    '预定义的硬件配置。池中的虚拟机将使用其内存、CPU 拓扑、显示器、智能卡和 IO 线程，而不是模板的设置。“自定义”保留模板的设置。',
+  'poolForm.quota': '配额',
+  'poolForm.quota.placeholder': '选择配额',
+  'fieldHelp.pool.quota':
+    '池中虚拟机消耗 CPU、内存和存储所用的配额。仅当数据中心强制执行配额时显示。',
   'clusters.remove.confirm.title': '移除 {name}？',
   'clusters.remove.confirm.body': '该集群将被永久移除。此操作无法撤消。',
   'clusters.remove.confirm.typeLabel': '输入「{name}」以确认',

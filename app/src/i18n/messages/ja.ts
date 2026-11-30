@@ -2393,6 +2393,17 @@ export const ja: LocaleCatalog = {
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
   'poolForm.vmSettings.error': 'プールのVM設定を読み込めませんでした。',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'インスタンスタイプ',
+  'poolForm.instanceType.custom': 'カスタム',
+  'poolForm.instanceType.hint':
+    'インスタンスタイプを選択すると、メモリー、CPU、モニター数、スマートカード、IOスレッドがそこから設定されます。その後の変更はインスタンスタイプより優先されます。',
+  'fieldHelp.pool.instanceType':
+    '定義済みのハードウェアプロファイルです。プールのVMはテンプレートの値ではなく、そのメモリー、CPUトポロジー、モニター数、スマートカード、IOスレッドを使います。カスタムではテンプレートの値が維持されます。',
+  'poolForm.quota': 'クォータ',
+  'poolForm.quota.placeholder': 'クォータを選択',
+  'fieldHelp.pool.quota':
+    'プールのVMがCPU、メモリー、ストレージを消費するクォータです。データセンターがクォータを適用している場合にのみ表示されます。',
   'clusters.remove.confirm.title': '{name}を削除しますか？',
   'clusters.remove.confirm.body': 'クラスターは完全に削除されます。これは元に戻せません。',
   'clusters.remove.confirm.typeLabel': '確認のため「{name}」と入力してください',

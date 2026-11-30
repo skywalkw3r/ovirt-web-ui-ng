@@ -2841,6 +2841,17 @@ export const en = {
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
   'poolForm.vmSettings.error': 'The pool VM settings could not be loaded.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Instance type',
+  'poolForm.instanceType.custom': 'Custom',
+  'poolForm.instanceType.hint':
+    'Choosing an instance type sets the memory, CPUs, monitors, smartcard and IO threads from it. What you change afterwards overrides it.',
+  'fieldHelp.pool.instanceType':
+    "A predefined hardware profile. The pool VMs get its memory, CPU topology, monitors, smartcard and IO threads instead of the template's. Custom keeps the template's.",
+  'poolForm.quota': 'Quota',
+  'poolForm.quota.placeholder': 'Select a quota',
+  'fieldHelp.pool.quota':
+    'The quota the pool VMs consume CPU, memory and storage from. Shown only when the data center enforces quotas.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',

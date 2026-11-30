@@ -2386,6 +2386,17 @@ export const tr: LocaleCatalog = {
     "VM ayarları havuz oluşturulurken sabitlenir. Havuz büyütülünce eklenen VM'ler bu ayarları kopyalar.",
   'poolForm.vmSettings.loading': 'Havuz VM ayarları yükleniyor',
   'poolForm.vmSettings.error': 'Havuz VM ayarları yüklenemedi.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Örnek türü',
+  'poolForm.instanceType.custom': 'Özel',
+  'poolForm.instanceType.hint':
+    'Bir örnek türü seçmek bellek, CPU, monitör, akıllı kart ve GÇ iş parçacıklarını ondan ayarlar. Sonrasında değiştirdikleriniz onu geçersiz kılar.',
+  'fieldHelp.pool.instanceType':
+    'Önceden tanımlanmış bir donanım profili. Havuz VM’leri şablonun değerleri yerine onun belleğini, CPU topolojisini, monitörlerini, akıllı kartını ve GÇ iş parçacıklarını alır. Özel, şablonun değerlerini korur.',
+  'poolForm.quota': 'Kota',
+  'poolForm.quota.placeholder': 'Bir kota seçin',
+  'fieldHelp.pool.quota':
+    'Havuz VM’lerinin CPU, bellek ve depolama tükettiği kota. Yalnızca veri merkezi kotaları uyguladığında gösterilir.',
   'clusters.remove.confirm.title': '{name} kaldırılsın mı?',
   'clusters.remove.confirm.body': 'Küme kalıcı olarak kaldırılacak. Bu işlem geri alınamaz.',
   'clusters.remove.confirm.typeLabel': 'Onaylamak için "{name}" yazın',

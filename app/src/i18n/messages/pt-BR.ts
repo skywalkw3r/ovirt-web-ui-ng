@@ -2411,6 +2411,17 @@ export const ptBR: LocaleCatalog = {
     'As configurações de VM são definidas na criação do pool. As VMs adicionadas ao aumentar o pool as copiam.',
   'poolForm.vmSettings.loading': 'Carregando as configurações de VM do pool',
   'poolForm.vmSettings.error': 'Não foi possível carregar as configurações de VM do pool.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Tipo de instância',
+  'poolForm.instanceType.custom': 'Personalizado',
+  'poolForm.instanceType.hint':
+    'Ao escolher um tipo de instância, a memória, as CPUs, os monitores, o smartcard e as threads de E/S vêm dele. O que você alterar depois o substitui.',
+  'fieldHelp.pool.instanceType':
+    'Um perfil de hardware predefinido. As VMs do pool recebem a memória, a topologia de CPU, os monitores, o smartcard e as threads de E/S dele em vez dos do modelo. Personalizado mantém os do modelo.',
+  'poolForm.quota': 'Cota',
+  'poolForm.quota.placeholder': 'Selecione uma cota',
+  'fieldHelp.pool.quota':
+    'A cota da qual as VMs do pool consomem CPU, memória e armazenamento. Exibida apenas quando o centro de processamento de dados aplica cotas.',
   'clusters.remove.confirm.title': 'Remover {name}?',
   'clusters.remove.confirm.body':
     'O cluster será removido permanentemente. Isso não pode ser desfeito.',
