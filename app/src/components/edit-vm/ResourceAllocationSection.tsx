@@ -64,6 +64,7 @@ export function ResourceAllocationSection({
   cpuProfiles,
   tpm,
   allContent,
+  virtioScsiLockedReason,
   hiddenFields,
   idPrefix = 'edit-vm',
 }: {
@@ -77,6 +78,10 @@ export function ResourceAllocationSection({
   // The all_content read VirtIO-SCSI (and the TPM) are seeded from. Absent ⇒
   // plain controls (the form's own values).
   allContent?: AllContentState
+  // When set, the VirtIO-SCSI toggle is shown read-only with this reason
+  // underneath: a form whose API ignores it (POST /vmpools takes the
+  // controller from the template) must not offer a toggle with no effect.
+  virtioScsiLockedReason?: string
   // Fields this form does not offer (e.g. an instance type has no CPU shares
   // or queue settings over REST). Absent ⇒ every field shows.
   hiddenFields?: readonly (keyof ResourceAllocationFields)[]
@@ -317,10 +322,17 @@ export function ResourceAllocationSection({
             id={`${idPrefix}-virtio-scsi`}
             aria-label={t('vm.edit.resources.virtioScsi')}
             isChecked={draft.virtioScsiEnabled}
-            isDisabled={devicesPending}
+            isDisabled={devicesPending || virtioScsiLockedReason !== undefined}
             onChange={(_event, checked) => set('virtioScsiEnabled', checked)}
           />
         </AllContentField>
+        {virtioScsiLockedReason !== undefined && (
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>{virtioScsiLockedReason}</HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        )}
       </FormGroup>
 
       {/* VirtIO-SCSI queue tuning only applies while the controller exists. */}

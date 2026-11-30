@@ -44,6 +44,7 @@ export function ConsoleSection({
   draft,
   onChange,
   allowHeadless = true,
+  usbLockedReason,
   allContent,
   hiddenFields,
   idPrefix = 'edit-vm',
@@ -55,6 +56,10 @@ export function ConsoleSection({
   // headless only while the entity already is headless, so the select still
   // shows the loaded value.
   allowHeadless?: boolean
+  // When set, USB support is shown read-only with this reason underneath: a
+  // form whose API ignores the USB policy (POST /vmpools takes it from the
+  // template) must not offer a toggle that has no effect.
+  usbLockedReason?: string
   // The all_content read the sound card and serial console are seeded from.
   // Absent ⇒ plain switches (the form's own values).
   allContent?: AllContentState
@@ -156,8 +161,16 @@ export function ConsoleSection({
           label={t('vm.edit.console.usb')}
           aria-label={t('vm.edit.console.usb')}
           isChecked={draft.usbEnabled}
+          isDisabled={usbLockedReason !== undefined}
           onChange={(_event, checked) => set('usbEnabled', checked)}
         />
+        {usbLockedReason !== undefined && (
+          <FormHelperText>
+            <HelperText>
+              <HelperTextItem>{usbLockedReason}</HelperTextItem>
+            </HelperText>
+          </FormHelperText>
+        )}
       </FormGroup>
 
       <FormGroup
