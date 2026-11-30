@@ -28,6 +28,10 @@ export const VmPoolSchema = z.looseObject({
   stateful: z.union([z.boolean(), z.stringbool()]).optional(),
   // link to the pool's base (template) VM
   vm: z.looseObject({ id: z.string().optional() }).optional(),
+  // The instance type the pool was created with (POST /vmpools instance_type),
+  // read back from the pool VM's instance type id (BackendVmPoolsResource
+  // populate). Absent when the pool was created without one ("Custom").
+  instance_type: z.looseObject({ id: z.string().optional() }).optional(),
   // The pool's source template. NOTE: the live engine's VmPoolMapper does NOT
   // populate this on the GET read (it maps neither template nor vm) — the field
   // rides only when a caller inlines it (e.g. the mock detail fixture) or a
