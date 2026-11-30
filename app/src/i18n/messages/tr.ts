@@ -333,6 +333,7 @@ export const tr: LocaleCatalog = {
   'dashboard.inventory.title': 'Envanter',
   'dashboard.inventory.ariaLabel': 'Kaynak envanteri',
   'dashboard.inventory.loading': '{title} yükleniyor',
+  'dashboard.inventory.loadingStatus': '{title} durumu yükleniyor',
   'dashboard.inventory.unavailable': '{title} uygun değil',
   'dashboard.inventory.vms': 'Sanal makineler',
   'dashboard.inventory.pools': 'Havuzlar',
