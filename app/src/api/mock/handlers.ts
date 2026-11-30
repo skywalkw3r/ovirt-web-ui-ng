@@ -12642,11 +12642,33 @@ const routes: MockRoute[] = [
     // The id comes from mockAuthenticatedUserId: the DB row when the principal has one
     // (Add Permission's My groups), else one derived from the username so each mock
     // identity still has its own /users/{id}/options profile (routes/user-options.ts).
+    // summary (ApiSummary) is derived from the live fixture state on every read,
+    // string-valued like the engine's JSON: "active" is up VMs / up hosts /
+    // active domains, and for users the signed-in principal's DB row (the
+    // engine counts sessions; the mock has only the one).
     handle: () => ({
       ...API_ROOT,
       authenticated_user: {
         id: mockAuthenticatedUserId(mockUsername),
         user_name: mockUsername,
+      },
+      summary: {
+        vms: {
+          total: String(vms.length),
+          active: String(vms.filter((vm) => vm.status === 'up').length),
+        },
+        hosts: {
+          total: String(hosts.length),
+          active: String(hosts.filter((host) => host.status === 'up').length),
+        },
+        storage_domains: {
+          total: String(storageDomains.length),
+          active: String(storageDomains.filter((domain) => domain.status === 'active').length),
+        },
+        users: {
+          total: String(users.length),
+          active: String(users.filter((user) => user.user_name === mockUsername).length),
+        },
       },
     }),
   },

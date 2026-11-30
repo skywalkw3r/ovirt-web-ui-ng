@@ -341,6 +341,7 @@ export const it: LocaleCatalog = {
   'dashboard.inventory.title': 'Inventario',
   'dashboard.inventory.ariaLabel': 'Inventario delle risorse',
   'dashboard.inventory.loading': 'Caricamento {title}',
+  'dashboard.inventory.loadingStatus': 'Caricamento dello stato di {title}',
   'dashboard.inventory.unavailable': '{title} non disponibile',
   'dashboard.inventory.vms': 'Macchine virtuali',
   'dashboard.inventory.pools': 'Pool',

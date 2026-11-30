@@ -339,6 +339,7 @@ export const ptBR: LocaleCatalog = {
   'dashboard.inventory.title': 'Inventário',
   'dashboard.inventory.ariaLabel': 'Inventário de recursos',
   'dashboard.inventory.loading': 'Carregando {title}',
+  'dashboard.inventory.loadingStatus': 'Carregando o status de {title}',
   'dashboard.inventory.unavailable': '{title} indisponível',
   'dashboard.inventory.vms': 'Máquinas virtuais',
   'dashboard.inventory.pools': 'Pools',

@@ -337,6 +337,7 @@ export const ko: LocaleCatalog = {
   'dashboard.inventory.title': '인벤토리',
   'dashboard.inventory.ariaLabel': '리소스 인벤토리',
   'dashboard.inventory.loading': '{title} 로딩 중',
+  'dashboard.inventory.loadingStatus': '{title} 상태 로딩 중',
   'dashboard.inventory.unavailable': '{title} 사용 불가',
   'dashboard.inventory.vms': '가상 머신',
   'dashboard.inventory.pools': '풀',

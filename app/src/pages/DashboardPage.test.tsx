@@ -4,6 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, FIND_TIMEOUT_MS, renderWithProviders } from '../test/render'
+import { hosts as mockHosts, storageDomains as mockStorageDomains } from '../api/mock/handlers'
 import { DashboardPage } from './DashboardPage'
 
 // The transport is wrapped (not replaced): every request still lands in the
@@ -27,6 +28,34 @@ function failCollection(prefix: string, error: Error): void {
   )
 }
 const requested = () => requestSpy.mock.calls.map(([path]) => path)
+
+// The three collections the API-root summary can stand in for.
+const SUMMARY_LISTS = ['/vms', '/hosts', '/storagedomains']
+const isSummaryList = (path: string) =>
+  SUMMARY_LISTS.some(
+    (prefix) => path.startsWith(prefix) && /^(\?|$)/.test(path.slice(prefix.length)),
+  )
+
+// Holds the VM, host and storage-domain lists pending until release() while
+// every other request (the API root included) passes through; rewriteRoot
+// lets a test replace the root payload the engine returns.
+function holdSummaryLists(rewriteRoot?: (root: Record<string, unknown>) => unknown) {
+  let open!: () => void
+  const gate = new Promise<void>((resolve) => (open = resolve))
+  requestSpy.mockImplementation(async (path, opts) => {
+    if (isSummaryList(path)) await gate
+    const response = await passthrough.request!(path, opts)
+    return path === '' && rewriteRoot ? rewriteRoot(response as Record<string, unknown>) : response
+  })
+  return { release: () => open() }
+}
+
+const inventoryRow = async (name: string) =>
+  (
+    await within(
+      await screen.findByRole('grid', { name: 'Resource inventory' }, { timeout: FIND_TIMEOUT_MS }),
+    ).findByRole('link', { name }, { timeout: FIND_TIMEOUT_MS })
+  ).closest('tr')!
 
 afterEach(() => {
   requestSpy.mockReset()
@@ -159,6 +188,115 @@ describe('DashboardPage', () => {
     )
     // header row plus at least one cluster that has hosts
     expect(within(byCluster).getAllByRole('row').length).toBeGreaterThan(1)
+  })
+
+  it('shows the API-root summary totals while the lists load, then the list-derived view', async () => {
+    const { release } = holdSummaryLists()
+    renderWithProviders(<DashboardPage />)
+
+    // the mock derives the summary from its fixtures; its storage-domain total
+    // counts the image repository the list-derived total leaves out
+    const vmRow = await inventoryRow('Virtual machines')
+    await within(vmRow).findByText('10', undefined, { timeout: FIND_TIMEOUT_MS })
+    const hostRow = await inventoryRow('Hosts')
+    await within(hostRow).findByText(String(mockHosts.length), undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    const domainRow = await inventoryRow('Storage domains')
+    await within(domainRow).findByText(String(mockStorageDomains.length), undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    // the breakdown is still loading: no status labels, and the status cell
+    // carries the loading announcement the total cell gave up
+    expect(within(vmRow).getByText('Loading Virtual machines status')).toBeDefined()
+    expect(within(vmRow).queryByText('Loading Virtual machines')).toBeNull()
+    expect(within(vmRow).queryByRole('link', { name: /running$/ })).toBeNull()
+    expect(within(hostRow).getByText('Loading Hosts status')).toBeDefined()
+    expect(within(domainRow).getByText('Loading Storage domains status')).toBeDefined()
+    // nothing is claimed healthy while lists are pending
+    expect(screen.queryByRole('list', { name: 'Inventory issues' })).toBeNull()
+    expect(screen.getByText('Checking inventory health')).toBeDefined()
+
+    release()
+
+    // list-derived totals and the per-status breakdown, as before
+    await within(vmRow).findByRole('link', { name: /^4 ?running$/ }, { timeout: FIND_TIMEOUT_MS })
+    expect(within(vmRow).getByText('10')).toBeDefined()
+    await within(hostRow).findByRole(
+      'link',
+      { name: /^1 ?in maintenance$/ },
+      { timeout: FIND_TIMEOUT_MS },
+    )
+    const listDomains = mockStorageDomains.filter((domain) => domain.type !== 'image').length
+    await within(domainRow).findByText(String(listDomains), undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    await waitFor(() => expect(screen.queryByText(/ status$/)).toBeNull(), {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    await screen.findByRole('list', { name: 'Inventory issues' }, { timeout: FIND_TIMEOUT_MS })
+  })
+
+  it('takes the pending totals from the summary, not the lists', async () => {
+    const { release } = holdSummaryLists((root) => ({
+      ...root,
+      summary: {
+        vms: { total: '1234', active: '1000' },
+        hosts: { total: 56, active: 50 },
+        storage_domains: { total: '78' },
+      },
+    }))
+    renderWithProviders(<DashboardPage />)
+
+    await within(await inventoryRow('Virtual machines')).findByText('1234', undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    await within(await inventoryRow('Hosts')).findByText('56', undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    await within(await inventoryRow('Storage domains')).findByText('78', undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+
+    release()
+
+    const vmRow = await inventoryRow('Virtual machines')
+    await within(vmRow).findByText('10', undefined, { timeout: FIND_TIMEOUT_MS })
+    expect(within(vmRow).queryByText('1234')).toBeNull()
+  })
+
+  it('keeps the skeletons while the lists load when the API root has no summary', async () => {
+    const { release } = holdSummaryLists(({ summary: _summary, ...root }) => root)
+    renderWithProviders(<DashboardPage />)
+
+    // the root has landed (Details populated) but the totals stay skeletons
+    await screen.findByText('oVirt Engine (mock)', undefined, { timeout: FIND_TIMEOUT_MS })
+    const vmRow = await inventoryRow('Virtual machines')
+    expect(within(vmRow).getByText('Loading Virtual machines')).toBeDefined()
+    expect(within(vmRow).queryByText('Loading Virtual machines status')).toBeNull()
+    await within(await inventoryRow('Hosts')).findByText('Loading Hosts', undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    expect(
+      within(await inventoryRow('Storage domains')).getByText('Loading Storage domains'),
+    ).toBeDefined()
+
+    release()
+
+    await within(vmRow).findByText('10', undefined, { timeout: FIND_TIMEOUT_MS })
+    await within(vmRow).findByRole('link', { name: /^4 ?running$/ }, { timeout: FIND_TIMEOUT_MS })
+  })
+
+  it('shows a failed list as unavailable even when the summary has its total', async () => {
+    failCollection('/vms', new ApiError(503, 'Service Unavailable', 'Engine is restarting'))
+    renderWithProviders(<DashboardPage />)
+
+    const vmRow = await inventoryRow('Virtual machines')
+    await within(vmRow).findByText('Virtual machines unavailable', undefined, {
+      timeout: FIND_TIMEOUT_MS,
+    })
+    expect(within(vmRow).queryByText('10')).toBeNull()
+    expect(within(vmRow).getByText('—')).toBeDefined()
   })
 
   it('never issues the admin-only host reads for a user-tier session and hides their rows', async () => {

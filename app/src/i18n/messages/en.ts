@@ -425,6 +425,7 @@ export const en = {
   'dashboard.inventory.title': 'Inventory',
   'dashboard.inventory.ariaLabel': 'Resource inventory',
   'dashboard.inventory.loading': 'Loading {title}',
+  'dashboard.inventory.loadingStatus': 'Loading {title} status',
   'dashboard.inventory.unavailable': '{title} unavailable',
   'dashboard.inventory.vms': 'Virtual machines',
   'dashboard.inventory.pools': 'Pools',

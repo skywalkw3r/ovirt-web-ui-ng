@@ -344,6 +344,7 @@ export const ru: LocaleCatalog = {
   'dashboard.inventory.title': 'Инвентарь',
   'dashboard.inventory.ariaLabel': 'Инвентаризация ресурсов',
   'dashboard.inventory.loading': 'Загрузка {title}',
+  'dashboard.inventory.loadingStatus': 'Загрузка статуса: {title}',
   'dashboard.inventory.unavailable': '{title} недоступно',
   'dashboard.inventory.vms': 'Виртуальные машины',
   'dashboard.inventory.pools': 'Пулы',
