@@ -1014,7 +1014,8 @@ export function PoolFormModal({
         (!isEdit && (nameEmpty || clusterMissing || templateMissing)) ||
         sizeInvalid ||
         prestartedInvalid ||
-        maxUserInvalid,
+        maxUserInvalid ||
+        quotaInvalid,
     },
   ]
   const vmDraft: (VmBaseDraft & VmBaseDepthDraft & TpmFields) | undefined = isEdit
@@ -1073,6 +1074,7 @@ export function PoolFormModal({
       {
         key: 'console',
         title: t('vm.edit.section.console'),
+        invalid: proxyError !== undefined,
         content: (
           <>
             {wrap(
@@ -1099,6 +1101,7 @@ export function PoolFormModal({
             {
               key: 'host',
               title: t('vm.edit.section.host'),
+              invalid: pinningInvalid,
               content: wrap(
                 <HostSection
                   draft={vmDraft}
@@ -1218,6 +1221,7 @@ export function PoolFormModal({
       key: 'console',
       title: t('vm.edit.section.console'),
       content: spiceProxy(false),
+      invalid: proxyError !== undefined,
     })
   }
 

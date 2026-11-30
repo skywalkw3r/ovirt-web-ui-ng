@@ -433,9 +433,12 @@ describe('PoolFormModal (create)', () => {
     await user.type(address, 'http://proxy example')
     expect(screen.getByText(/Enter the address as \[protocol:\/\/\]host\[:port\]/)).toBeTruthy()
     expect(create.disabled).toBe(true)
+    // the Console tab carries the error marker while the address is invalid
+    expect(screen.getByRole('tab', { name: 'Console (has errors)' })).toBeTruthy()
     await user.clear(address)
     await user.type(address, 'http://proxy.example.com:3128')
     expect(create.disabled).toBe(false)
+    expect(screen.getByRole('tab', { name: 'Console' })).toBeTruthy()
 
     await user.click(create)
     await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
