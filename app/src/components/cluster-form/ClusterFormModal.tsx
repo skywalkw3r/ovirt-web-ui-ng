@@ -1269,7 +1269,12 @@ export function ClusterFormModal({
           idPrefix="cluster-form"
           ariaLabel={t('clusterForm.sections.ariaLabel')}
           sections={[
-            { key: 'general', title: t('clusterForm.section.general'), content: generalSection },
+            {
+              key: 'general',
+              title: t('clusterForm.section.general'),
+              content: generalSection,
+              invalid: nameEmpty || dataCenterMissing,
+            },
             {
               key: 'optimization',
               title: t('clusterForm.section.optimization'),
@@ -1279,6 +1284,7 @@ export function ClusterFormModal({
               key: 'migration',
               title: t('clusterForm.section.migration'),
               content: migrationSection,
+              invalid: customBandwidthInvalid || customParallelInvalid,
             },
             { key: 'fencing', title: t('clusterForm.section.fencing'), content: fencingSection },
             { key: 'console', title: t('clusterForm.section.console'), content: consoleSection },

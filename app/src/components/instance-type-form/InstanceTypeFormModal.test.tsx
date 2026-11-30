@@ -207,3 +207,42 @@ describe('InstanceTypeFormModal (create)', () => {
     expect(created!.display?.type).toBe('spice')
   })
 })
+
+// Issue 75: the tab rail names the tab whose field disables the primary button.
+describe('InstanceTypeFormModal tab error markers', () => {
+  it('marks General on a blank create and clears it once a name is typed', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<InstanceTypeFormModal isOpen onClose={vi.fn()} />)
+
+    expect(await screen.findByRole('tab', { name: 'General (has errors)' }, find)).toBeTruthy()
+    await user.click(screen.getByRole('tab', { name: 'System' }))
+    expect(screen.getByTestId('instance-type-form-tab-general-error')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+
+    await user.click(screen.getByRole('tab', { name: 'General (has errors)' }))
+    await user.type(screen.getByRole('textbox', { name: 'Instance type name' }), 'XLarge')
+
+    expect(screen.getByRole('tab', { name: 'General' })).toBeTruthy()
+    expect(screen.queryByTestId('instance-type-form-tab-general-error')).toBeNull()
+  })
+
+  it('marks System when the maximum memory is below the memory size', async () => {
+    const user = userEvent.setup()
+    const instanceType = await readInstanceType('instance-type-medium')
+    renderWithProviders(
+      <InstanceTypeFormModal instanceType={instanceType} isOpen onClose={vi.fn()} />,
+    )
+
+    await user.click(await screen.findByRole('tab', { name: 'System' }, find))
+    const max = await screen.findByRole('spinbutton', { name: 'Maximum memory (GB)' }, find)
+    await user.clear(max)
+    await user.type(max, '0.5')
+    await user.click(screen.getByRole('tab', { name: 'General' }))
+
+    expect(screen.getByRole('tab', { name: 'System (has errors)' })).toBeTruthy()
+    expect(screen.queryByTestId('instance-type-form-tab-general-error')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})

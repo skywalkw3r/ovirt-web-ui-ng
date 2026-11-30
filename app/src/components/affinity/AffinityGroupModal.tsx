@@ -338,7 +338,13 @@ export function AffinityGroupModal({
           idPrefix="affinity-group"
           ariaLabel={t('affinity.group.sectionsAria')}
           sections={[
-            { key: 'general', title: t('affinity.section.general'), content: generalSection },
+            {
+              key: 'general',
+              title: t('affinity.section.general'),
+              content: generalSection,
+              // General also carries the no-rule warning, so it takes that flag.
+              invalid: nameEmpty || priorityInvalid || noRuleEnabled,
+            },
             { key: 'vms', title: t('affinity.section.vms'), content: vmSection },
             { key: 'hosts', title: t('affinity.entity.hosts'), content: hostSection },
           ]}
