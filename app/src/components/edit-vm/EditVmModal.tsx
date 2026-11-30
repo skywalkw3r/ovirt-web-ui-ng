@@ -578,6 +578,7 @@ export function EditVmModal({
             {
               key: 'general',
               title: t('vm.edit.section.general'),
+              invalid: nameInvalid,
               content: (
                 <>
                   {/* Loading / error / empty lines for the two catalog reads
@@ -602,6 +603,7 @@ export function EditVmModal({
             {
               key: 'system',
               title: t('vm.edit.section.system'),
+              invalid: memoryInvalid,
               content: (
                 <SystemSection
                   draft={draft}
@@ -652,6 +654,7 @@ export function EditVmModal({
                   {
                     key: 'host',
                     title: t('vm.edit.section.host'),
+                    invalid: pinningInvalid,
                     content: (
                       <HostSection
                         draft={draft}

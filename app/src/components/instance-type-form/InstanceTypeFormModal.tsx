@@ -175,10 +175,16 @@ export function InstanceTypeFormModal({
   )
 
   const sections: ModalTabSection[] = [
-    { key: 'general', title: t('vm.edit.section.general'), content: general },
+    {
+      key: 'general',
+      title: t('vm.edit.section.general'),
+      content: general,
+      invalid: nameError !== undefined,
+    },
     {
       key: 'system',
       title: t('vm.edit.section.system'),
+      invalid: memoryInvalid,
       content: (
         <SystemSection
           draft={draft}

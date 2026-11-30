@@ -4298,6 +4298,7 @@ export const es: LocaleCatalog = {
   'vm.edit.section.bootOptions': 'Opciones de arranque',
   'vm.edit.section.console': 'Consola',
   'vm.edit.section.general': 'General',
+  'vm.edit.section.hasErrors': '{title} (tiene errores)',
   'vm.edit.section.highAvailability': 'Alta disponibilidad',
   'vm.edit.section.icon': 'Icono',
   'vm.edit.section.system': 'Sistema',

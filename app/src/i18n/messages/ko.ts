@@ -4179,6 +4179,7 @@ export const ko: LocaleCatalog = {
   'vm.edit.section.bootOptions': '부팅 옵션',
   'vm.edit.section.console': '콘솔',
   'vm.edit.section.general': '일반',
+  'vm.edit.section.hasErrors': '{title} (오류 있음)',
   'vm.edit.section.highAvailability': '고가용성',
   'vm.edit.section.icon': '아이콘',
   'vm.edit.section.system': '시스템',

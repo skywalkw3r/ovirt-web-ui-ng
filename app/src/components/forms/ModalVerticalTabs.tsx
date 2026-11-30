@@ -1,10 +1,17 @@
 import { useState, type ReactNode } from 'react'
-import { Flex, FlexItem, Tab, Tabs, TabTitleText } from '@patternfly/react-core'
+import { Flex, FlexItem, Tab, Tabs, TabTitleIcon, TabTitleText } from '@patternfly/react-core'
+import { ExclamationCircleIcon } from '@patternfly/react-icons'
+import { useT } from '../../i18n/useT'
 
 export interface ModalTabSection {
   key: string
   title: string
   content: ReactNode
+  // Set when a field in this section fails the dialog's own validation (the
+  // same validators that disable the primary button), so a user on another
+  // tab can see where the error is. The tab shows an error icon and its
+  // accessible name says it has errors.
+  invalid?: boolean
 }
 
 // Webadmin-style sectioned modal body: a vertical tab rail on the LEFT with
@@ -25,6 +32,7 @@ export function ModalVerticalTabs({
   // namespaces the tab/panel ids so two open modals can't collide
   idPrefix: string
 }) {
+  const t = useT()
   const [activeKey, setActiveKey] = useState<string | number>(sections[0]?.key ?? '')
   const active = sections.find((section) => section.key === activeKey) ?? sections[0]
 
@@ -45,7 +53,25 @@ export function ModalVerticalTabs({
             <Tab
               key={section.key}
               eventKey={section.key}
-              title={<TabTitleText>{section.title}</TabTitleText>}
+              title={
+                <>
+                  <TabTitleText>{section.title}</TabTitleText>
+                  {section.invalid && (
+                    <TabTitleIcon>
+                      <ExclamationCircleIcon
+                        aria-hidden="true"
+                        color="var(--pf-t--global--icon--color--status--danger--default)"
+                        data-testid={`${idPrefix}-tab-${section.key}-error`}
+                      />
+                    </TabTitleIcon>
+                  )}
+                </>
+              }
+              aria-label={
+                section.invalid
+                  ? t('vm.edit.section.hasErrors', { title: section.title })
+                  : undefined
+              }
               id={`${idPrefix}-tab-${section.key}`}
               tabContentId={`${idPrefix}-panel-${section.key}`}
             />
