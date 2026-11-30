@@ -6,7 +6,7 @@ import { mockRequest, resetMockVms } from './handlers'
 // (BackendVmResource.doPopulate; the mappers never map them), so a client
 // that seeds them from a plain read fails here as it would live. Fixtures:
 // vm-01 carries a sound card, serial console and VirtIO-SCSI; vm-02 an RNG;
-// tpl-01 a sound card; tpl-02 a sound card and VirtIO-SCSI; tpl-00 (Blank)
+// tpl-01 a sound card and an RNG; tpl-02 a sound card and VirtIO-SCSI; tpl-00 (Blank)
 // none; instance-type-medium a sound card, serial console and VirtIO-SCSI.
 describe('all_content device flags (mock)', () => {
   beforeEach(() => {
@@ -72,7 +72,12 @@ describe('all_content device flags (mock)', () => {
     const rows = (await call('/templates?search=_vmt_id%3Dtpl-01&all_content=true'))
       .template as Record<string, unknown>[]
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ id: 'tpl-01', soundcard_enabled: 'true' })
+    expect(rows[0]).toMatchObject({
+      id: 'tpl-01',
+      soundcard_enabled: 'true',
+      rng_device: { source: 'urandom' },
+    })
+    expect(await call('/templates/tpl-01')).not.toHaveProperty('rng_device')
     // every device flag rides the collection, from the template's detail
     const other = (await call('/templates?search=_vmt_id%3Dtpl-02&all_content=true'))
       .template as Record<string, unknown>[]

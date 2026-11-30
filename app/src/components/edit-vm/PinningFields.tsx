@@ -27,10 +27,12 @@ import type { EditVmDraft } from './editVmDraft'
 import {
   formatCpuIds,
   freshNumaNodes,
+  numaDraftFields,
   NUMA_TUNE_MODE_OPTIONS,
   resolveNumaNodes,
   type NumaNodeDraft,
 } from './numaDraft'
+import type { CpuTuneFields, HostFields, SectionChange, SystemFields } from './vmBaseDraft'
 
 type SetDraft = <K extends keyof EditVmDraft>(key: K, value: EditVmDraft[K]) => void
 
@@ -44,30 +46,43 @@ function nudgeMigrationMode(draft: EditVmDraft, set: SetDraft): void {
   if (draft.migrationMode === 'migratable') set('migrationMode', 'user_migratable')
 }
 
+// The migration-mode nudge above, as a patch for a slice-based section.
+function migrationModeNudge(migrationMode: string): Partial<HostFields> {
+  return migrationMode === 'migratable' ? { migrationMode: 'user_migratable' } : {}
+}
+
+// What the CPU pinning block reads: the pinning slice, the placement it
+// depends on, and the topology the vCPU count comes from.
+export type CpuPinningDraft = CpuTuneFields &
+  Pick<HostFields, 'startRunningOn' | 'placementHostIds' | 'migrationMode'> &
+  Pick<SystemFields, 'sockets' | 'coresPerSocket' | 'threadsPerCore'>
+
 // CPU pinning block of the Host section: the 4.5 policy and, for Manual, the
 // pinning string. Deliberate divergence: webadmin keeps these two under
 // Resource Allocation; they sit here because every rule they obey (a specific
 // host, pinned vNUMA nodes) is edited on this tab.
 export function CpuPinningFields({
   draft,
-  set,
-  baseline,
+  onChange,
   dedicatedSupported,
-  numaEditable,
+  numaPinned,
+  onPolicyChange,
+  idPrefix = 'edit-vm',
 }: {
-  draft: EditVmDraft
-  set: SetDraft
-  // the loaded draft (leaving a loaded Resize and Pin drops the nodes'
-  // engine-made pins, as webadmin's NumaUnitToVmBaseBuilder does)
-  baseline: EditVmDraft
+  draft: CpuPinningDraft
+  onChange: SectionChange<CpuTuneFields & HostFields>
   // cluster compatibility >= 4.7 (engine config IsDedicatedSupported)
   dedicatedSupported: boolean
-  // the vNUMA topology is loaded and the VM is down, so this save can rewrite it
-  numaEditable: boolean
+  // a virtual NUMA node is pinned to a host node (Dedicated and Isolate
+  // Threads are then off, as in webadmin)
+  numaPinned: boolean
+  // called after a policy pick, for a form that adjusts its NUMA nodes
+  // (Edit VM: leaving a loaded Resize and Pin drops the engine-made pins)
+  onPolicyChange?: (policy: string) => void
+  idPrefix?: string
 }) {
   const t = useT()
   const specificHost = draftHasSpecificHost(draft)
-  const numaPinned = draft.numaNodes.some((node) => node.pins.length > 0)
   const error = cpuPinningDraftError(draft)
 
   // Webadmin's CpuPinningListModel enablement (UnitVmModel.updateCpuPinningPolicy):
@@ -83,25 +98,16 @@ export function CpuPinningFields({
     return false
   }
 
-  // Leaving a loaded Resize and Pin NUMA starts from unpinned default nodes;
-  // going back to it restores the loaded (engine-made) nodes, which a save under
-  // that policy never touches.
   const changePolicy = (policy: string) => {
-    set('cpuPinningPolicy', policy)
-    if (!numaEditable || baseline.cpuPinningPolicy !== 'resize_and_pin_numa') return
-    set(
-      'numaNodes',
-      policy === 'resize_and_pin_numa'
-        ? baseline.numaNodes
-        : freshNumaNodes(baseline.numaNodes.length),
-    )
+    onChange({ cpuPinningPolicy: policy })
+    onPolicyChange?.(policy)
   }
 
   return (
     <FormSection title={t('vm.edit.pinning.title')} titleElement="h3">
       <FormGroup
         label={t('vm.edit.pinning.policy')}
-        fieldId="edit-vm-pinning-policy"
+        fieldId={`${idPrefix}-pinning-policy`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.pinning.policy')}
@@ -110,7 +116,7 @@ export function CpuPinningFields({
         }
       >
         <FormSelect
-          id="edit-vm-pinning-policy"
+          id={`${idPrefix}-pinning-policy`}
           aria-label={t('vm.edit.pinning.policy')}
           value={draft.cpuPinningPolicy}
           onChange={(_event, value) => changePolicy(value)}
@@ -146,7 +152,7 @@ export function CpuPinningFields({
         <FormGroup
           label={t('vm.edit.pinning.topology')}
           isRequired
-          fieldId="edit-vm-pinning-topology"
+          fieldId={`${idPrefix}-pinning-topology`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.pinning.topology')}
@@ -155,15 +161,17 @@ export function CpuPinningFields({
           }
         >
           <TextInput
-            id="edit-vm-pinning-topology"
+            id={`${idPrefix}-pinning-topology`}
             aria-label={t('vm.edit.pinning.topology')}
             placeholder="0#0_1#1-3"
             value={draft.cpuPinning}
             validated={error === undefined ? 'default' : 'error'}
-            onChange={(_event, value) => {
-              set('cpuPinning', value)
-              if (value.trim() !== '') nudgeMigrationMode(draft, set)
-            }}
+            onChange={(_event, value) =>
+              onChange({
+                cpuPinning: value,
+                ...(value.trim() !== '' ? migrationModeNudge(draft.migrationMode) : {}),
+              })
+            }
           />
           {error !== undefined && (
             <FormHelperText>
@@ -396,6 +404,85 @@ export function NumaFields({
             </Table>
           )}
         </>
+      )}
+    </FormSection>
+  )
+}
+
+// A read-only view of virtual NUMA nodes, for a form that cannot change them
+// (a new pool takes the template's nodes; POST /vmpools does not read any).
+// With `nodes` it shows that read (loading, error, the node list), under the
+// optional note.
+export function NumaNodesView({
+  nodes,
+  note,
+}: {
+  nodes?: UseQueryResult<VmNumaNode[]>
+  note?: string
+}) {
+  const t = useT()
+  const rows = nodes?.isSuccess ? numaDraftFields(nodes.data).numaNodes : []
+  return (
+    <FormSection title={t('vm.edit.numa.title')} titleElement="h3">
+      {note !== undefined && (
+        <HelperText>
+          <HelperTextItem>{note}</HelperTextItem>
+        </HelperText>
+      )}
+      {nodes?.isPending && <Skeleton height="4rem" screenreaderText={t('vm.edit.numa.loading')} />}
+      {nodes?.isError && (
+        <>
+          <HelperText>
+            <HelperTextItem variant="error">
+              {t('vm.edit.numa.loadError')}
+              {nodes.error instanceof Error ? `: ${nodes.error.message}` : ''}
+            </HelperTextItem>
+          </HelperText>
+          <Button variant="link" isInline onClick={() => void nodes.refetch()}>
+            {t('vm.edit.host.hosts.retry')}
+          </Button>
+        </>
+      )}
+      {nodes?.isSuccess && (
+        <HelperText>
+          <HelperTextItem>{t('vm.edit.numa.countReadOnly', { count: rows.length })}</HelperTextItem>
+        </HelperText>
+      )}
+      {rows.length > 0 && (
+        <Table aria-label={t('vm.edit.numa.table')} variant="compact">
+          <Thead>
+            <Tr>
+              <Th>{t('vm.edit.numa.column.node')}</Th>
+              <Th>{t('vm.edit.numa.column.resources')}</Th>
+              <Th>{t('vm.edit.numa.column.tune')}</Th>
+              <Th>{t('vm.edit.numa.column.hostNode')}</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {rows.map((node) => {
+              const tune = NUMA_TUNE_MODE_OPTIONS.find((option) => option.value === node.tuneMode)
+              return (
+                <Tr key={node.index}>
+                  <Td dataLabel={t('vm.edit.numa.column.node')}>{node.index}</Td>
+                  <Td dataLabel={t('vm.edit.numa.column.resources')}>
+                    {t('vm.edit.numa.resources', {
+                      cpus: formatCpuIds(node.cpuIds),
+                      memory: node.memoryMb,
+                    })}
+                  </Td>
+                  <Td dataLabel={t('vm.edit.numa.column.tune')}>
+                    {tune ? t(tune.labelId) : node.tuneMode}
+                  </Td>
+                  <Td dataLabel={t('vm.edit.numa.column.hostNode')}>
+                    {node.pins.length > 0
+                      ? t('vm.edit.numa.pin.hostNode', { index: node.pins.join(', ') })
+                      : t('vm.edit.numa.pin.none')}
+                  </Td>
+                </Tr>
+              )
+            })}
+          </Tbody>
+        </Table>
       )}
     </FormSection>
   )

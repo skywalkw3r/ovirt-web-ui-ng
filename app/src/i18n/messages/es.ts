@@ -2427,6 +2427,12 @@ export const es: LocaleCatalog = {
   'poolForm.template.loading': 'Cargando la configuración de la plantilla',
   'poolForm.template.error': 'No se pudo cargar la configuración de la plantilla.',
   'poolForm.fromTemplate': 'Viene de la plantilla. Un pool no puede cambiarlo.',
+  'poolForm.numa.fromTemplate':
+    'Los nodos NUMA virtuales vienen de la plantilla. Un pool no puede cambiarlos.',
+  'poolForm.rng.removalLocked':
+    'El dispositivo generador aleatorio de la plantilla se mantiene. Un pool no puede quitarlo.',
+  'poolForm.initialRun.storedPassword':
+    'La plantilla tiene una contraseña guardada. Deje este campo vacío para conservarla.',
   'poolForm.vmSettings.readOnly':
     'Los ajustes de VM se fijan al crear el pool. Las VMs que se añaden al ampliar el pool los copian.',
   'poolForm.vmSettings.loading': 'Cargando los ajustes de VM del pool',
@@ -4793,6 +4799,8 @@ export const es: LocaleCatalog = {
     'Cuántos nodos NUMA virtuales ve el invitado. Las vCPU y la memoria se reparten entre ellos; fije un nodo a un nodo NUMA del host para mantener su memoria local. Solo se cambia con la VM apagada.',
   'vm.edit.numa.title': 'NUMA virtual',
   'vm.edit.numa.count': 'Número de nodos NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Sin nodos NUMA virtuales} one {# nodo NUMA virtual} other {# nodos NUMA virtuales}}',
   'vm.edit.numa.loading': 'Cargando nodos NUMA virtuales',
   'vm.edit.numa.loadError': 'No se pudieron cargar los nodos NUMA virtuales; se dejan sin cambios',
   'vm.edit.numa.hint.running':

@@ -2428,6 +2428,12 @@ export const fr: LocaleCatalog = {
   'poolForm.template.loading': 'Chargement de la configuration du modèle',
   'poolForm.template.error': "La configuration du modèle n'a pas pu être chargée.",
   'poolForm.fromTemplate': 'Provient du modèle. Un pool ne peut pas le modifier.',
+  'poolForm.numa.fromTemplate':
+    'Les nœuds NUMA virtuels proviennent du modèle. Un pool ne peut pas les modifier.',
+  'poolForm.rng.removalLocked':
+    'Le périphérique de génération aléatoire du modèle est conservé. Un pool ne peut pas le retirer.',
+  'poolForm.initialRun.storedPassword':
+    'Le modèle possède un mot de passe enregistré. Laissez ce champ vide pour le conserver.',
   'poolForm.vmSettings.readOnly':
     'Les paramètres de VM sont fixés à la création du pool. Les VM ajoutées en agrandissant le pool les copient.',
   'poolForm.vmSettings.loading': 'Chargement des paramètres de VM du pool',
@@ -4799,6 +4805,8 @@ export const fr: LocaleCatalog = {
     "Nombre de nœuds NUMA virtuels que voit l'invité. Les vCPU et la mémoire y sont répartis ; épinglez un nœud à un nœud NUMA de l'hôte pour garder sa mémoire locale. Modifiable uniquement sur une VM arrêtée.",
   'vm.edit.numa.title': 'NUMA virtuel',
   'vm.edit.numa.count': 'Nombre de nœuds NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Aucun nœud NUMA virtuel} one {# nœud NUMA virtuel} other {# nœuds NUMA virtuels}}',
   'vm.edit.numa.loading': 'Chargement des nœuds NUMA virtuels',
   'vm.edit.numa.loadError': 'Impossible de charger les nœuds NUMA virtuels ; ils restent inchangés',
   'vm.edit.numa.hint.running':

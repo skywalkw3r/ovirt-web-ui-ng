@@ -2388,6 +2388,11 @@ export const tr: LocaleCatalog = {
   'poolForm.template.loading': 'Şablon yapılandırması yükleniyor',
   'poolForm.template.error': 'Şablon yapılandırması yüklenemedi.',
   'poolForm.fromTemplate': 'Şablondan gelir. Havuz bunu değiştiremez.',
+  'poolForm.numa.fromTemplate': 'Sanal NUMA düğümleri şablondan gelir. Havuz bunları değiştiremez.',
+  'poolForm.rng.removalLocked':
+    'Şablonun Rastgele Sayı Üreteci aygıtı kalır. Havuz bunu kaldıramaz.',
+  'poolForm.initialRun.storedPassword':
+    'Şablonda kayıtlı bir parola var. Korumak için bu alanı boş bırakın.',
   'poolForm.vmSettings.readOnly':
     "VM ayarları havuz oluşturulurken sabitlenir. Havuz büyütülünce eklenen VM'ler bu ayarları kopyalar.",
   'poolForm.vmSettings.loading': 'Havuz VM ayarları yükleniyor',
@@ -4719,6 +4724,8 @@ export const tr: LocaleCatalog = {
     'Konuğun gördüğü sanal NUMA düğümü sayısı. vCPU’lar ve bellek bunlara dağıtılır; belleğini yerel tutmak için bir düğümü bir ana makine NUMA düğümüne sabitleyin. Yalnızca kapalı bir sanal makinede değiştirilir.',
   'vm.edit.numa.title': 'Sanal NUMA',
   'vm.edit.numa.count': 'NUMA düğümü sayısı',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Sanal NUMA düğümü yok} one {# sanal NUMA düğümü} other {# sanal NUMA düğümü}}',
   'vm.edit.numa.loading': 'Sanal NUMA düğümleri yükleniyor',
   'vm.edit.numa.loadError': 'Sanal NUMA düğümleri yüklenemedi; değiştirilmeden bırakıldılar',
   'vm.edit.numa.hint.running':

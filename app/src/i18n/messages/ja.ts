@@ -2395,6 +2395,12 @@ export const ja: LocaleCatalog = {
   'poolForm.template.loading': 'テンプレートの構成を読み込んでいます',
   'poolForm.template.error': 'テンプレートの構成を読み込めませんでした。',
   'poolForm.fromTemplate': 'テンプレートから引き継がれます。プールでは変更できません。',
+  'poolForm.numa.fromTemplate':
+    '仮想 NUMA ノードはテンプレートから引き継がれます。プールでは変更できません。',
+  'poolForm.rng.removalLocked':
+    'テンプレートの乱数ジェネレーターデバイスは保持されます。プールでは削除できません。',
+  'poolForm.initialRun.storedPassword':
+    'テンプレートにはパスワードが保存されています。保持するには空欄のままにしてください。',
   'poolForm.vmSettings.readOnly':
     'VMの設定はプールの作成時に確定します。プールの拡張で追加されるVMはこの設定をコピーします。',
   'poolForm.vmSettings.loading': 'プールのVM設定を読み込んでいます',
@@ -4724,6 +4730,8 @@ export const ja: LocaleCatalog = {
     'ゲストに見える仮想 NUMA ノードの数。vCPU とメモリーはこれらに分配されます。ノードをホストの NUMA ノードに固定すると、そのメモリーをローカルに保てます。電源オフの VM でのみ変更できます。',
   'vm.edit.numa.title': '仮想 NUMA',
   'vm.edit.numa.count': 'NUMA ノード数',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {仮想 NUMA ノードなし} other {# 個の仮想 NUMA ノード}}',
   'vm.edit.numa.loading': '仮想 NUMA ノードを読み込み中',
   'vm.edit.numa.loadError': '仮想 NUMA ノードを読み込めませんでした。変更されません',
   'vm.edit.numa.hint.running': '仮想 NUMA ノードは VM の停止中にのみ変更できます。',

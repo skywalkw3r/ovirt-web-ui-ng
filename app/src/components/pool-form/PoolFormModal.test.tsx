@@ -197,6 +197,86 @@ describe('PoolFormModal (create)', () => {
     })
   })
 
+  it('seeds Initial Run, Host, Boot Options and the RNG from the template', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    renderWithProviders(<PoolFormModal isOpen onClose={onClose} />)
+
+    await user.type(await screen.findByRole('textbox', { name: 'Pool name' }, find), 'linux-pool')
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Default' })).toBeTruthy(), find)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Cluster' }), 'cluster-01')
+    await waitFor(
+      () => expect(screen.getByRole('option', { name: 'centos-stream-9' })).toBeTruthy(),
+      find,
+    )
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Template' }), 'tpl-01')
+
+    // Initial Run: the template's cloud-init, its stored password left empty
+    await user.click(await screen.findByRole('tab', { name: 'Initial Run' }, find))
+    expect(
+      (screen.getByRole('switch', { name: 'Configure Initial Run' }) as HTMLInputElement).checked,
+    ).toBe(true)
+    const hostname = screen.getByRole('textbox', { name: 'VM Hostname' }) as HTMLInputElement
+    expect(hostname.value).toBe('centos.example.com')
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('')
+    expect(
+      screen.getByText('The template has a stored password. Leave this empty to keep it.'),
+    ).toBeTruthy()
+    await user.clear(hostname)
+    await user.type(hostname, 'pool.example.com')
+
+    // Host: pin to node-01, manual CPU pinning, no migration
+    await user.click(screen.getByRole('tab', { name: 'Host' }))
+    expect(
+      screen.getByText('Virtual NUMA nodes come from the template. A pool cannot change them.'),
+    ).toBeTruthy()
+    await user.click(screen.getByRole('radio', { name: 'Specific Host(s)' }))
+    await user.click(await screen.findByRole('checkbox', { name: 'node-01' }, find))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Migration mode' }), 'pinned')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'CPU pinning policy' }), 'manual')
+    await user.type(screen.getByRole('textbox', { name: 'CPU pinning topology' }), '0#0')
+
+    await user.click(screen.getByRole('tab', { name: 'Boot Options' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Second Device' }), 'network')
+
+    // RNG: the template's device, which the pool cannot remove
+    await user.click(screen.getByRole('tab', { name: 'Random Generator' }))
+    const rng = (await screen.findByRole(
+      'checkbox',
+      { name: 'Enable Random Generator device' },
+      find,
+    )) as HTMLInputElement
+    await waitFor(() => expect(rng.checked).toBe(true), find)
+    expect(rng.disabled).toBe(true)
+    const bytes = screen.getByRole('spinbutton', { name: 'Bytes per period' })
+    await user.clear(bytes)
+    await user.type(bytes, '128')
+
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalled(), find)
+
+    const [body] = bodiesOf('POST', '/vmpools') as { vm: Record<string, unknown> }[]
+    expect(body?.vm).toMatchObject({
+      initialization: { host_name: 'pool.example.com', user_name: 'cloud-user' },
+      // both axes: the engine resets the hosts whenever the element is sent
+      placement_policy: { affinity: 'pinned', hosts: { host: [{ id: 'host-01' }] } },
+      cpu_pinning_policy: 'manual',
+      cpu: { cpu_tune: { vcpu_pins: { vcpu_pin: [{ vcpu: 0, cpu_set: '0' }] } } },
+      os: { boot: { devices: { device: ['hd', 'network'] } } },
+      rng_device: { source: 'urandom', rate: { bytes: 128, period: 1000 } },
+    })
+    // never a placeholder for the stored password
+    expect(body?.vm.initialization).not.toHaveProperty('root_password')
+
+    // the mock builds the members the engine's way: the stored password stays
+    const created = (await asTest(listPools)).find((pool) => pool.name === 'linux-pool')
+    const member = await asTest(() => getVm(created!.vm!.id!))
+    expect(member).toMatchObject({
+      initialization: { host_name: 'pool.example.com', root_password: '******' },
+      placement_policy: { affinity: 'pinned', hosts: { host: [{ id: 'host-01' }] } },
+    })
+  })
+
   it('leaves the device flags out when the template device read fails', async () => {
     const user = userEvent.setup()
     const onClose = vi.fn()
@@ -549,7 +629,11 @@ describe('PoolFormModal (edit)', () => {
     // the pool read's VM configuration (db-01, 16 GiB), not a member VM read
     expect(memory.value).toBe('16')
     expect(readPaths()).toContain(POOL_READ)
-    expect(readPaths().some((path) => path.startsWith('/vms/'))).toBe(false)
+    // (only the Host tab's NUMA view reads the member VM: the pool read has no
+    // NUMA nodes)
+    expect(
+      readPaths().some((path) => path.startsWith('/vms/') && !path.endsWith('/numanodes')),
+    ).toBe(false)
     await user.click(screen.getByRole('tab', { name: 'Console' }))
     expect(
       screen.getByText(
@@ -624,6 +708,30 @@ describe('PoolFormModal (edit)', () => {
     expect(moved.template?.id).toBe('tpl-04')
     const member = await asTest(() => getVm(moved.vm!.id!))
     expect(member.template?.id).toBe('tpl-04')
+  })
+
+  it('shows the Initial Run, Host, Boot Options and RNG tabs read-only', async () => {
+    const user = userEvent.setup()
+    const pool = await asTest(() => getPool('pool-01'))
+    renderWithProviders(<PoolFormModal pool={pool} isOpen onClose={vi.fn()} />)
+
+    await user.click(await screen.findByRole('tab', { name: 'Initial Run' }, find))
+    expect(
+      screen.getByRole('switch', { name: 'Configure Initial Run' }).closest('fieldset')?.disabled,
+    ).toBe(true)
+    await user.click(screen.getByRole('tab', { name: 'Host' }))
+    expect(
+      screen.getByRole('radio', { name: 'Any Host in Cluster' }).closest('fieldset')?.disabled,
+    ).toBe(true)
+    await user.click(screen.getByRole('tab', { name: 'Boot Options' }))
+    expect(
+      screen.getByRole('combobox', { name: 'First Device' }).closest('fieldset')?.disabled,
+    ).toBe(true)
+    await user.click(screen.getByRole('tab', { name: 'Random Generator' }))
+    expect(
+      screen.getByRole('checkbox', { name: 'Enable Random Generator device' }).closest('fieldset')
+        ?.disabled,
+    ).toBe(true)
   })
 
   it('shows auto select target read-only, outside the VM fieldset', async () => {

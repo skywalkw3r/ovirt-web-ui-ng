@@ -4,12 +4,19 @@ import type { MessageId } from '../../i18n/messages/en'
 import { effectiveTpmEnabled, type TpmAvailability } from '../edit-vm/editVmDraft'
 import {
   allContentDeviceFields,
+  applyVmBaseDepthChanges,
   MAX_MEMORY_RATIO,
+  rngDeviceFields,
   vmBaseChangedPayload,
+  vmBaseDepthToDraft,
   vmBaseToDraft,
   type DeviceLoadFields,
+  type RngDeviceRead,
+  type RngFields,
   type TpmFields,
   type VmBaseAllContentDevices,
+  type VmBaseDepthDraft,
+  type VmBaseDepthRead,
   type VmBaseDraft,
   type VmBaseRead,
 } from '../edit-vm/vmBaseDraft'
@@ -187,7 +194,7 @@ export function dataCenterEnforcesQuota(quotaMode: string | undefined): boolean 
 }
 
 // The flat, always-defined draft the modal owns: the pool's own fields plus
-// the VmBase slice the shared Edit VM sections edit (contract in
+// the VmBase slices the shared Edit VM sections edit (contract in
 // edit-vm/vmBaseDraft.ts). A pool carries its VM configuration in the `vm`
 // sub-element of POST /vmpools.
 //
@@ -201,6 +208,17 @@ export function dataCenterEnforcesQuota(quotaMode: string | undefined): boolean 
 //    USB policy and the VirtIO-SCSI controller are NOT read from `vm` (they come
 //    from the template), and an inline icon upload is dropped (the pool add
 //    never calls IconHelper), so those are locked or left out in the dialog.
+//    The depth tabs ride the same way (master sources, not tested live):
+//    vm.initialization (overlaid on the template's by InitializationMapper; a
+//    stored root password is copied from the template by
+//    AddVmPoolCommand.updateVmInitPassword, so the dialog never sends one the
+//    user did not type), vm.placement_policy, vm.migration and
+//    migration_downtime, vm.cpu.mode, cpu_pinning_policy and vm.cpu.cpu_tune,
+//    vm.os.boot / kernel / initrd / cmdline and vm.bios.boot_menu (VmBaseMapper),
+//    and vm.rng_device, which add() reads explicitly. add() only sets an RNG
+//    device it is given, so the template's device cannot be removed (the
+//    dialog locks it on). Virtual NUMA nodes are a VM subcollection the pool
+//    add does not take: they come from the template, shown read-only.
 //  • PUT /vmpools/{id} (BackendVmPoolResource.update): `vm` is ignored. The
 //    engine rebuilds the VM configuration from an existing pool VM, so new VMs
 //    added by growing the pool copy the current settings. Webadmin's Edit Pool
@@ -217,25 +235,44 @@ export function dataCenterEnforcesQuota(quotaMode: string | undefined): boolean 
 // .add: an absent tpm_enabled gives the members the template's device). PUT
 // does not read it, so in edit it is shown read-only like the other VM tabs.
 export interface PoolDraft
-  extends PoolFields, VmBaseDraft, TpmFields, DeviceLoadFields, PoolVmGeneralFields {}
+  extends
+    PoolFields,
+    VmBaseDraft,
+    VmBaseDepthDraft,
+    TpmFields,
+    DeviceLoadFields,
+    PoolVmGeneralFields {}
 
 // The device flags the dialog folds in from an all_content read: the template's
-// (create) or the pool VM's (edit). Both reads carry tpm_enabled.
+// (create) or the pool VM's (edit). Both reads carry tpm_enabled, and
+// rng_device when there is one.
 export interface PoolAllContentDevices extends VmBaseAllContentDevices {
-  tpmEnabled: boolean
+  // Absent (an engine older than 4.4.5) = no TPM.
+  tpmEnabled?: boolean
+  // Absent = no RNG device.
+  rngDevice?: RngDeviceRead
 }
 
 // The draft fields for that read (undefined: not read yet, the placeholders a
-// seed starts from).
+// seed starts from): the shared device flags, the TPM and the RNG device.
 export function poolAllContentFields(
   devices: PoolAllContentDevices | undefined,
-): VmBaseAllContentDevices & TpmFields & DeviceLoadFields {
-  return { ...allContentDeviceFields(devices), tpmEnabled: devices?.tpmEnabled ?? false }
+): VmBaseAllContentDevices & TpmFields & DeviceLoadFields & RngFields {
+  return {
+    ...allContentDeviceFields(devices),
+    tpmEnabled: devices?.tpmEnabled ?? false,
+    ...rngDeviceFields(devices?.rngDevice),
+  }
 }
 
 // Everything a pool's VM configuration seeds: the VmBase slice the shared tabs
-// edit plus the General-tab VM fields.
-export type PoolVmSeed = VmBaseDraft & TpmFields & DeviceLoadFields & PoolVmGeneralFields
+// edit, the depth tabs (Initial Run, Host, CPU pinning, Boot, RNG) and the
+// General-tab VM fields.
+export type PoolVmSeed = VmBaseDraft &
+  VmBaseDepthDraft &
+  TpmFields &
+  DeviceLoadFields &
+  PoolVmGeneralFields
 
 // A read whose max is absent or 0 shows webadmin's 4x default, so the System
 // section never presents "max 0" (max is only sent when the user changes it).
@@ -245,11 +282,15 @@ function withMaxDefault(base: VmBaseDraft): VmBaseDraft {
 
 // The VM configuration of a pool draft, read from a template (create: the base
 // the engine maps `vm` over) or from a pool VM (edit: the read-only view). The
-// device flags (and the TPM) are placeholders until the entity's all_content
-// read is folded in with poolAllContentFields.
-export function poolVmBaseDraft(source: VmBaseRead & PoolVmGeneralRead, iconId = ''): PoolVmSeed {
+// device flags (the TPM and the RNG among them) are placeholders until the
+// entity's all_content read is folded in with poolAllContentFields.
+export function poolVmBaseDraft(
+  source: VmBaseRead & VmBaseDepthRead & PoolVmGeneralRead,
+  iconId = '',
+): PoolVmSeed {
   return {
     ...withMaxDefault(vmBaseToDraft(source, iconId)),
+    ...vmBaseDepthToDraft(source),
     ...poolAllContentFields(undefined),
     ...poolVmGeneralFields(source),
   }
@@ -470,14 +511,28 @@ function applyPoolVmGeneralChanges(
   }
 }
 
+// What the pool's VM payload needs beyond the drafts.
+export interface PoolVmOptions {
+  // the guest OS is Windows (Initial Run sends sysprep)
+  windows: boolean
+}
+
 // The `vm` sub-element of POST /vmpools: the VM fields that moved from the
 // baseline (the template, with the instance type's hardware over it when one
 // is chosen), without the keys the pool add ignores. {} when nothing moved.
-export function poolVmOverrides(draft: PoolDraft, baseline: PoolDraft): Record<string, unknown> {
-  const overrides = vmBaseChangedPayload(draft, baseline, {
-    devicesRead: devicesRead(draft, baseline),
-  })
+export function poolVmOverrides(
+  draft: PoolDraft,
+  baseline: PoolDraft,
+  { windows }: PoolVmOptions,
+): Record<string, unknown> {
+  const read = devicesRead(draft, baseline)
+  const overrides = vmBaseChangedPayload(draft, baseline, { devicesRead: read })
+  applyVmBaseDepthChanges(overrides, draft, baseline, { windows, devicesRead: read })
   for (const key of VM_KEYS_NOT_READ_BY_POOL_ADD) delete overrides[key]
+  // add() only sets an RNG device it is given, so an empty one (a removal)
+  // is never sent; the dialog keeps the template's device on anyway.
+  const rng = overrides.rng_device
+  if (rng !== undefined && Object.keys(rng as object).length === 0) delete overrides.rng_device
   applyPoolVmGeneralChanges(overrides, draft, baseline)
   return overrides
 }
@@ -485,7 +540,7 @@ export function poolVmOverrides(draft: PoolDraft, baseline: PoolDraft): Record<s
 // What newPoolPayload needs beyond the draft: the TPM gate the dialog derives
 // from the cluster, firmware and guest OS (tpmAvailability in editVmDraft).
 // Absent ⇒ editable.
-export interface NewPoolPayloadOptions {
+export interface NewPoolPayloadOptions extends PoolVmOptions {
   tpmAvailability?: TpmAvailability
 }
 
@@ -504,7 +559,7 @@ export interface NewPoolPayloadOptions {
 export function newPoolPayload(
   draft: PoolDraft,
   baseline: PoolDraft,
-  { tpmAvailability = { state: 'editable' } }: NewPoolPayloadOptions = {},
+  { tpmAvailability = { state: 'editable' }, ...vmOptions }: NewPoolPayloadOptions,
 ): Record<string, unknown> {
   const payload: Record<string, unknown> = {
     name: draft.name,
@@ -530,7 +585,7 @@ export function newPoolPayload(
   }
   const display = spiceProxyChange(draft, baseline)
   if (display !== undefined) payload.display = display
-  const vm = poolVmOverrides(draft, baseline)
+  const vm = poolVmOverrides(draft, baseline, vmOptions)
   if (Object.keys(vm).length > 0) payload.vm = vm
   return payload
 }

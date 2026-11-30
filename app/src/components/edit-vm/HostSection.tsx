@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   Button,
   Checkbox,
@@ -17,55 +18,54 @@ import {
 } from '@patternfly/react-core'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { MIGRATION_POLICIES } from '../../api/resources/clusters'
-import type { VmNumaNode } from '../../api/resources/vmNuma'
 import type { Host } from '../../api/schemas/host'
-import type { PlacementHostNumaNodes } from '../../hooks/useVmNumaNodes'
 import { useT } from '../../i18n/useT'
 import { FieldHelp } from '../forms/FieldHelp'
-import type { DraftError } from './cpuPinning'
-import { CpuPinningFields, NumaFields } from './PinningFields'
+import { CpuPinningFields, type CpuPinningDraft } from './PinningFields'
 import {
-  type EditVmDraft,
   INHERITABLE_BOOLEAN_OPTIONS,
   MIGRATION_MODE_OPTIONS,
   VM_PARALLEL_MIGRATION_OPTIONS,
 } from './editVmDraft'
+import { fieldSetter, type CpuTuneFields, type HostFields, type SectionChange } from './vmBaseDraft'
 
-// Host section of the Edit Virtual Machine modal: where the VM is allowed to
-// start/run (placement_policy.hosts), its migration mode
-// (placement_policy.affinity) and the Pass-Through Host CPU toggle
-// (cpu.mode = host_passthrough). The hosts arrive as the global inventory
-// query, narrowed here to the draft's cluster (mirroring RunOnceModal), so the
-// specific-host picker can render all four states; the modal owns the draft.
+// Host section, one of the shared VmBase sections (contract in
+// vmBaseDraft.ts): where the entity is allowed to start/run
+// (placement_policy.hosts), its migration mode (placement_policy.affinity) and
+// the Pass-Through Host CPU toggle (cpu.mode = host_passthrough). The hosts
+// arrive as the global inventory query, narrowed here to the form's cluster
+// (mirroring RunOnceModal), so the specific-host picker can render all four
+// states; the form owns the draft.
 //
-// CPU pinning and virtual NUMA (PinningFields) sit at the end of the host
-// block: the NUMA reads are owned by the modal (this section only mounts while
-// its tab is active), which also computes the topology error so Save gates on
-// it from any tab.
+// CPU pinning (PinningFields) and the virtual NUMA block sit at the end of the
+// host block. Virtual NUMA lives in a VM subcollection, not on the entity, so
+// the form renders it into the `numa` slot (Edit VM: NumaFields, whose reads it
+// owns, since this section only mounts while its tab is active).
 export function HostSection({
   draft,
-  baseline,
-  set,
+  onChange,
   hosts,
   clusterId,
-  numaNodes,
-  hostNuma,
-  vmIsDown,
   dedicatedSupported,
-  numaError,
+  numaPinned,
+  onPinningPolicyChange,
+  numa,
+  idPrefix = 'edit-vm',
 }: {
-  draft: EditVmDraft
-  baseline: EditVmDraft
-  set: <K extends keyof EditVmDraft>(key: K, value: EditVmDraft[K]) => void
+  draft: HostFields & CpuPinningDraft
+  onChange: SectionChange<HostFields & CpuTuneFields>
   hosts: UseQueryResult<Host[]>
   clusterId: string
-  numaNodes: UseQueryResult<VmNumaNode[]>
-  hostNuma: PlacementHostNumaNodes
-  vmIsDown: boolean
+  // cluster compatibility >= 4.7 (engine config IsDedicatedSupported)
   dedicatedSupported: boolean
-  numaError: DraftError | undefined
+  // a virtual NUMA node is pinned (see CpuPinningFields)
+  numaPinned: boolean
+  onPinningPolicyChange?: (policy: string) => void
+  numa?: ReactNode
+  idPrefix?: string
 }) {
   const t = useT()
+  const set = fieldSetter(onChange)
   const clusterHosts = (hosts.data ?? []).filter((host) => host.cluster?.id === clusterId)
 
   const toggleHost = (id: string, checked: boolean) => {
@@ -81,21 +81,21 @@ export function HostSection({
         label={t('vm.edit.host.startOn.legend')}
         role="radiogroup"
         isStack
-        fieldId="edit-vm-host-start-on"
+        fieldId={`${idPrefix}-host-start-on`}
         labelHelp={
           <FieldHelp field={t('vm.edit.host.startOn.legend')} content={t('fieldHelp.vm.startOn')} />
         }
       >
         <Radio
-          id="edit-vm-host-start-any"
-          name="edit-vm-host-start-on"
+          id={`${idPrefix}-host-start-any`}
+          name={`${idPrefix}-host-start-on`}
           label={t('vm.edit.host.startOn.any')}
           isChecked={draft.startRunningOn === 'any'}
           onChange={() => set('startRunningOn', 'any')}
         />
         <Radio
-          id="edit-vm-host-start-specific"
-          name="edit-vm-host-start-on"
+          id={`${idPrefix}-host-start-specific`}
+          name={`${idPrefix}-host-start-on`}
           label={t('vm.edit.host.startOn.specific')}
           isChecked={draft.startRunningOn === 'specific'}
           onChange={() => set('startRunningOn', 'specific')}
@@ -103,7 +103,7 @@ export function HostSection({
       </FormGroup>
 
       {draft.startRunningOn === 'specific' && (
-        <FormGroup label={t('vm.edit.host.hosts.label')} fieldId="edit-vm-host-list">
+        <FormGroup label={t('vm.edit.host.hosts.label')} fieldId={`${idPrefix}-host-list`}>
           {hosts.isPending && (
             <Skeleton height="6rem" screenreaderText={t('vm.edit.host.hosts.loading')} />
           )}
@@ -130,7 +130,7 @@ export function HostSection({
               {clusterHosts.map((host) => (
                 <StackItem key={host.id}>
                   <Checkbox
-                    id={`edit-vm-host-${host.id}`}
+                    id={`${idPrefix}-host-${host.id}`}
                     label={host.name}
                     isChecked={draft.placementHostIds.includes(host.id)}
                     onChange={(_event, checked) => toggleHost(host.id, checked)}
@@ -144,7 +144,7 @@ export function HostSection({
 
       <FormGroup
         label={t('vm.edit.host.migrationMode')}
-        fieldId="edit-vm-host-migration-mode"
+        fieldId={`${idPrefix}-host-migration-mode`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.host.migrationMode')}
@@ -153,7 +153,7 @@ export function HostSection({
         }
       >
         <FormSelect
-          id="edit-vm-host-migration-mode"
+          id={`${idPrefix}-host-migration-mode`}
           aria-label={t('vm.edit.host.migrationMode')}
           value={draft.migrationMode}
           onChange={(_event, value) => set('migrationMode', value)}
@@ -166,7 +166,7 @@ export function HostSection({
 
       <FormGroup
         label={t('vm.edit.host.passthrough')}
-        fieldId="edit-vm-host-passthrough"
+        fieldId={`${idPrefix}-host-passthrough`}
         labelHelp={
           <FieldHelp
             field={t('vm.edit.host.passthrough')}
@@ -175,7 +175,7 @@ export function HostSection({
         }
       >
         <Switch
-          id="edit-vm-host-passthrough"
+          id={`${idPrefix}-host-passthrough`}
           aria-label={t('vm.edit.host.passthrough')}
           isChecked={draft.hostPassthroughCpu}
           onChange={(_event, checked) => set('hostPassthroughCpu', checked)}
@@ -184,28 +184,21 @@ export function HostSection({
 
       <CpuPinningFields
         draft={draft}
-        set={set}
-        baseline={baseline}
+        onChange={onChange}
         dedicatedSupported={dedicatedSupported}
-        numaEditable={vmIsDown && draft.numaLoaded}
+        numaPinned={numaPinned}
+        onPolicyChange={onPinningPolicyChange}
+        idPrefix={idPrefix}
       />
 
-      <NumaFields
-        draft={draft}
-        baseline={baseline}
-        set={set}
-        numaNodes={numaNodes}
-        hostNuma={hostNuma}
-        vmIsDown={vmIsDown}
-        error={numaError}
-      />
+      {numa}
 
       <FormSection title={t('vm.edit.host.migrationTuning')} titleElement="h3">
         {/* Per-VM migration policy — the same engine built-ins the cluster form
             lists (no REST collection); '' inherits the cluster's policy. */}
         <FormGroup
           label={t('vm.edit.host.migrationPolicy')}
-          fieldId="edit-vm-host-migration-policy"
+          fieldId={`${idPrefix}-host-migration-policy`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.migrationPolicy')}
@@ -214,7 +207,7 @@ export function HostSection({
           }
         >
           <FormSelect
-            id="edit-vm-host-migration-policy"
+            id={`${idPrefix}-host-migration-policy`}
             aria-label={t('vm.edit.host.migrationPolicy')}
             value={draft.vmMigrationPolicyId}
             onChange={(_event, value) => set('vmMigrationPolicyId', value)}
@@ -235,7 +228,7 @@ export function HostSection({
 
         <FormGroup
           label={t('vm.edit.host.customDowntime')}
-          fieldId="edit-vm-host-downtime-enabled"
+          fieldId={`${idPrefix}-host-downtime-enabled`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.customDowntime')}
@@ -244,7 +237,7 @@ export function HostSection({
           }
         >
           <Switch
-            id="edit-vm-host-downtime-enabled"
+            id={`${idPrefix}-host-downtime-enabled`}
             aria-label={t('vm.edit.host.customDowntime')}
             isChecked={draft.migrationDowntimeEnabled}
             onChange={(_event, checked) => set('migrationDowntimeEnabled', checked)}
@@ -255,10 +248,10 @@ export function HostSection({
           <FormGroup
             label={t('vm.edit.host.downtimeMs')}
             isRequired
-            fieldId="edit-vm-host-downtime"
+            fieldId={`${idPrefix}-host-downtime`}
           >
             <TextInput
-              id="edit-vm-host-downtime"
+              id={`${idPrefix}-host-downtime`}
               type="number"
               min={1}
               aria-label={t('vm.edit.host.downtimeMs')}
@@ -272,7 +265,7 @@ export function HostSection({
 
         <FormGroup
           label={t('vm.edit.host.autoConverge')}
-          fieldId="edit-vm-host-auto-converge"
+          fieldId={`${idPrefix}-host-auto-converge`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.autoConverge')}
@@ -281,7 +274,7 @@ export function HostSection({
           }
         >
           <FormSelect
-            id="edit-vm-host-auto-converge"
+            id={`${idPrefix}-host-auto-converge`}
             aria-label={t('vm.edit.host.autoConverge')}
             value={draft.migrationAutoConverge}
             onChange={(_event, value) => set('migrationAutoConverge', value)}
@@ -294,7 +287,7 @@ export function HostSection({
 
         <FormGroup
           label={t('vm.edit.host.compressed')}
-          fieldId="edit-vm-host-compressed"
+          fieldId={`${idPrefix}-host-compressed`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.compressed')}
@@ -303,7 +296,7 @@ export function HostSection({
           }
         >
           <FormSelect
-            id="edit-vm-host-compressed"
+            id={`${idPrefix}-host-compressed`}
             aria-label={t('vm.edit.host.compressed')}
             value={draft.migrationCompressed}
             onChange={(_event, value) => set('migrationCompressed', value)}
@@ -316,7 +309,7 @@ export function HostSection({
 
         <FormGroup
           label={t('vm.edit.host.encrypted')}
-          fieldId="edit-vm-host-encrypted"
+          fieldId={`${idPrefix}-host-encrypted`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.encrypted')}
@@ -325,7 +318,7 @@ export function HostSection({
           }
         >
           <FormSelect
-            id="edit-vm-host-encrypted"
+            id={`${idPrefix}-host-encrypted`}
             aria-label={t('vm.edit.host.encrypted')}
             value={draft.migrationEncrypted}
             onChange={(_event, value) => set('migrationEncrypted', value)}
@@ -338,7 +331,7 @@ export function HostSection({
 
         <FormGroup
           label={t('vm.edit.host.parallelMigrations')}
-          fieldId="edit-vm-host-parallel"
+          fieldId={`${idPrefix}-host-parallel`}
           labelHelp={
             <FieldHelp
               field={t('vm.edit.host.parallelMigrations')}
@@ -347,7 +340,7 @@ export function HostSection({
           }
         >
           <FormSelect
-            id="edit-vm-host-parallel"
+            id={`${idPrefix}-host-parallel`}
             aria-label={t('vm.edit.host.parallelMigrations')}
             value={draft.parallelMigrationsPolicy}
             onChange={(_event, value) => set('parallelMigrationsPolicy', value)}
@@ -362,10 +355,10 @@ export function HostSection({
           <FormGroup
             label={t('vm.edit.host.parallelConnections')}
             isRequired
-            fieldId="edit-vm-host-parallel-count"
+            fieldId={`${idPrefix}-host-parallel-count`}
           >
             <TextInput
-              id="edit-vm-host-parallel-count"
+              id={`${idPrefix}-host-parallel-count`}
               type="number"
               min={2}
               max={255}

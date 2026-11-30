@@ -60,6 +60,52 @@ const templateDevices = poolAllContentFields({
   tpmEnabled: false,
 })
 
+// `template` is a Windows template: Initial Run is sysprep.
+const WINDOWS = { windows: true }
+const LINUX = { windows: false }
+
+// A Linux template with the depth tabs set: cloud-init with a stored root
+// password (read back as "******"), pinned hosts, migration tuning, a boot
+// order and an RNG device (the last on the all_content read only).
+const linuxTemplate = TemplateSchema.parse({
+  id: 'tpl-01',
+  name: 'centos-stream-9',
+  memory: 2048 * MiB,
+  cpu: { mode: 'host_passthrough', topology: { sockets: '2', cores: 2, threads: '1' } },
+  cpu_pinning_policy: 'none',
+  os: { type: 'other_linux', boot: { devices: { device: ['hd', 'network'] } } },
+  bios: { boot_menu: { enabled: 'true' } },
+  placement_policy: { affinity: 'migratable', hosts: { host: [{ id: 'host-01' }] } },
+  migration: { auto_converge: 'true', compressed: 'inherit', encrypted: 'inherit' },
+  migration_downtime: '-1',
+  initialization: {
+    host_name: 'centos-pool',
+    user_name: 'cloud-user',
+    root_password: '******',
+    regenerate_ssh_keys: 'false',
+  },
+})
+
+function seededLinux(overrides: Partial<PoolDraft> = {}): {
+  draft: PoolDraft
+  baseline: PoolDraft
+} {
+  const baseline: PoolDraft = {
+    ...blankDraft(),
+    ...poolVmBaseDraft(linuxTemplate),
+    ...poolAllContentFields({
+      serialConsoleEnabled: false,
+      soundcardEnabled: false,
+      virtioScsiEnabled: true,
+      rngDevice: { source: 'urandom', rate: { bytes: 1024, period: 1000 } },
+    }),
+    name: 'linux-pool',
+    clusterId: 'cluster-01',
+    templateId: 'tpl-01',
+  }
+  return { baseline, draft: { ...baseline, ...overrides } }
+}
+
 // A submittable create-mode draft seeded from `template`: the blank pool
 // defaults plus the three required fields the modal gates Save on, with the
 // template's device flags read. Returns the draft and its baseline (the
@@ -170,7 +216,7 @@ describe('newPoolPayload', () => {
     })
     // Exact equality is the point: anything extra or missing here would ride
     // the POST and either 400 or stomp what the template provides.
-    expect(newPoolPayload(draft, baseline)).toEqual({
+    expect(newPoolPayload(draft, baseline, WINDOWS)).toEqual({
       name: 'qa-pool',
       cluster: { id: 'cluster-01' },
       template: { id: 'tpl-02' },
@@ -189,7 +235,7 @@ describe('newPoolPayload', () => {
   it('always sends auto_storage_select, off by default as in webadmin', () => {
     // The engine reads it on create only, so it rides explicitly like stateful.
     const { draft, baseline } = seeded()
-    expect(newPoolPayload(draft, baseline).auto_storage_select).toBe(false)
+    expect(newPoolPayload(draft, baseline, LINUX).auto_storage_select).toBe(false)
   })
 
   it('sends the picked template version and the latest flag, never seal', () => {
@@ -198,7 +244,7 @@ describe('newPoolPayload', () => {
       useLatestVersion: true,
       seal: true,
     })
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, LINUX)
     expect(payload.template).toEqual({ id: 'tpl-02-v3' })
     expect(payload.use_latest_template_version).toBe(true)
     // Sealed rides as the ?seal URL flag
@@ -207,7 +253,7 @@ describe('newPoolPayload', () => {
 
   it('coerces the string-valued numeric fields to numbers', () => {
     const { draft, baseline } = seeded({ size: '10', prestartedVms: '3', maxUserVms: '5' })
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, WINDOWS)
     expect(payload.size).toBe(10)
     expect(payload.prestarted_vms).toBe(3)
     expect(payload.max_user_vms).toBe(5)
@@ -225,7 +271,7 @@ describe('newPoolPayload', () => {
       serialConsoleEnabled: true,
       customProperties: [],
     })
-    expect(newPoolPayload(draft, baseline).vm).toEqual({
+    expect(newPoolPayload(draft, baseline, WINDOWS).vm).toEqual({
       memory: 4096 * MiB,
       memory_policy: { guaranteed: 2048 * MiB, ballooning: true },
       cpu: { topology: { sockets: 2, cores: 4, threads: 1 } },
@@ -239,7 +285,7 @@ describe('newPoolPayload', () => {
 
   it('sends the sound card at pool level, where the pool add reads it', () => {
     const { draft, baseline } = seeded({ soundcardEnabled: false })
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, WINDOWS)
     expect(payload.soundcard_enabled).toBe(false)
     expect(payload).not.toHaveProperty('vm')
   })
@@ -262,7 +308,7 @@ describe('newPoolPayload', () => {
       tpmEnabled: true,
       monitors: 1,
     }
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, WINDOWS)
     expect(payload).not.toHaveProperty('soundcard_enabled')
     expect(payload).not.toHaveProperty('tpm_enabled')
     expect(payload.vm).toEqual({ display: { monitors: 1 } })
@@ -270,37 +316,42 @@ describe('newPoolPayload', () => {
 
   it('sends the TPM at pool level only when it differs from the template device', () => {
     const { draft, baseline } = seeded({ tpmEnabled: true })
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, LINUX)
     expect(payload.tpm_enabled).toBe(true)
     // pool level, never inside vm
     expect(payload).not.toHaveProperty('vm')
     // untouched: the members inherit the template's device
     const untouched = seeded()
-    expect(newPoolPayload(untouched.draft, untouched.baseline)).not.toHaveProperty('tpm_enabled')
+    expect(newPoolPayload(untouched.draft, untouched.baseline, LINUX)).not.toHaveProperty(
+      'tpm_enabled',
+    )
   })
 
   it('sends a TPM removal from a template that has one', () => {
     const { draft, baseline } = seeded({ tpmEnabled: false })
     const withTpm = { ...baseline, tpmEnabled: true }
-    expect(newPoolPayload(draft, withTpm).tpm_enabled).toBe(false)
+    expect(newPoolPayload(draft, withTpm, LINUX).tpm_enabled).toBe(false)
   })
 
   it('sends the gated TPM value: forced on when required, off when unavailable', () => {
     const { draft, baseline } = seeded()
     expect(
       newPoolPayload(draft, baseline, {
+        ...LINUX,
         tpmAvailability: { state: 'required', reasonId: 'vm.edit.resources.tpm.reason.required' },
       }).tpm_enabled,
     ).toBe(true)
     const withTpm = { ...baseline, tpmEnabled: true }
     expect(
       newPoolPayload({ ...draft, tpmEnabled: true }, withTpm, {
+        ...LINUX,
         tpmAvailability: { state: 'unavailable', reasonId: 'vm.edit.resources.tpm.reason.uefi' },
       }).tpm_enabled,
     ).toBe(false)
     // a forced value equal to the template's device is not sent
     expect(
       newPoolPayload({ ...draft, tpmEnabled: true }, withTpm, {
+        ...LINUX,
         tpmAvailability: { state: 'required', reasonId: 'vm.edit.resources.tpm.reason.required' },
       }),
     ).not.toHaveProperty('tpm_enabled')
@@ -311,7 +362,7 @@ describe('newPoolPayload', () => {
       spiceProxyEnabled: true,
       spiceProxy: '  http://proxy.example.com:3128 ',
     })
-    const payload = newPoolPayload(draft, baseline)
+    const payload = newPoolPayload(draft, baseline, LINUX)
     expect(payload.display).toEqual({ proxy: 'http://proxy.example.com:3128' })
     // not the VM's display block
     expect(payload).not.toHaveProperty('vm')
@@ -320,7 +371,7 @@ describe('newPoolPayload', () => {
   it('sends no SPICE proxy while the override is off', () => {
     // an address typed and then switched off is not an override
     const { draft, baseline } = seeded({ spiceProxyEnabled: false, spiceProxy: 'proxy:3128' })
-    expect(newPoolPayload(draft, baseline)).not.toHaveProperty('display')
+    expect(newPoolPayload(draft, baseline, LINUX)).not.toHaveProperty('display')
   })
 })
 
@@ -338,12 +389,119 @@ describe('poolVmOverrides', () => {
       storageErrorResumeBehaviour: 'kill',
       soundcardEnabled: false,
     })
-    expect(poolVmOverrides(draft, baseline)).toEqual({})
+    expect(poolVmOverrides(draft, baseline, WINDOWS)).toEqual({})
   })
 
   it('is empty for an untouched seed', () => {
     const { draft, baseline } = seeded()
-    expect(poolVmOverrides(draft, baseline)).toEqual({})
+    expect(poolVmOverrides(draft, baseline, WINDOWS)).toEqual({})
+  })
+
+  it('is empty for an untouched seed with every depth tab set', () => {
+    const { draft, baseline } = seededLinux()
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({})
+  })
+})
+
+describe('poolVmOverrides: the depth tabs', () => {
+  it('sends a changed Initial Run whole, without the stored password', () => {
+    // The template's root password reads back as "******" and seeds to '':
+    // sending nothing for it lets the engine copy the stored one.
+    const { draft, baseline } = seededLinux({ cloudInitHostname: 'pool-vm' })
+    expect(baseline.cloudInitPassword).toBe('')
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({
+      initialization: {
+        host_name: 'pool-vm',
+        user_name: 'cloud-user',
+        regenerate_ssh_keys: false,
+      },
+    })
+  })
+
+  it('sends a typed password, and sysprep for a Windows template', () => {
+    const { draft, baseline } = seeded({
+      initialRunEnabled: true,
+      sysprepDomain: 'lab.local',
+      sysprepAdminPassword: 'Secret1!',
+    })
+    expect(poolVmOverrides(draft, baseline, WINDOWS)).toEqual({
+      initialization: { domain: 'lab.local', root_password: 'Secret1!' },
+    })
+  })
+
+  it('clears the template initialization when Initial Run is turned off', () => {
+    const { draft, baseline } = seededLinux({ initialRunEnabled: false })
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({ initialization: {} })
+  })
+
+  it('sends both placement axes when either moved', () => {
+    // VmBaseMapper replaces the host list whenever placement_policy rides, so
+    // the affinity alone would unpin the template's host.
+    const { draft, baseline } = seededLinux({ migrationMode: 'pinned' })
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({
+      placement_policy: { affinity: 'pinned', hosts: { host: [{ id: 'host-01' }] } },
+    })
+    const anyHost = seededLinux({ startRunningOn: 'any' })
+    expect(poolVmOverrides(anyHost.draft, anyHost.baseline, LINUX)).toEqual({
+      placement_policy: { affinity: 'migratable', hosts: { host: [] } },
+    })
+  })
+
+  it('sends the pass-through, pinning and topology on one cpu block', () => {
+    const { draft, baseline } = seededLinux({
+      sockets: 1,
+      hostPassthroughCpu: false,
+      startRunningOn: 'specific',
+      cpuPinningPolicy: 'manual',
+      cpuPinning: '0#0_1#1',
+    })
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({
+      cpu: {
+        topology: { sockets: 1, cores: 2, threads: 1 },
+        mode: 'custom',
+        cpu_tune: {
+          vcpu_pins: {
+            vcpu_pin: [
+              { vcpu: 0, cpu_set: '0' },
+              { vcpu: 1, cpu_set: '1' },
+            ],
+          },
+        },
+      },
+      cpu_pinning_policy: 'manual',
+    })
+  })
+
+  it('sends the moved migration tuning and boot options only', () => {
+    const { draft, baseline } = seededLinux({
+      migrationAutoConverge: 'false',
+      migrationDowntimeEnabled: true,
+      migrationDowntime: 500,
+      secondBootDevice: 'cdrom',
+      bootMenuEnabled: false,
+      kernelParams: 'console=ttyS0',
+    })
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({
+      migration: { auto_converge: 'false' },
+      migration_downtime: 500,
+      os: { boot: { devices: { device: ['hd', 'cdrom'] } }, cmdline: 'console=ttyS0' },
+      bios: { boot_menu: { enabled: false } },
+    })
+  })
+
+  it('sends a re-tuned RNG device, never a removal, and nothing before the read', () => {
+    const tuned = seededLinux({ rngSource: 'hwrng', rngBytes: 0, rngPeriod: 0 })
+    expect(poolVmOverrides(tuned.draft, tuned.baseline, LINUX)).toEqual({
+      rng_device: { source: 'hwrng' },
+    })
+    // add() only sets a device it is given: an empty one is dropped
+    const removed = seededLinux({ rngEnabled: false })
+    expect(poolVmOverrides(removed.draft, removed.baseline, LINUX)).toEqual({})
+    // before the all_content read the device fields are placeholders
+    const unread: PoolDraft = { ...blankDraft(), ...poolVmBaseDraft(linuxTemplate) }
+    expect(
+      poolVmOverrides({ ...unread, rngEnabled: true, rngSource: 'hwrng' }, unread, LINUX),
+    ).toEqual({})
   })
 })
 
@@ -631,6 +789,51 @@ describe('poolVmBaseDraft', () => {
     ).toMatchObject({ memoryMb: 1024, maxMemoryMb: 4096 })
   })
 
+  it('seeds the depth tabs from the template', () => {
+    expect(poolVmBaseDraft(linuxTemplate)).toMatchObject({
+      initialRunEnabled: true,
+      cloudInitHostname: 'centos-pool',
+      cloudInitPassword: '',
+      startRunningOn: 'specific',
+      placementHostIds: ['host-01'],
+      hostPassthroughCpu: true,
+      migrationAutoConverge: 'true',
+      // -1 is the engine's "unset" read-back
+      migrationDowntimeEnabled: false,
+      cpuPinningPolicy: 'none',
+      firstBootDevice: 'hd',
+      secondBootDevice: 'network',
+      bootMenuEnabled: true,
+      // RNG is an all_content device: a placeholder until that read
+      rngEnabled: false,
+    })
+  })
+
+  it('folds the all_content RNG device in with the other device flags', () => {
+    expect(
+      poolAllContentFields({
+        serialConsoleEnabled: true,
+        soundcardEnabled: false,
+        virtioScsiEnabled: false,
+        rngDevice: { source: 'hwrng' },
+      }),
+    ).toEqual({
+      devicesLoaded: true,
+      serialConsoleEnabled: true,
+      soundcardEnabled: false,
+      virtioScsiEnabled: false,
+      tpmEnabled: false,
+      rngEnabled: true,
+      rngSource: 'hwrng',
+      rngBytes: 0,
+      rngPeriod: 0,
+    })
+    expect(poolAllContentFields(undefined)).toMatchObject({
+      devicesLoaded: false,
+      rngEnabled: false,
+    })
+  })
+
   it('leaves the device flags as placeholders, whatever the read carries', () => {
     // A live template read never carries them; only the all_content read does.
     expect(
@@ -643,6 +846,10 @@ describe('poolVmBaseDraft', () => {
       serialConsoleEnabled: false,
       virtioScsiEnabled: false,
       tpmEnabled: false,
+      rngEnabled: false,
+      rngSource: 'urandom',
+      rngBytes: 0,
+      rngPeriod: 0,
     })
   })
 })
@@ -662,6 +869,10 @@ describe('poolAllContentFields', () => {
       soundcardEnabled: false,
       virtioScsiEnabled: true,
       tpmEnabled: true,
+      rngEnabled: false,
+      rngSource: 'urandom',
+      rngBytes: 0,
+      rngPeriod: 0,
     })
   })
 
@@ -672,6 +883,10 @@ describe('poolAllContentFields', () => {
       soundcardEnabled: false,
       virtioScsiEnabled: false,
       tpmEnabled: false,
+      rngEnabled: false,
+      rngSource: 'urandom',
+      rngBytes: 0,
+      rngPeriod: 0,
     })
   })
 })
@@ -777,19 +992,19 @@ describe('General VM fields', () => {
       deleteProtected: true,
       quotaId: 'quota-02',
     })
-    expect(newPoolPayload(draft, baseline).vm).toEqual({
+    expect(newPoolPayload(draft, baseline, LINUX).vm).toEqual({
       os: { type: 'rhel_9x64' },
       bios: { type: 'cluster_default' },
       type: 'high_performance',
       delete_protected: true,
       quota: { id: 'quota-02' },
     })
-    expect(poolVmOverrides(baseline, baseline)).toEqual({})
+    expect(poolVmOverrides(baseline, baseline, LINUX)).toEqual({})
   })
 
   it('never sends an empty OS or quota', () => {
     const { draft, baseline } = seeded({ osType: '', quotaId: '' })
-    expect(poolVmOverrides(draft, baseline)).toEqual({})
+    expect(poolVmOverrides(draft, baseline, LINUX)).toEqual({})
   })
 
   it('is never sent on edit', () => {
@@ -840,15 +1055,15 @@ describe('instance type', () => {
     const next = withInstanceType(draft, baseline, 'instance-type-large', large)
     expect(next.draft).toMatchObject({ memoryMb: 4096, sockets: 2, monitors: 2, cpuShares: 2048 })
     // the engine applies the instance type itself: its values are not resent
-    expect(newPoolPayload(next.draft, next.baseline)).toMatchObject({
+    expect(newPoolPayload(next.draft, next.baseline, LINUX)).toMatchObject({
       instance_type: { id: 'instance-type-large' },
       vm: { cpu_shares: 2048 },
     })
-    expect(poolVmOverrides(next.draft, next.baseline)).toEqual({ cpu_shares: 2048 })
+    expect(poolVmOverrides(next.draft, next.baseline, LINUX)).toEqual({ cpu_shares: 2048 })
     // a field set back to the template's value differs from the instance
     // type's, so it rides
     const reverted = { ...next.draft, memoryMb: 8192, maxMemoryMb: 16384 }
-    expect(poolVmOverrides(reverted, next.baseline)).toMatchObject({ memory: 8192 * MiB })
+    expect(poolVmOverrides(reverted, next.baseline, LINUX)).toMatchObject({ memory: 8192 * MiB })
     // the CPU model is not an instance-type field the engine applies
     expect(next.draft.customCpuModel).toBe(baseline.customCpuModel)
   })
@@ -859,7 +1074,7 @@ describe('instance type', () => {
     const custom = withInstanceType(typed.draft, typed.baseline, '', template)
     expect(custom.draft).toMatchObject({ memoryMb: 4096, sockets: 2, instanceTypeId: '' })
     expect(custom.baseline).toMatchObject({ memoryMb: 8192, sockets: 1 })
-    const payload = newPoolPayload(custom.draft, custom.baseline)
+    const payload = newPoolPayload(custom.draft, custom.baseline, LINUX)
     expect(payload).not.toHaveProperty('instance_type')
     expect(payload.vm).toMatchObject({
       memory: 4096 * MiB,

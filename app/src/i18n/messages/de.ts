@@ -2439,6 +2439,12 @@ export const de: LocaleCatalog = {
   'poolForm.template.loading': 'Vorlagenkonfiguration wird geladen',
   'poolForm.template.error': 'Die Vorlagenkonfiguration konnte nicht geladen werden.',
   'poolForm.fromTemplate': 'Stammt aus der Vorlage. Ein Pool kann es nicht ändern.',
+  'poolForm.numa.fromTemplate':
+    'Virtuelle NUMA-Knoten stammen aus der Vorlage. Ein Pool kann sie nicht ändern.',
+  'poolForm.rng.removalLocked':
+    'Das Zufallsgenerator-Gerät der Vorlage bleibt erhalten. Ein Pool kann es nicht entfernen.',
+  'poolForm.initialRun.storedPassword':
+    'Die Vorlage hat ein gespeichertes Kennwort. Lassen Sie dieses Feld leer, um es beizubehalten.',
   'poolForm.vmSettings.readOnly':
     'VM-Einstellungen werden beim Erstellen des Pools festgelegt. VMs, die beim Vergrößern des Pools hinzukommen, übernehmen sie.',
   'poolForm.vmSettings.loading': 'VM-Einstellungen des Pools werden geladen',
@@ -4820,6 +4826,8 @@ export const de: LocaleCatalog = {
     'Wie viele virtuelle NUMA-Knoten der Gast sieht. vCPUs und Arbeitsspeicher werden auf sie verteilt; binden Sie einen Knoten an einen Host-NUMA-Knoten, damit sein Speicher lokal bleibt. Nur bei einer ausgeschalteten VM änderbar.',
   'vm.edit.numa.title': 'Virtuelles NUMA',
   'vm.edit.numa.count': 'Anzahl der NUMA-Knoten',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Keine virtuellen NUMA-Knoten} one {# virtueller NUMA-Knoten} other {# virtuelle NUMA-Knoten}}',
   'vm.edit.numa.loading': 'Virtuelle NUMA-Knoten werden geladen',
   'vm.edit.numa.loadError':
     'Die virtuellen NUMA-Knoten konnten nicht geladen werden; sie bleiben unverändert',

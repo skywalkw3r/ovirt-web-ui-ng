@@ -78,15 +78,19 @@ export async function getTemplateTpmEnabled(id: string): Promise<boolean> {
 // doPopulate (BackendTemplatesResource) is right, so read the one template
 // through it, narrowed with the engine's hidden _vmt_id search field
 // (VmTemplateConditionFieldAutoCompleter). The Edit Template dialog seeds its
-// Console and Resource Allocation device switches from this. The same
-// doPopulate also sets tpm_enabled, which the New Pool dialog seeds its TPM
-// toggle from (a pool add without tpm_enabled inherits the template's device).
+// Console and Resource Allocation device switches from this, and the pool
+// dialog also its Random Generator tab (the collection doPopulate sets
+// rng_device when the template has one). The same doPopulate also sets
+// tpm_enabled, which the New Pool dialog seeds its TPM toggle from (a pool
+// add without tpm_enabled inherits the template's device).
 export interface TemplateAllContentDevices {
   serialConsoleEnabled: boolean
   virtioScsiEnabled: boolean
   soundcardEnabled: boolean
   // An engine older than 4.4.5 omits tpm_enabled, which reads as "no TPM".
   tpmEnabled: boolean
+  // Absent = no RNG device (the engine sets the key only when there is one).
+  rngDevice?: NonNullable<Template['rng_device']>
 }
 
 export async function getTemplateAllContentDevices(id: string): Promise<TemplateAllContentDevices> {
@@ -102,6 +106,7 @@ export async function getTemplateAllContentDevices(id: string): Promise<Template
     virtioScsiEnabled: template.virtio_scsi?.enabled ?? false,
     soundcardEnabled: template.soundcard_enabled ?? false,
     tpmEnabled: template.tpm_enabled ?? false,
+    rngDevice: template.rng_device,
   }
 }
 

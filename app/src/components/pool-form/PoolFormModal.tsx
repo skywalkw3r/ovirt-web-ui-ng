@@ -22,15 +22,23 @@ import {
 } from '@patternfly/react-core'
 import { getDataCenter, listDataCenterQuotas } from '../../api/resources/datacenters'
 import { getTemplate } from '../../api/resources/templates'
+import { pinnedHostNodeIndices } from '../../api/resources/vmNuma'
 import type { VmPool } from '../../api/schemas/pool'
+import { useCapabilities } from '../../auth/capabilities'
 import { useT } from '../../i18n/useT'
+import { BootOptionsSection } from '../edit-vm/BootOptionsSection'
 import { ConsoleSection } from '../edit-vm/ConsoleSection'
+import { clusterSupportsDedicated, cpuPinningDraftError } from '../edit-vm/cpuPinning'
 import { CustomPropertiesSection } from '../edit-vm/CustomPropertiesSection'
+import { HostSection } from '../edit-vm/HostSection'
+import { InitialRunSection } from '../edit-vm/InitialRunSection'
+import { NumaNodesView } from '../edit-vm/PinningFields'
 import { ResourceAllocationSection } from '../edit-vm/ResourceAllocationSection'
+import { RngSection } from '../edit-vm/RngSection'
 import { SystemSection } from '../edit-vm/SystemSection'
-import { isWindowsOsType } from '../edit-vm/editVmDraft'
 import {
   effectiveTpmEnabled,
+  isWindowsOsType,
   tpmAvailability,
   tpmLevelWarning,
   type TpmAvailability,
@@ -45,6 +53,7 @@ import {
   vmMemoryError,
   type AllContentState,
   type TpmFields,
+  type VmBaseDepthDraft,
   type VmBaseDraft,
 } from '../edit-vm/vmBaseDraft'
 import { useCpuProfileOptions } from '../edit-vm/vmBaseQueries'
@@ -60,14 +69,16 @@ import {
   useTemplates,
 } from '../../hooks/useCatalog'
 import { useInstanceTypes } from '../../hooks/useCatalogPages'
+import { useHosts } from '../../hooks/useHosts'
 import { useCreatePool, useUpdatePool } from '../../hooks/usePoolMutations'
+import { useVmNumaNodes } from '../../hooks/useVmNumaNodes'
 import {
   blankDraft,
   dataCenterEnforcesQuota,
   LATEST_TEMPLATE_VERSION,
   newPoolPayload,
-  POOL_TYPES,
   poolAllContentFields,
+  POOL_TYPES,
   poolEditPayload,
   poolToDraft,
   poolVmBaseDraft,
@@ -122,10 +133,12 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 //
 // The tab set follows webadmin's pool dialog (PoolNewPopupWidget over
 // UnitVmModel), as far as the pool REST model carries it: General is the
-// pool's own; System, Console, Resource Allocation and Custom Properties are
-// the shared Edit VM sections (contract in edit-vm/vmBaseDraft.ts). Webadmin
-// hides High Availability for pools, and the pool add drops an icon upload, so
-// neither tab is offered. See poolDraft.ts for what the engine reads.
+// pool's own; System, Initial Run, Console, Host (admin only, like Edit VM:
+// the host list is an admin read), Resource Allocation, Boot Options, Random
+// Generator and Custom Properties are the shared Edit VM sections (contract in
+// edit-vm/vmBaseDraft.ts). Webadmin hides High Availability for pools, and the
+// pool add drops an icon upload, so neither tab is offered. See poolDraft.ts
+// for what the engine reads.
 //
 // Create: picking a template seeds every VM tab from it and keeps that seed as
 // the BASELINE; the POST carries only what moved from it, as the `vm`
@@ -138,8 +151,8 @@ function ReadOnlyVmTab({ note, children }: { note: string; children: ReactNode }
 // picks it too, a specific version or "latest") and Sealed, which rides both
 // the POST and the PUT as the ?seal URL flag.
 //
-// Serial console, sound card, VirtIO-SCSI and the TPM are not on a plain
-// read (the engine fills them on an all_content read only), so create folds in
+// Serial console, sound card, VirtIO-SCSI, the RNG device and the TPM are not
+// on a plain read (the engine fills them on an all_content read only), so create folds in
 // the template's all_content read, as in the template dialog, and edit reads
 // the pool with all_content, whose `vm` carries them.
 //
@@ -156,6 +169,7 @@ export function PoolFormModal({
 }) {
   const t = useT()
   const isEdit = pool !== undefined
+  const { isAdmin } = useCapabilities()
   const [baseline, setBaseline] = useState<PoolDraft>(() =>
     pool ? poolToDraft(pool) : blankDraft(),
   )
@@ -198,7 +212,8 @@ export function PoolFormModal({
   // the pool read names its template version (a pool with VMs).
   const pickersEnabled = isOpen && !isEdit
   // Clusters also feed the edit view: the pool's cluster names its data
-  // center, whose quota mode decides whether the Quota row shows.
+  // center, whose quota mode decides whether the Quota row shows, and gives
+  // the Host tab its compatibility level.
   const clusters = useClusters('', { enabled: isOpen })
   const editVersionId = isEdit ? baseline.templateVersionId : ''
   const templates = useTemplates('', {
@@ -280,8 +295,9 @@ export function PoolFormModal({
     setDraft(next.draft)
   }
 
-  // The template's serial console, sound card, VirtIO-SCSI and TPM, folded into
-  // BOTH draft and baseline once the tabs are seeded. The seed waits out a
+  // The template's serial console, sound card, VirtIO-SCSI, RNG device and
+  // TPM, folded into BOTH draft and baseline once the tabs are seeded. The
+  // seed waits out a
   // fetch in flight. A failed read leaves the switches disabled and their keys
   // out of the POST, so the engine takes the devices from the template.
   const templateDevices = useTemplateAllContentDevices(versionId, pickersEnabled)
@@ -304,6 +320,10 @@ export function PoolFormModal({
   const poolRead = usePoolAllContent(isEdit ? pool.id : '', isOpen && poolHasVm)
   const poolVm = poolHasVm ? poolRead.data?.vm : undefined
   const vmView: PoolVmSeed | undefined = poolVm ? poolVmView(poolVm) : undefined
+  // The pool VM's virtual NUMA nodes, for the read-only Host tab (admin only,
+  // like that tab). The pool read's `vm` is a member VM, so its id reads them.
+  const poolVmId = poolVm?.id ?? ''
+  const poolVmNuma = useVmNumaNodes(poolVmId, isOpen && poolVmId !== '' && isAdmin)
 
   // The device switches of the tabs on show. In edit they come with the
   // configuration itself, so they are loaded whenever the tabs are shown.
@@ -320,6 +340,11 @@ export function PoolFormModal({
   const overcommitPercent = chosenCluster?.memory_policy?.over_commit?.percent
   const showVmTabs = templateSeeded || vmView !== undefined
   const cpuProfiles = useCpuProfileOptions(showVmTabs ? clusterId : '')
+  // The Host tab's specific-host picker (admin only, see useHosts).
+  const hosts = useHosts('', { enabled: isOpen && showVmTabs })
+  // The guest OS decides cloud-init vs sysprep on Initial Run: the General OS
+  // in create (seeded from the template), the pool's VM configuration in edit.
+  const windows = isWindowsOsType(isEdit ? vmView?.osType : draft.osType)
 
   // ── Create: the TPM gate, as the New VM wizard derives it. The members take
   // the chipset and guest OS chosen in General (seeded from the template) and
@@ -390,7 +415,7 @@ export function PoolFormModal({
     } else {
       create.mutate(
         {
-          payload: newPoolPayload(draft, baseline, { tpmAvailability: tpmGate }),
+          payload: newPoolPayload(draft, baseline, { tpmAvailability: tpmGate, windows }),
           opts: { seal },
         },
         { onSuccess: () => onClose() },
@@ -420,6 +445,9 @@ export function PoolFormModal({
   // (NotEmptyQuotaValidation): one of that data center's quotas must be chosen.
   const quotaListed = (quotas.data ?? []).some((quota) => quota.id === draft.quotaId)
   const quotaInvalid = !isEdit && templateSeeded && quotaShown && !quotaListed
+  // The Host tab renders the pinning error inline; admin only, like the tab.
+  const pinningInvalid =
+    !isEdit && templateSeeded && isAdmin && cpuPinningDraftError(draft) !== undefined
   const invalid =
     (!isEdit && (nameEmpty || clusterMissing || templateMissing || !templateSeeded)) ||
     sizeInvalid ||
@@ -427,7 +455,8 @@ export function PoolFormModal({
     maxUserInvalid ||
     memoryInvalid ||
     proxyError !== undefined ||
-    quotaInvalid
+    quotaInvalid ||
+    pinningInvalid
 
   const title = isEdit ? t('poolForm.title.edit', { name: pool.name }) : t('poolForm.title.new')
   const currentType = POOL_TYPES.find((poolType) => poolType.value === draft.type)
@@ -595,14 +624,16 @@ export function PoolFormModal({
             id="pool-cluster"
             ariaLabel={t('common.field.cluster')}
             value={draft.clusterId}
-            // A CPU profile belongs to one cluster and a quota to one data
-            // center: a pick made under the previous cluster goes back to the
-            // template's.
+            // A CPU profile and the pinned hosts belong to one cluster and a
+            // quota to one data center: picks made under the previous cluster
+            // go back to the template's.
             onChange={(value) =>
               patch({
                 clusterId: value,
                 cpuProfileId: baseline.cpuProfileId,
                 quotaId: baseline.quotaId,
+                startRunningOn: baseline.startRunningOn,
+                placementHostIds: baseline.placementHostIds,
               })
             }
             query={clusters}
@@ -976,7 +1007,7 @@ export function PoolFormModal({
   const sections: ModalTabSection[] = [
     { key: 'general', title: t('vm.edit.section.general'), content: general },
   ]
-  const vmDraft: (VmBaseDraft & TpmFields) | undefined = isEdit
+  const vmDraft: (VmBaseDraft & VmBaseDepthDraft & TpmFields) | undefined = isEdit
     ? vmView
     : templateSeeded
       ? draft
@@ -984,6 +1015,8 @@ export function PoolFormModal({
   if (showVmTabs && vmDraft) {
     const onChange = isEdit ? noChange : patch
     const fromTemplate = t('poolForm.fromTemplate')
+    // what the entity the tabs show was loaded with
+    const loaded = isEdit ? vmDraft : baseline
     const wrap = (content: ReactNode) =>
       isEdit ? (
         <ReadOnlyVmTab note={t('poolForm.vmSettings.readOnly')}>{content}</ReadOnlyVmTab>
@@ -1001,9 +1034,29 @@ export function PoolFormModal({
               draft={vmDraft}
               onChange={onChange}
               overcommitPercent={overcommitPercent}
+              topologyLocked={vmDraft.cpuPinningPolicy === 'resize_and_pin_numa'}
               idPrefix={SECTION_ID_PREFIX}
             />
           </>,
+        ),
+      },
+      {
+        key: 'initial-run',
+        title: t('vm.edit.section.initialRun'),
+        content: wrap(
+          <InitialRunSection
+            draft={vmDraft}
+            onChange={onChange}
+            windows={windows}
+            // the engine copies a stored password from the template while
+            // the field stays empty (AddVmPoolCommand.updateVmInitPassword)
+            passwordHelp={
+              !isEdit && template.data?.initialization?.root_password
+                ? t('poolForm.initialRun.storedPassword')
+                : undefined
+            }
+            idPrefix={SECTION_ID_PREFIX}
+          />,
         ),
       },
       {
@@ -1018,7 +1071,7 @@ export function PoolFormModal({
                 // Removing the graphics device is not expressible in POST
                 // /vmpools (display.type only sets one), so headless is offered
                 // only when the template already is headless.
-                allowHeadless={(isEdit ? vmDraft : baseline).graphicsProtocol === 'headless'}
+                allowHeadless={loaded.graphicsProtocol === 'headless'}
                 allContent={allContent}
                 usbLockedReason={isEdit ? undefined : fromTemplate}
                 idPrefix={SECTION_ID_PREFIX}
@@ -1028,6 +1081,44 @@ export function PoolFormModal({
           </>
         ),
       },
+      // Host placement needs the host inventory, an admin-only read, so the
+      // tab is admin-only as in Edit VM.
+      ...(isAdmin
+        ? [
+            {
+              key: 'host',
+              title: t('vm.edit.section.host'),
+              content: wrap(
+                <HostSection
+                  draft={vmDraft}
+                  onChange={onChange}
+                  hosts={hosts}
+                  clusterId={isEdit ? (pool.cluster?.id ?? '') : clusterId}
+                  dedicatedSupported={clusterSupportsDedicated(
+                    clusters.data?.find(
+                      (candidate) => candidate.id === (isEdit ? pool.cluster?.id : clusterId),
+                    )?.version,
+                  )}
+                  // The template's NUMA nodes cannot be read (no template
+                  // numanodes service), so the engine checks a Dedicated pick
+                  // against them; edit shows the pool VM's.
+                  numaPinned={
+                    isEdit &&
+                    (poolVmNuma.data ?? []).some((node) => pinnedHostNodeIndices(node).length > 0)
+                  }
+                  numa={
+                    isEdit ? (
+                      <NumaNodesView nodes={poolVmNuma} />
+                    ) : (
+                      <NumaNodesView note={t('poolForm.numa.fromTemplate')} />
+                    )
+                  }
+                  idPrefix={SECTION_ID_PREFIX}
+                />,
+              ),
+            },
+          ]
+        : []),
       {
         key: 'resource-allocation',
         title: t('vm.edit.section.resourceAllocation'),
@@ -1074,6 +1165,27 @@ export function PoolFormModal({
               />
             )}
           </>
+        ),
+      },
+      {
+        key: 'boot-options',
+        title: t('vm.edit.section.bootOptions'),
+        content: wrap(
+          <BootOptionsSection draft={vmDraft} onChange={onChange} idPrefix={SECTION_ID_PREFIX} />,
+        ),
+      },
+      {
+        key: 'rng',
+        title: t('vm.edit.section.rng'),
+        content: wrap(
+          <RngSection
+            draft={vmDraft}
+            onChange={onChange}
+            baselineEnabled={loaded.rngEnabled}
+            allContent={allContent}
+            removalLockedReason={isEdit ? undefined : t('poolForm.rng.removalLocked')}
+            idPrefix={SECTION_ID_PREFIX}
+          />,
         ),
       },
       {
