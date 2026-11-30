@@ -2403,7 +2403,6 @@ export const ru: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Выберите кластер',
   'poolForm.template': 'Шаблон',
   'poolForm.template.placeholder': 'Выберите шаблон',
-  'poolForm.baseVm': 'Базовая ВМ',
   'poolForm.aria.description': 'Описание пула',
   'poolForm.aria.comment': 'Комментарий пула',
   'poolForm.aria.type': 'Тип пула',
@@ -2423,10 +2422,62 @@ export const ru: LocaleCatalog = {
   'poolForm.template.loading': 'Загрузка конфигурации шаблона',
   'poolForm.template.error': 'Не удалось загрузить конфигурацию шаблона.',
   'poolForm.fromTemplate': 'Берётся из шаблона. Пул не может это изменить.',
+  'poolForm.numa.fromTemplate':
+    'Виртуальные узлы NUMA берутся из шаблона. Пул не может их изменить.',
+  'poolForm.rng.removalLocked':
+    'Устройство генератора случайных чисел из шаблона сохраняется. Пул не может его удалить.',
+  'poolForm.initialRun.storedPassword':
+    'В шаблоне сохранён пароль. Оставьте поле пустым, чтобы сохранить его.',
   'poolForm.vmSettings.readOnly':
     'Параметры ВМ задаются при создании пула. ВМ, добавленные при увеличении пула, копируют их.',
   'poolForm.vmSettings.loading': 'Загрузка параметров ВМ пула',
   'poolForm.vmSettings.error': 'Не удалось загрузить параметры ВМ пула.',
+  'poolForm.storage.title': 'Размещение хранилища',
+  'poolForm.storage.autoSelect': 'Автоматический выбор цели',
+  'poolForm.storage.autoSelect.switchLabel':
+    'Движок выбирает домен хранения для каждого диска по свободному месту',
+  'poolForm.storage.disks.hint.manual':
+    'Каждый диск создаётся в первом активном домене хранения, содержащем копию диска шаблона. Цель нельзя выбрать для отдельного диска.',
+  'poolForm.storage.disks.hint.auto':
+    'Для каждого диска движок выбирает из показанных доменов хранения тот, где больше всего свободного места.',
+  'poolForm.storage.disks.ariaLabel': 'Диски шаблона и их домены хранения',
+  'poolForm.storage.disks.loading': 'Загрузка дисков шаблона',
+  'poolForm.storage.disks.error': 'Не удалось загрузить диски шаблона.',
+  'poolForm.storage.disks.empty': 'У шаблона нет дисков.',
+  'poolForm.storage.disks.noActive': 'Ни один активный домен хранения не содержит этот диск',
+  'poolForm.storage.disks.oneOf': 'Один из: {domains}',
+  'poolForm.spiceProxyEnabled': 'Переопределить прокси SPICE',
+  'poolForm.spiceProxy': 'Адрес переопределяющего прокси SPICE',
+  'poolForm.spiceProxy.headless': 'Недоступно, пока у ВМ пула нет графической консоли.',
+  'poolForm.spiceProxy.error.required': 'Введите адрес прокси SPICE или отключите переопределение.',
+  'poolForm.spiceProxy.error.format':
+    'Введите адрес в виде [протокол://]хост[:порт], например http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Тип экземпляра',
+  'poolForm.instanceType.custom': 'Пользовательский',
+  'poolForm.instanceType.hint':
+    'При выборе типа экземпляра память, ЦП, мониторы, смарт-карта и потоки ввода-вывода берутся из него. Последующие изменения имеют приоритет над ним.',
+  'fieldHelp.pool.instanceType':
+    'Предопределённый профиль оборудования. ВМ пула получают его память, топологию ЦП, мониторы, смарт-карту и потоки ввода-вывода вместо значений шаблона. «Пользовательский» сохраняет значения шаблона.',
+  'poolForm.quota': 'Квота',
+  'poolForm.quota.placeholder': 'Выберите квоту',
+  'fieldHelp.pool.quota':
+    'Квота, из которой ВМ пула потребляют ЦП, память и хранилище. Показывается, только если центр обработки данных применяет квоты.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Версия шаблона',
+  'poolForm.templateVersion.latest': 'Последняя версия',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Версия {number}',
+  'poolForm.templateVersion.moveNote':
+    'При сохранении существующие ВМ пула переводятся на эту версию.',
+  'poolForm.seal': 'Запечатанные',
+  'poolForm.seal.checkboxLabel': 'Запечатывать ВМ, создаваемые пулом (только Linux)',
+  'poolForm.seal.editNote': 'Применяется только к ВМ, которые это сохранение добавляет в пул.',
+  'poolForm.seal.windows': 'Запечатывание недоступно для ВМ Windows.',
+  'fieldHelp.pool.templateVersion':
+    'Версия шаблона, из которой создаются ВМ пула. «Последняя версия» заставляет их следовать за самой новой версией: новую версию они получают при следующем запуске. Пулу с сохранением состояния «Последняя версия» не предлагается.',
+  'fieldHelp.pool.seal':
+    'Удаляет данные, привязанные к машине (ключи хоста SSH, сетевую конфигурацию, журналы), из каждой ВМ, создаваемой пулом, чтобы каждая ВМ получила новую идентичность. Только Linux.',
   'clusters.remove.confirm.title': 'Удалить {name}?',
   'clusters.remove.confirm.body':
     'Кластер будет удалён без возможности восстановления. Это действие нельзя отменить.',
@@ -2699,6 +2750,10 @@ export const ru: LocaleCatalog = {
     'Сколько ВМ пула движок держит включёнными и готовыми, чтобы пользователи получали ВМ мгновенно, а не ждали загрузки. Не может превышать размер пула.',
   'fieldHelp.pool.maxUser':
     'Максимальное число ВМ, которые один пользователь может одновременно взять из этого пула.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Включено: для каждого диска ВМ пула движок выбирает домен хранения с наибольшим свободным местом среди тех, что содержат копию диска шаблона. Выключено: каждый диск попадает в первый активный. Нельзя изменить после создания пула.',
+  'fieldHelp.pool.spiceProxy':
+    'Направлять консольные подключения SPICE к ВМ этого пула через этот прокси вместо прокси SPICE кластера или глобального. В отличие от остальных параметров консоли, его можно изменить после создания пула.',
   'fieldHelp.vm.cpuProfile':
     'Профиль ЦП (ограничения QoS, например предел vCPU), применяемый к этой ВМ, взятый из её кластера.',
   'fieldHelp.vm.cpuShares':
@@ -4721,6 +4776,19 @@ export const ru: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Пользовательская эмулируемая машина',
   'vm.edit.system.customCpuModel': 'Пользовательская модель ЦП',
   'vm.edit.system.clusterDefault.placeholder': 'По умолчанию для кластера',
+  'vm.edit.console.videoType': 'Тип видео',
+  'fieldHelp.vm.videoType':
+    'Эмулируемая видеокарта. Консоли SPICE используют QXL, консоли VNC — VGA или Bochs (для Bochs нужна прошивка UEFI). Вступает в силу при следующем запуске ВМ.',
+  'vm.edit.console.strictUser.field': 'Строгая проверка пользователей',
+  'vm.edit.console.allowReconnect': 'Отключить строгую проверку пользователей',
+  'fieldHelp.vm.allowReconnect':
+    'При строгой проверке пользователей (по умолчанию), как только один пользователь открыл консоль после запуска ВМ, движок отклоняет всех остальных пользователей до перезагрузки ВМ. Отключите её, чтобы другой пользователь мог перехватить сеанс консоли.',
+  'vm.edit.console.disconnectActionDelay': 'Задержка действия при отключении (минуты)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Сколько минут ждать после закрытия последнего сеанса консоли, прежде чем завершить работу ВМ. Используется только с действием при отключении «Завершить работу».',
+  'vm.edit.system.customCompatibilityVersion': 'Пользовательская версия совместимости',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Работать на собственном уровне совместимости вместо уровня кластера, например чтобы сохранить старый уровень после обновления кластера. Центр данных должен поддерживать выбранный уровень.',
   'vm.edit.console.sso.field': 'Единый вход',
   'vm.edit.console.sso': 'Использовать единый вход через гостевой агент',
   'vm.edit.console.fileTransfer.field': 'Передача файлов SPICE',
@@ -4899,6 +4967,8 @@ export const ru: LocaleCatalog = {
     'Сколько виртуальных узлов NUMA видит гостевая ОС. vCPU и память распределяются между ними; закрепите узел за узлом NUMA хоста, чтобы его память оставалась локальной. Изменяется только у выключенной ВМ.',
   'vm.edit.numa.title': 'Виртуальный NUMA',
   'vm.edit.numa.count': 'Число узлов NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Нет виртуальных узлов NUMA} one {# виртуальный узел NUMA} few {# виртуальных узла NUMA} many {# виртуальных узлов NUMA} other {# виртуального узла NUMA}}',
   'vm.edit.numa.loading': 'Загрузка виртуальных узлов NUMA',
   'vm.edit.numa.loadError':
     'Не удалось загрузить виртуальные узлы NUMA; они остаются без изменений',

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { createPool, deletePool, updatePool } from '../api/resources/pools'
+import { createPool, deletePool, updatePool, type PoolWriteOptions } from '../api/resources/pools'
 import { useNotify } from '../notifications/context'
 import { poolKeys } from './useAdminResources'
 
@@ -11,7 +11,13 @@ export function useCreatePool() {
   const { notify } = useNotify()
 
   return useMutation({
-    mutationFn: (payload: Record<string, unknown>) => createPool(payload),
+    mutationFn: ({
+      payload,
+      opts,
+    }: {
+      payload: Record<string, unknown>
+      opts?: PoolWriteOptions
+    }) => createPool(payload, opts),
     onSuccess: (pool) => {
       notify({ title: `Pool ${pool.name} created`, variant: 'success' })
     },
@@ -33,8 +39,15 @@ export function useUpdatePool() {
   const { notify } = useNotify()
 
   return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
-      updatePool(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+      opts,
+    }: {
+      id: string
+      payload: Record<string, unknown>
+      opts?: PoolWriteOptions
+    }) => updatePool(id, payload, opts),
     onSuccess: (pool) => {
       notify({ title: `Changes to ${pool.name} saved`, variant: 'success' })
     },

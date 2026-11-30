@@ -252,6 +252,7 @@ describe('getTemplateAllContentDevices', () => {
           soundcard_enabled: 'true',
           console: { enabled: 'false' },
           virtio_scsi: { enabled: true },
+          tpm_enabled: 'true',
         },
       ],
     })
@@ -259,6 +260,7 @@ describe('getTemplateAllContentDevices', () => {
       soundcardEnabled: true,
       serialConsoleEnabled: false,
       virtioScsiEnabled: true,
+      tpmEnabled: true,
     })
     // not the single-template read, which reports the sound card inverted
     expect(fetchMock.mock.calls[0]![0]).toMatch(
@@ -277,6 +279,7 @@ describe('getTemplateAllContentDevices', () => {
       soundcardEnabled: false,
       serialConsoleEnabled: false,
       virtioScsiEnabled: false,
+      tpmEnabled: false,
     })
   })
 

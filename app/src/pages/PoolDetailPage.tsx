@@ -26,7 +26,7 @@ import { PoolFormModal } from '../components/pool-form/PoolFormModal'
 import { PoolGeneralTab } from '../components/pool-tabs/PoolGeneralTab'
 import { PoolPermissionsTab } from '../components/pool-tabs/PoolPermissionsTab'
 import { PoolVmsTab } from '../components/pool-tabs/PoolVmsTab'
-import { useClusters } from '../hooks/useCatalog'
+import { useClusters, useTemplates } from '../hooks/useCatalog'
 import { usePool } from '../hooks/usePoolDetail'
 import { useDeletePool } from '../hooks/usePoolMutations'
 import { useT } from '../i18n/useT'
@@ -46,6 +46,12 @@ export function PoolDetailPage() {
   const clusterId = pool.data?.cluster?.id
   const clusterName =
     clusterId === undefined ? undefined : clusters.data?.find((c) => c.id === clusterId)?.name
+  // The template link is id-only too (deprecatedPopulate, when the pool has
+  // VMs): resolve it against the shared templates catalog the same way.
+  const templates = useTemplates()
+  const templateId = pool.data?.template?.id
+  const templateName =
+    templateId === undefined ? undefined : templates.data?.find((t) => t.id === templateId)?.name
 
   const [activeKey, setActiveKey] = useState<string | number>('general')
   const [editing, setEditing] = useState(false)
@@ -182,7 +188,11 @@ export function PoolDetailPage() {
               title={<TabTitleText>{t('poolDetail.tab.general')}</TabTitleText>}
             >
               <TabContentBody hasPadding>
-                <PoolGeneralTab pool={pool.data} clusterName={clusterName} />
+                <PoolGeneralTab
+                  pool={pool.data}
+                  clusterName={clusterName}
+                  templateName={templateName}
+                />
               </TabContentBody>
             </Tab>
             <Tab eventKey="vms" title={<TabTitleText>{t('poolDetail.tab.vms')}</TabTitleText>}>

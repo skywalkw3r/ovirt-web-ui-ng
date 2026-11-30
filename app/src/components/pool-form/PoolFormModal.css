@@ -23,3 +23,15 @@
 .pool-form__read-only .pf-v6-c-form-control::after {
   border-color: transparent;
 }
+
+/* The General tab's VM fields sit in their own fieldset (disabled in edit).
+   It is one grid item of the PF form, so it lays its groups out with the
+   form's own gap. */
+.pool-form__vm-fields {
+  display: grid;
+  gap: var(--pf-v6-c-form--GridGap);
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}

@@ -2343,7 +2343,6 @@ export const ko: LocaleCatalog = {
   'poolForm.cluster.placeholder': '클러스터 선택',
   'poolForm.template': '템플릿',
   'poolForm.template.placeholder': '템플릿 선택',
-  'poolForm.baseVm': '기본 VM',
   'poolForm.aria.description': '풀 설명',
   'poolForm.aria.comment': '풀 주석',
   'poolForm.aria.type': '풀 유형',
@@ -2362,10 +2361,61 @@ export const ko: LocaleCatalog = {
   'poolForm.template.loading': '템플릿 구성을 불러오는 중',
   'poolForm.template.error': '템플릿 구성을 불러올 수 없습니다.',
   'poolForm.fromTemplate': '템플릿에서 가져옵니다. 풀에서는 변경할 수 없습니다.',
+  'poolForm.numa.fromTemplate':
+    '가상 NUMA 노드는 템플릿에서 가져옵니다. 풀에서는 변경할 수 없습니다.',
+  'poolForm.rng.removalLocked':
+    '템플릿의 난수 생성기 장치가 유지됩니다. 풀에서는 제거할 수 없습니다.',
+  'poolForm.initialRun.storedPassword':
+    '템플릿에 저장된 비밀번호가 있습니다. 유지하려면 비워 두세요.',
   'poolForm.vmSettings.readOnly':
     'VM 설정은 풀을 만들 때 고정됩니다. 풀을 늘려 추가되는 VM은 이 설정을 복사합니다.',
   'poolForm.vmSettings.loading': '풀 VM 설정을 불러오는 중',
   'poolForm.vmSettings.error': '풀 VM 설정을 불러올 수 없습니다.',
+  'poolForm.storage.title': '스토리지 할당',
+  'poolForm.storage.autoSelect': '대상 자동 선택',
+  'poolForm.storage.autoSelect.switchLabel':
+    '엔진이 여유 공간을 기준으로 각 디스크의 스토리지 도메인을 선택합니다',
+  'poolForm.storage.disks.hint.manual':
+    '각 디스크는 템플릿 디스크의 사본이 있는 첫 번째 활성 스토리지 도메인에 생성됩니다. 디스크별로 대상을 선택할 수는 없습니다.',
+  'poolForm.storage.disks.hint.auto':
+    '각 디스크에 대해 엔진이 표시된 스토리지 도메인 중 여유 공간이 가장 많은 도메인을 선택합니다.',
+  'poolForm.storage.disks.ariaLabel': '템플릿 디스크와 해당 스토리지 도메인',
+  'poolForm.storage.disks.loading': '템플릿 디스크를 불러오는 중',
+  'poolForm.storage.disks.error': '템플릿 디스크를 불러올 수 없습니다.',
+  'poolForm.storage.disks.empty': '템플릿에 디스크가 없습니다.',
+  'poolForm.storage.disks.noActive': '이 디스크가 있는 활성 스토리지 도메인이 없습니다',
+  'poolForm.storage.disks.oneOf': '다음 중 하나: {domains}',
+  'poolForm.spiceProxyEnabled': 'SPICE 프록시 재정의',
+  'poolForm.spiceProxy': '재정의할 SPICE 프록시 주소',
+  'poolForm.spiceProxy.headless': '풀 VM에 그래픽 콘솔이 없는 동안에는 사용할 수 없습니다.',
+  'poolForm.spiceProxy.error.required': 'SPICE 프록시 주소를 입력하거나 재정의를 끄세요.',
+  'poolForm.spiceProxy.error.format':
+    '주소를 [프로토콜://]호스트[:포트] 형식으로 입력하세요(예: http://proxy.example.com:3128).',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': '인스턴스 유형',
+  'poolForm.instanceType.custom': '사용자 지정',
+  'poolForm.instanceType.hint':
+    '인스턴스 유형을 선택하면 메모리, CPU, 모니터, 스마트카드, IO 스레드가 해당 유형에서 설정됩니다. 이후에 변경한 값이 이를 덮어씁니다.',
+  'fieldHelp.pool.instanceType':
+    '미리 정의된 하드웨어 프로필입니다. 풀 VM은 템플릿 값 대신 이 프로필의 메모리, CPU 토폴로지, 모니터, 스마트카드, IO 스레드를 사용합니다. 사용자 지정은 템플릿 값을 유지합니다.',
+  'poolForm.quota': '할당량',
+  'poolForm.quota.placeholder': '할당량 선택',
+  'fieldHelp.pool.quota':
+    '풀 VM이 CPU, 메모리, 스토리지를 사용하는 할당량입니다. 데이터 센터에서 할당량을 적용하는 경우에만 표시됩니다.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': '템플릿 버전',
+  'poolForm.templateVersion.latest': '최신 버전',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': '버전 {number}',
+  'poolForm.templateVersion.moveNote': '저장하면 풀의 기존 VM이 이 버전으로 이동합니다.',
+  'poolForm.seal': '봉인',
+  'poolForm.seal.checkboxLabel': '풀이 만드는 VM 봉인 (Linux 전용)',
+  'poolForm.seal.editNote': '이번 저장으로 풀에 추가되는 VM에만 적용됩니다.',
+  'poolForm.seal.windows': 'Windows VM에는 봉인을 사용할 수 없습니다.',
+  'fieldHelp.pool.templateVersion':
+    '풀의 VM을 만드는 데 사용하는 템플릿 버전입니다. 최신 버전을 선택하면 VM이 가장 새로운 버전을 따르며, 다음 시작 시 새 버전을 적용합니다. 상태 저장 풀에는 최신 버전이 제공되지 않습니다.',
+  'fieldHelp.pool.seal':
+    '풀이 만드는 각 VM에서 머신별 데이터(SSH 호스트 키, 네트워크 구성, 로그)를 제거하여 모든 VM이 새 ID를 갖도록 합니다. Linux 전용.',
   'clusters.remove.confirm.title': '{name}을(를) 제거하시겠습니까?',
   'clusters.remove.confirm.body': '클러스터가 영구적으로 제거됩니다. 실행 취소할 수 없습니다.',
   'clusters.remove.confirm.typeLabel': '확인하려면 "{name}" 입력',
@@ -2636,6 +2686,10 @@ export const ko: LocaleCatalog = {
   'fieldHelp.pool.prestarted':
     '엔진이 전원을 켜고 준비 상태로 유지하는 풀 VM의 수로, 사용자가 부팅을 기다리지 않고 즉시 VM을 받을 수 있게 합니다. 풀 크기를 초과할 수 없습니다.',
   'fieldHelp.pool.maxUser': '한 사용자가 이 풀에서 동시에 사용할 수 있는 최대 VM 수입니다.',
+  'fieldHelp.pool.autoStorageSelect':
+    '켜기: 풀 VM의 각 디스크에 대해 엔진이 템플릿 디스크의 사본이 있는 스토리지 도메인 중 여유 공간이 가장 많은 도메인을 선택합니다. 끄기: 각 디스크는 첫 번째 활성 도메인에 배치됩니다. 풀을 만든 후에는 변경할 수 없습니다.',
+  'fieldHelp.pool.spiceProxy':
+    '이 풀의 VM에 대한 SPICE 콘솔 연결을 클러스터 또는 전역 SPICE 프록시 대신 이 프록시를 통해 라우팅합니다. 다른 콘솔 설정과 달리 풀을 만든 후에도 변경할 수 있습니다.',
   'fieldHelp.vm.cpuProfile':
     '해당 클러스터에서 가져와 이 VM에 적용되는 CPU 프로필(vCPU 상한과 같은 QoS 제한)입니다.',
   'fieldHelp.vm.cpuShares':
@@ -4440,6 +4494,19 @@ export const ko: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': '사용자 지정 에뮬레이트 머신',
   'vm.edit.system.customCpuModel': '사용자 지정 CPU 모델',
   'vm.edit.system.clusterDefault.placeholder': '클러스터 기본값',
+  'vm.edit.console.videoType': '비디오 유형',
+  'fieldHelp.vm.videoType':
+    '에뮬레이트되는 비디오 카드입니다. SPICE 콘솔은 QXL을, VNC 콘솔은 VGA 또는 Bochs를 사용합니다(Bochs는 UEFI 펌웨어가 필요). VM을 다음에 시작할 때 적용됩니다.',
+  'vm.edit.console.strictUser.field': '엄격한 사용자 확인',
+  'vm.edit.console.allowReconnect': '엄격한 사용자 확인 비활성화',
+  'fieldHelp.vm.allowReconnect':
+    '엄격한 사용자 확인(기본값)에서는 VM이 시작된 후 한 사용자가 콘솔을 열면 VM이 재부팅될 때까지 엔진이 다른 모든 사용자를 거부합니다. 비활성화하면 다른 사용자가 콘솔 세션을 가져올 수 있습니다.',
+  'vm.edit.console.disconnectActionDelay': '연결 끊김 동작 지연(분)',
+  'fieldHelp.vm.disconnectActionDelay':
+    '마지막 콘솔 세션이 닫힌 뒤 VM을 종료하기 전까지 기다리는 시간(분)입니다. 연결 끊김 동작이 종료일 때만 사용됩니다.',
+  'vm.edit.system.customCompatibilityVersion': '사용자 지정 호환성 버전',
+  'fieldHelp.vm.customCompatibilityVersion':
+    '클러스터의 호환성 수준 대신 자체 호환성 수준으로 실행합니다. 예를 들어 클러스터 업그레이드 후에도 이전 수준을 유지할 때 사용합니다. 선택한 수준을 데이터 센터가 지원해야 합니다.',
   'vm.edit.console.sso.field': '통합 인증(SSO)',
   'vm.edit.console.sso': '게스트 에이전트 통합 인증 사용',
   'vm.edit.console.fileTransfer.field': 'SPICE 파일 전송',
@@ -4610,6 +4677,8 @@ export const ko: LocaleCatalog = {
     '게스트에 보이는 가상 NUMA 노드 수입니다. vCPU와 메모리가 노드에 분배되며, 노드를 호스트 NUMA 노드에 고정하면 메모리를 로컬로 유지할 수 있습니다. 전원이 꺼진 VM에서만 변경할 수 있습니다.',
   'vm.edit.numa.title': '가상 NUMA',
   'vm.edit.numa.count': 'NUMA 노드 수',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {가상 NUMA 노드 없음} other {가상 NUMA 노드 #개}}',
   'vm.edit.numa.loading': '가상 NUMA 노드 불러오는 중',
   'vm.edit.numa.loadError': '가상 NUMA 노드를 불러올 수 없습니다. 변경되지 않습니다',
   'vm.edit.numa.hint.running': '가상 NUMA 노드는 VM이 중지된 동안에만 변경할 수 있습니다.',

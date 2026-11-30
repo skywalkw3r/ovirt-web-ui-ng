@@ -90,6 +90,11 @@ interface MockVm {
     // Edit VM — Console: VNC keyboard layout + SPICE smartcard passthrough
     keyboard_layout?: string
     smartcard_enabled?: boolean | string
+    // Edit VM — Console depth: strict user checking (false = strict), the
+    // SHUTDOWN delay in minutes, and the video device (4.5.7+)
+    allow_override?: boolean | string
+    disconnect_action_delay?: number | string
+    video_type?: string
   }
   usb?: { enabled?: boolean | string }
   // Edit VM — Console: top-level soundcard + VirtIO serial console toggles
@@ -129,6 +134,9 @@ interface MockVm {
   // Edit VM — System depth: per-VM emulated machine / CPU model overrides.
   custom_emulated_machine?: string
   custom_cpu_model?: string
+  // Edit VM — System depth: the VM's own compatibility level ({} on a PUT
+  // clears it back to the cluster's, see updateVm)
+  custom_compatibility_version?: { major?: number | string; minor?: number | string }
   // Edit VM — Console depth: guest single sign-on methods (guest_agent when on).
   sso?: { methods?: { method?: { id?: string }[] } }
   // Edit VM — HA depth: resume behavior after a storage I/O error pause.
@@ -455,6 +463,9 @@ interface MockTemplate {
   // chipset/firmware: a VM created from the template takes it (the New VM
   // wizard's TPM gate reads it off the list)
   bios?: { type?: string }
+  // The version block the live list carries on every template (TemplateMapper):
+  // the pool dialog groups version chains by base_template from it.
+  version?: MockTemplateDetail['version']
 }
 
 // The enriched body GET /templates/{id} returns — scalars mix string/number
@@ -497,6 +508,10 @@ interface MockTemplateDetail {
     single_qxl_pci?: boolean | string
     file_transfer_enabled?: boolean | string
     copy_paste_enabled?: boolean | string
+    allow_override?: boolean | string
+    disconnect_action_delay?: number | string
+    // read-only for a template (see applyVmBaseBody)
+    video_type?: string
   }
   usb?: { enabled?: boolean | string }
   delete_protected?: boolean | string
@@ -523,7 +538,18 @@ interface MockTemplateDetail {
   serial_number?: { policy?: string; value?: string }
   custom_emulated_machine?: string
   custom_cpu_model?: string
+  custom_compatibility_version?: { major?: number | string; minor?: number | string }
   large_icon?: { id?: string; media_type?: string; data?: string }
+  // The depth tabs the pool dialog seeds from the template (Initial Run,
+  // Host, Boot Options, Random Generator, CPU pinning); a POST /vmpools
+  // inherits them (POOL_TEMPLATE_DEPTH_KEYS). rng_device is an all_content
+  // field (allContentView).
+  cpu_pinning_policy?: string
+  placement_policy?: { affinity?: string; hosts?: { host?: { id?: string }[] } }
+  migration_downtime?: number | string
+  migration?: { auto_converge?: string; compressed?: string; encrypted?: string }
+  initialization?: Record<string, unknown>
+  rng_device?: { source?: string; rate?: { bytes?: number | string; period?: number | string } }
 }
 
 interface MockVnicProfile {
@@ -978,14 +1004,30 @@ interface MockVmPool {
   // Not a REST VmPool field — a mock-only counter powering the delete guard
   // (the delete-with-running-VMs 409). The read model never surfaces it.
   running_vms?: number | string
+  // The member VM whose configuration the pool read reports as `vm`
+  // (poolReadView). A link here, not the served shape.
   vm?: { id?: string }
-  // Pool General tab facts. stateful is create-only on the live engine; template
-  // is NOT populated by VmPoolMapper on a live read (mock inlines it for dev).
+  // Pool General tab facts. stateful is create-only on the live engine. A live
+  // read carries template (the version the pool's VMs use) and
+  // use_latest_template_version when the pool has VMs (deprecatedPopulate);
+  // PUT can change both.
   stateful?: boolean | string
+  // The source template. poolReadView serves it as the bare { id } link the
+  // engine sets (deprecatedPopulate), only when the pool has VMs.
   template?: { id?: string; name?: string }
+  // Served next to `vm` by poolReadView (absent here = false).
+  use_latest_template_version?: boolean | string
   // pool-level device flags POST /vmpools reads (BackendVmPoolsResource.add)
   soundcard_enabled?: boolean | string
   tpm_enabled?: boolean | string
+  // Auto select target (storage allocation). VmPoolMapper always maps it on
+  // the read; immutable after create (VM_POOL_CANNOT_CHANGE_AUTO_STORAGE_SELECT).
+  auto_storage_select?: boolean | string
+  // The SPICE proxy override (VmPoolMapper: present only when the pool has a
+  // non-blank proxy).
+  display?: { proxy?: string }
+  // the pool-level instance type POST /vmpools applied (read back as a link)
+  instance_type?: { id?: string }
 }
 
 interface MockUser {
@@ -1261,6 +1303,11 @@ const initialVms = (): MockVm[] => [
       keyboard_layout: 'en-us',
       // string form exercises the stringbool path
       smartcard_enabled: 'false',
+      // Console depth: strict user checking on (string bool), no shutdown
+      // delay (string number), the VGA device a VNC console implies
+      allow_override: 'false',
+      disconnect_action_delay: '0',
+      video_type: 'vga',
     },
     usb: { enabled: 'false' },
     // Edit VM — Console depth (soundcard + VirtIO serial console)
@@ -1270,6 +1317,9 @@ const initialVms = (): MockVm[] => [
     serial_number: { policy: 'host' },
     // Edit VM — System depth: emulated-machine override set, CPU model default
     custom_emulated_machine: 'pc-q35-rhel9.2.0',
+    // Edit VM — System depth: pinned to an older level (string major exercises
+    // coercion)
+    custom_compatibility_version: { major: '4', minor: 7 },
     // Edit VM — General depth: string form exercises the stringbool path
     start_paused: 'false',
     // Edit VM — Console depth: guest-agent SSO on
@@ -3418,13 +3468,24 @@ const operatingSystems: MockOperatingSystem[] = [
   { name: 'other_linux', description: 'Other Linux', tpm_support: 'unsupported' },
 ]
 
+// Each entry carries the version block as the live list does. tpl-03/tpl-04
+// are one version chain (rocky-9, versions 1 and 2): a sub-version shares its
+// base template's name and links it as base_template. Scalars mix string and
+// number forms.
 const templates: MockTemplate[] = [
-  { id: 'tpl-00', name: 'Blank', description: 'Blank template', os: { type: 'other' } },
+  {
+    id: 'tpl-00',
+    name: 'Blank',
+    description: 'Blank template',
+    os: { type: 'other' },
+    version: { version_name: 'base version', version_number: 1 },
+  },
   {
     id: 'tpl-01',
     name: 'centos-stream-9',
     description: 'CentOS Stream 9 cloud image',
     os: { type: 'other_linux' },
+    version: { version_name: 'base version', version_number: '1' },
   },
   {
     id: 'tpl-02',
@@ -3433,6 +3494,21 @@ const templates: MockTemplate[] = [
     os: { type: 'windows_2022' },
     // UEFI with secure boot: it carries a TPM device (initialTpmDevices)
     bios: { type: 'q35_secure_boot' },
+    version: { version_name: 'base version', version_number: '1' },
+  },
+  {
+    id: 'tpl-03',
+    name: 'rocky-9',
+    description: 'Rocky Linux 9 base image',
+    os: { type: 'rhel_9x64' },
+    version: { version_name: 'base version', version_number: 1, base_template: { id: 'tpl-03' } },
+  },
+  {
+    id: 'tpl-04',
+    name: 'rocky-9',
+    description: 'Rocky Linux 9, hardened',
+    os: { type: 'rhel_9x64' },
+    version: { version_name: 'hardened', version_number: '2', base_template: { id: 'tpl-03' } },
   },
 ]
 
@@ -3479,7 +3555,7 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     name: 'centos-stream-9',
     description: 'CentOS Stream 9 cloud image',
     status: 'ok',
-    version: { version_name: 'v2', version_number: '2', base_template: { id: 'tpl-00' } },
+    version: { version_name: 'base version', version_number: '1' },
     os: { type: 'other_linux', boot: { devices: { device: ['hd'] } } },
     cluster: { id: 'cluster-02', name: 'lab-nested' },
     // string memory exercises z.coerce.number()
@@ -3492,10 +3568,31 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     // string sockets/threads exercise coercion
     cpu: { architecture: 'x86_64', topology: { sockets: '2', cores: 2, threads: '1' } },
     bios: { type: 'q35_ovmf', boot_menu: { enabled: true } },
-    display: { type: 'vnc', monitors: 1, copy_paste_enabled: 'false' },
+    display: {
+      type: 'vnc',
+      monitors: 1,
+      copy_paste_enabled: 'false',
+      // strict user checking disabled; string delay exercises coercion
+      allow_override: true,
+      disconnect_action_delay: '5',
+      video_type: 'bochs',
+    },
+    custom_compatibility_version: { major: 4, minor: '6' },
     // string boolean exercises coercion; all_content reads only
     soundcard_enabled: 'true',
     high_availability: { enabled: 'true', priority: 50 },
+    // Depth tabs the pool dialog seeds. A stored root password reads back
+    // masked (InitializationMapper), as here.
+    placement_policy: { affinity: 'migratable' },
+    migration_downtime: '-1',
+    initialization: {
+      host_name: 'centos.example.com',
+      user_name: 'cloud-user',
+      root_password: '******',
+      regenerate_ssh_keys: 'false',
+    },
+    // all_content reads only
+    rng_device: { source: 'urandom', rate: { bytes: '64', period: '1000' } },
   },
   'tpl-02': {
     id: 'tpl-02',
@@ -3527,6 +3624,48 @@ const templateDetails: Record<string, MockTemplateDetail> = {
     storage_error_resume_behaviour: 'leave_paused',
     custom_properties: { custom_property: [{ name: 'viodiskcache', value: 'writeback' }] },
     large_icon: { id: 'icon-windows' },
+  },
+  // The rocky-9 version chain: tpl-04 is version 2 of tpl-03 and differs in
+  // memory and monitors, so a pool moved between them shows the change.
+  'tpl-03': {
+    id: 'tpl-03',
+    name: 'rocky-9',
+    description: 'Rocky Linux 9 base image',
+    status: 'ok',
+    version: { version_name: 'base version', version_number: 1, base_template: { id: 'tpl-03' } },
+    os: { type: 'rhel_9x64' },
+    cluster: { id: 'cluster-01', name: 'Default' },
+    memory: `${2 * GiB}`,
+    creation_time: Date.UTC(2026, 3, 1, 8, 0),
+    origin: 'ovirt',
+    stateless: 'false',
+    type: 'server',
+    memory_policy: { guaranteed: 2 * GiB, max: `${8 * GiB}` },
+    cpu: { architecture: 'x86_64', topology: { sockets: 1, cores: '2', threads: 1 } },
+    bios: { type: 'q35_sea_bios' },
+    display: { type: 'vnc', monitors: '1' },
+  },
+  'tpl-04': {
+    id: 'tpl-04',
+    name: 'rocky-9',
+    description: 'Rocky Linux 9, hardened',
+    status: 'ok',
+    version: {
+      version_name: 'hardened',
+      version_number: '2',
+      base_template: { id: 'tpl-03', name: 'rocky-9' },
+    },
+    os: { type: 'rhel_9x64' },
+    cluster: { id: 'cluster-01', name: 'Default' },
+    memory: 4 * GiB,
+    creation_time: `${Date.UTC(2026, 4, 1, 8, 0)}`,
+    origin: 'ovirt',
+    stateless: 'false',
+    type: 'server',
+    memory_policy: { guaranteed: `${4 * GiB}`, max: 16 * GiB },
+    cpu: { architecture: 'x86_64', topology: { sockets: 1, cores: '2', threads: 1 } },
+    bios: { type: 'q35_sea_bios' },
+    display: { type: 'vnc', monitors: 2 },
   },
 }
 
@@ -3968,8 +4107,8 @@ const clusterPermissions: Record<string, MockHostPermission[]> = {
   ],
 }
 
-// The vm link on a pool is the engine's inlined base (template) VM; only its
-// id matters to the UI, so a stub reference suffices here.
+// The vm link on a pool names the member whose configuration the pool read
+// serves (poolReadView); pool-02 links none, so it reads like an empty pool.
 const pools: MockVmPool[] = [
   {
     id: 'pool-01',
@@ -3980,11 +4119,14 @@ const pools: MockVmPool[] = [
     type: 'automatic',
     prestarted_vms: 2,
     max_user_vms: 1,
-    vm: { id: 'vm-09' },
-    // Pool General tab facts — stateful + inlined base template (mock-only; a
-    // live VmPoolMapper read leaves template unset). String form on stateful.
+    // db-01, a member of this pool
+    vm: { id: 'vm-03' },
+    // String forms exercise the schema's boolean coercion.
     stateful: 'true',
-    template: { id: 'tpl-01', name: 'centos-stream-9' },
+    template: { id: 'tpl-01' },
+    use_latest_template_version: 'false',
+    // string form exercises the schema's stringbool branch
+    auto_storage_select: 'true',
   },
   {
     id: 'pool-02',
@@ -6365,6 +6507,7 @@ export function resetMockVms(): void {
   restoreRecordInPlace(clusterDetails, pristineClusterDetails)
   restoreInPlace(templates, pristineTemplates)
   restoreInPlace(pools, pristinePools)
+  poolSealFlags.clear()
   restoreRecordInPlace(templateDetails, pristineTemplateDetails)
   restoreInPlace(iconCatalog, pristineIconCatalog)
   uploadedIconSeq = 0
@@ -6557,12 +6700,13 @@ function templateDetailView(
 // (whose flat entries do not carry them).
 function templateDevices(
   id: string,
-): Pick<MockTemplateDetail, 'console' | 'virtio_scsi' | 'soundcard_enabled'> {
+): Pick<MockTemplateDetail, 'console' | 'virtio_scsi' | 'soundcard_enabled' | 'rng_device'> {
   const detail = templateDetails[id]
   return {
     console: detail?.console,
     virtio_scsi: detail?.virtio_scsi,
     soundcard_enabled: detail?.soundcard_enabled,
+    ...(detail?.rng_device !== undefined ? { rng_device: detail.rng_device } : {}),
   }
 }
 
@@ -6782,6 +6926,26 @@ function updateVm(id: string, body: unknown, query?: URLSearchParams): unknown {
   // architecture: merge one level instead of replacing the whole block.
   if (patch.cpu !== undefined && vm.cpu !== undefined) {
     patch.cpu = { ...vm.cpu, ...patch.cpu }
+  }
+  // The display block merges the same way (each display key has its own isSet
+  // guard). A video_type also replaces the graphics device with the one it
+  // implies (DisplayHelper.setGraphicsToParams: qxl → SPICE, else VNC), which
+  // the read reports as display.type.
+  if (patch.display !== undefined) {
+    const display = { ...vm.display, ...patch.display }
+    if (patch.display.video_type !== undefined) {
+      display.type = patch.display.video_type === 'qxl' ? 'spice' : 'vnc'
+    }
+    patch.display = display
+  }
+  // custom_compatibility_version {}: back to the cluster's level (see
+  // applyVmBaseBody).
+  if (
+    patch.custom_compatibility_version !== undefined &&
+    Object.keys(patch.custom_compatibility_version).length === 0
+  ) {
+    delete vm.custom_compatibility_version
+    delete patch.custom_compatibility_version
   }
   if (tpmEnabled !== undefined) {
     if (wantsTpm) tpmDevices.add(id)
@@ -8050,6 +8214,21 @@ function applyVmBaseBody(entity: Record<string, unknown>, body: Record<string, u
     delete entity.lease
     delete patch.lease
   }
+  // custom_compatibility_version without major/minor maps to Version(-1, -1),
+  // which VmBaseMapper stores as null: the cluster's level again.
+  if (
+    patch.custom_compatibility_version !== undefined &&
+    Object.keys(patch.custom_compatibility_version as object).length === 0
+  ) {
+    delete entity.custom_compatibility_version
+    delete patch.custom_compatibility_version
+  }
+  // display.video_type is read-only for a template: VmBaseMapper does not map
+  // it to the default display type (only BackendVmResource does, for VMs).
+  if (patch.display !== null && typeof patch.display === 'object') {
+    const { video_type: _videoType, ...display } = patch.display as Record<string, unknown>
+    patch.display = display
+  }
   const icon = patch.large_icon as { id?: string; media_type?: string; data?: string } | undefined
   if (icon?.data !== undefined) {
     uploadedIconSeq += 1
@@ -8108,6 +8287,7 @@ const TEMPLATE_INHERITED_VM_KEYS = [
   'serial_number',
   'custom_emulated_machine',
   'custom_cpu_model',
+  'custom_compatibility_version',
   'sso',
   'soundcard_enabled',
   'console',
@@ -8243,6 +8423,7 @@ function addTemplate(body: unknown): unknown {
     description: detail.description,
     os: detail.os,
     bios: detail.bios,
+    version: detail.version,
   })
   templateDetails[id] = detail
   // AddVmTemplateCommand copies the source VM's devices; an unset
@@ -11350,12 +11531,185 @@ function requirePool(id: string): MockVmPool {
   return pool
 }
 
+// A pool as the engine serves it (GET /vmpools, GET /vmpools/{id}, and the
+// POST/PUT answers). BackendVmPoolsResource.deprecatedPopulate, which runs on
+// every read of a pool with VMs, adds the pool's VM configuration as `vm` (a
+// member's VM through VmMapper, with cluster, template and vm_pool cleared),
+// the template as a bare { id } link and use_latest_template_version. An
+// all_content read (doPopulate) serves `vm` with those links and with the
+// device flags (allContentView). The engine reads the configuration through
+// GetVmDataByPoolId, which overlays the template's data for a pool on the
+// latest template version; the mock serves the linked member as it is. A pool
+// with no linked member gets none of the three keys, like an empty pool.
+function poolReadView(pool: MockVmPool, query?: URLSearchParams): unknown {
+  const { vm: link, template, use_latest_template_version: useLatest, ...served } = pool
+  const member = vms.find((vm) => vm.id === link?.id)
+  if (!member) return served
+  const vm: Record<string, unknown> = { ...allContentView(member, query) }
+  if (!isAllContentRead(query)) {
+    delete vm.cluster
+    delete vm.template
+    delete vm.vm_pool
+  }
+  const templateId = member.template?.id ?? template?.id
+  return {
+    ...served,
+    vm,
+    ...(templateId !== undefined ? { template: { id: templateId } } : {}),
+    use_latest_template_version: useLatest ?? false,
+  }
+}
+
+// The pool-level SPICE proxy a body sets: VmPoolMapper reads display.proxy on
+// both POST and PUT and stores an empty string as null (no override). Returns
+// undefined when the body does not mention it, null to clear it.
+function poolSpiceProxyOf(body: { display?: { proxy?: unknown } }): string | null | undefined {
+  const proxy = body.display?.proxy
+  if (proxy === undefined) return undefined
+  return typeof proxy === 'string' && proxy !== '' ? proxy : null
+}
+
+// Apply a body's SPICE proxy to `pool`, the way the read maps it back: the
+// display block rides only while a proxy is set.
+function applyPoolSpiceProxy(pool: MockVmPool, body: { display?: { proxy?: unknown } }): void {
+  const proxy = poolSpiceProxyOf(body)
+  if (proxy === undefined) return
+  if (proxy === null) delete pool.display
+  else pool.display = { proxy }
+}
+
 // The VmBase keys of a pool's `vm` sub-element that POST /vmpools does NOT
 // read: the USB policy and the VirtIO-SCSI controller come from the template
 // (the pool add never resolves them from `vm`), and the sound card is the
 // pool-level soundcard_enabled. A large_icon upload is dropped too (the add
 // never calls IconHelper); a catalog { id } still maps.
 const POOL_VM_IGNORED_KEYS = ['usb', 'virtio_scsi', 'soundcard_enabled']
+
+// The instance type's hardware a pool-level instance_type applies over the
+// template before `vm` (BackendVmPoolsResource.mapToVM → VmMapper
+// .doMapVmBaseHwPartToVmStatic): memory, max and guaranteed memory, the CPU
+// topology, monitors, smartcard, IO threads and the HA priority. Graphics,
+// devices and the CPU model stay the template's.
+function applyInstanceTypeHardware(config: Record<string, unknown>, it: MockInstanceType): void {
+  const hardware: Record<string, unknown> = {}
+  if (it.memory !== undefined) hardware.memory = it.memory
+  const memoryPolicy: Record<string, unknown> = {}
+  if (it.memory_policy?.max !== undefined) memoryPolicy.max = it.memory_policy.max
+  if (it.memory_policy?.guaranteed !== undefined) {
+    memoryPolicy.guaranteed = it.memory_policy.guaranteed
+  }
+  if (Object.keys(memoryPolicy).length > 0) hardware.memory_policy = memoryPolicy
+  if (it.cpu?.topology !== undefined) hardware.cpu = { topology: it.cpu.topology }
+  const display: Record<string, unknown> = {}
+  if (it.display?.monitors !== undefined) display.monitors = it.display.monitors
+  if (it.display?.smartcard_enabled !== undefined) {
+    display.smartcard_enabled = it.display.smartcard_enabled
+  }
+  if (Object.keys(display).length > 0) hardware.display = display
+  if (it.io !== undefined) hardware.io = it.io
+  if (it.high_availability?.priority !== undefined) {
+    hardware.high_availability = { priority: it.high_availability.priority }
+  }
+  mergeEntity(config, structuredClone(hardware))
+}
+
+const isTrueFlag = (value: unknown) => value === true || value === 'true'
+
+// The base template of a template's version chain: a sub-version links it as
+// version.base_template, a base template is its own.
+function templateChainBaseId(template: MockTemplateDetail): string {
+  return template.version?.base_template?.id ?? template.id
+}
+
+// The newest version of `template`'s chain: what a pool that uses the latest
+// version builds its VMs from.
+function latestTemplateVersion(template: MockTemplateDetail): MockTemplateDetail {
+  const base = templateChainBaseId(template)
+  const versionOf = (t: MockTemplateDetail) => Number(t.version?.version_number ?? 1)
+  return Object.values(templateDetails)
+    .filter((t) => templateChainBaseId(t) === base)
+    .reduce((newest, t) => (versionOf(t) > versionOf(newest) ? t : newest), template)
+}
+
+// The template keys a pool's VMs take beyond TEMPLATE_INHERITED_VM_KEYS: the
+// depth tabs of the pool dialog (Initial Run, Host, CPU pinning, RNG).
+const POOL_TEMPLATE_DEPTH_KEYS = [
+  'cpu_pinning_policy',
+  'placement_policy',
+  'migration_downtime',
+  'migration',
+  'initialization',
+  'rng_device',
+]
+
+// A template's VmBase configuration as pool VMs take it with the depth keys
+// (cluster comes from the pool).
+function templateVmConfig(template: MockTemplateDetail): Record<string, unknown> {
+  return structuredClone(
+    Object.fromEntries(
+      [...TEMPLATE_INHERITED_VM_KEYS, ...POOL_TEMPLATE_DEPTH_KEYS].flatMap((key) => {
+        const value = (template as unknown as Record<string, unknown>)[key]
+        return key !== 'cluster' && value !== undefined ? [[key, value]] : []
+      }),
+    ),
+  )
+}
+
+// The `seal` URL flag POST and PUT /vmpools read (setupSealing): bare or
+// true/false parses, anything else is ignored like an absent flag (null), as
+// ParametersHelper.getBooleanParameter does. Kept per pool, last write wins,
+// so tests can see what the mock received (poolSealFlag).
+const poolSealFlags = new Map<string, boolean | null>()
+
+function sealFlagOf(query: URLSearchParams | undefined): boolean | null {
+  const text = query?.get('seal')
+  if (text === null || text === undefined) return null
+  if (text === '' || text.toLowerCase() === 'true') return true
+  if (text.toLowerCase() === 'false') return false
+  return null
+}
+
+// Test hook: the seal flag the last POST or PUT of pool `id` carried (null:
+// none), undefined when the pool was never written.
+export function poolSealFlag(id: string): boolean | null | undefined {
+  return poolSealFlags.get(id)
+}
+
+// The `vm` overrides of POST /vmpools that do not merge key by key, applied
+// to `config` (the template's configuration) the engine's way, and removed
+// from `overrides`:
+//  • placement_policy: VmBaseMapper resets the dedicated hosts whenever the
+//    element is present, so it replaces the template's wholesale (an
+//    affinity-only element unpins).
+//  • initialization: an empty element maps to no VmInit (cleared); otherwise
+//    InitializationMapper overlays the set fields on the template's, which
+//    keeps a stored root password (AddVmPoolCommand.updateVmInitPassword).
+//  • cpu.cpu_tune: the pins replace the template's.
+//  • rng_device: add() sets the device it is given; an empty one is ignored.
+function applyPoolVmOverrides(config: Record<string, unknown>, overrides: Record<string, unknown>) {
+  const placement = overrides.placement_policy
+  if (placement !== undefined) {
+    config.placement_policy = placement
+    delete overrides.placement_policy
+  }
+  const init = overrides.initialization as Record<string, unknown> | undefined
+  if (init !== undefined && Object.keys(init).length === 0) {
+    delete config.initialization
+    delete overrides.initialization
+  }
+  const cpu = overrides.cpu as Record<string, unknown> | undefined
+  if (cpu?.cpu_tune !== undefined) {
+    const base = (config.cpu ?? {}) as Record<string, unknown>
+    config.cpu = { ...base, cpu_tune: cpu.cpu_tune }
+    const { cpu_tune: _tune, ...rest } = cpu
+    overrides.cpu = rest
+  }
+  const rng = overrides.rng_device as Record<string, unknown> | undefined
+  if (rng !== undefined) {
+    if (Object.keys(rng).length > 0) config.rng_device = rng
+    delete overrides.rng_device
+  }
+}
 
 // Add `count` member VMs to `pool`, each a down copy of `config` (the pool's
 // VM configuration), with a TPM device when `withTpm`. Named like the engine's
@@ -11399,20 +11753,25 @@ function addPoolMembers(
 // cluster.{id|name} and template.{id|name}; an unknown template 404s. The
 // engine builds the pool's VMs from the template's configuration with the `vm`
 // sub-element mapped over it (VmPoolMapper → VmMapper), so the mock does the
-// same: the template's VmBase keys, then `vm` merged key by key, minus the
-// keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS); a pool-level
+// same: the template's VmBase keys (and quota link), a pool-level
+// instance_type's hardware over them (applyInstanceTypeHardware; an unknown
+// instance type 404s), then `vm` merged key by key, minus the
+// keys add() does not read from `vm` (POOL_VM_IGNORED_KEYS) and with the
+// depth keys applied the engine's way (applyPoolVmOverrides); a pool-level
 // soundcard_enabled sets the sound card, and a pool-level tpm_enabled the TPM
-// device (absent: the template's). It then adds `size` member VMs with that
+// device (absent: the template's); a pool-level display.proxy sets the SPICE
+// proxy override. It then adds `size` member VMs with that
 // configuration and links the first as the pool's vm, as the live read does. Assigns a fresh id derived from the fixture count (no
 // Date/Math.random, so tests stay deterministic) and returns the new pool so
 // GET /vmpools sees it. Mirrors addCluster.
-function addPool(body: unknown): unknown {
+function addPool(body: unknown, query?: URLSearchParams): unknown {
   const spec = (body ?? {}) as {
     name?: string
     description?: string
     comment?: string
     cluster?: { id?: string; name?: string }
     template?: { id?: string; name?: string }
+    use_latest_template_version?: boolean | string
     size?: number | string
     type?: string
     prestarted_vms?: number | string
@@ -11420,6 +11779,9 @@ function addPool(body: unknown): unknown {
     stateful?: boolean
     soundcard_enabled?: boolean
     tpm_enabled?: boolean
+    auto_storage_select?: boolean
+    display?: { proxy?: string }
+    instance_type?: { id?: string; name?: string }
     vm?: Record<string, unknown>
   }
   if (!spec.name) {
@@ -11435,26 +11797,51 @@ function addPool(body: unknown): unknown {
     throw new ApiError(409, 'Operation Failed', `VmPool name ${spec.name} is already in use`)
   }
   const templateName = spec.template.name
-  const template = requireTemplateDetail(
+  const picked = requireTemplateDetail(
     spec.template.id ??
       Object.values(templateDetails).find((t) => t.name === templateName)?.id ??
       '',
   )
+  // "Latest" builds the VMs from the newest version of the picked template's
+  // chain, and the pool read then reports that version.
+  const useLatest = isTrueFlag(spec.use_latest_template_version)
+  const template = useLatest ? latestTemplateVersion(picked) : picked
 
-  // The template's VmBase configuration, then the `vm` overrides on top.
-  const config: Record<string, unknown> = structuredClone(
+  // A pool-level instance type, by id or name; an unknown one 404s, as the
+  // engine's loadInstanceType lookup does.
+  let instanceType: MockInstanceType | undefined
+  if (spec.instance_type !== undefined) {
+    const ref = spec.instance_type
+    if (!ref.id && !ref.name) {
+      throw new ApiError(400, 'Incomplete parameters', 'InstanceType [id|name] required for add')
+    }
+    instanceType = instanceTypes.find((it) => (ref.id ? it.id === ref.id : it.name === ref.name))
+    if (!instanceType) {
+      throw new ApiError(
+        404,
+        'Not Found',
+        `no instance type with ${ref.id ? `id ${ref.id}` : `name ${ref.name}`}`,
+      )
+    }
+  }
+
+  // The template's VmBase configuration (with its quota link), the instance
+  // type's hardware over it, then the `vm` overrides on top.
+  const config = templateVmConfig(template)
+  const templateQuota = (template as unknown as Record<string, unknown>).quota
+  if (templateQuota !== undefined) config.quota = structuredClone(templateQuota)
+  if (instanceType) {
+    applyInstanceTypeHardware(config, instanceType)
+    config.instance_type = { id: instanceType.id }
+  }
+  const overrides: Record<string, unknown> = structuredClone(
     Object.fromEntries(
-      TEMPLATE_INHERITED_VM_KEYS.flatMap((key) => {
-        const value = (template as unknown as Record<string, unknown>)[key]
-        return key !== 'cluster' && value !== undefined ? [[key, value]] : []
-      }),
+      Object.entries(spec.vm ?? {}).filter(([key]) => !POOL_VM_IGNORED_KEYS.includes(key)),
     ),
-  )
-  const overrides = Object.fromEntries(
-    Object.entries(spec.vm ?? {}).filter(([key]) => !POOL_VM_IGNORED_KEYS.includes(key)),
   )
   const icon = overrides.large_icon as { id?: string } | undefined
   if (icon !== undefined && icon.id === undefined) delete overrides.large_icon
+  applyPoolVmOverrides(config, overrides)
   mergeEntity(config, overrides)
   if (spec.soundcard_enabled !== undefined) config.soundcard_enabled = spec.soundcard_enabled
   config.template = { id: template.id, name: template.name }
@@ -11471,25 +11858,35 @@ function addPool(body: unknown): unknown {
     prestarted_vms: spec.prestarted_vms ?? 0,
     max_user_vms: spec.max_user_vms ?? 1,
     stateful: spec.stateful ?? false,
+    // VmPool.autoStorageSelect defaults to false when the body omits it
+    auto_storage_select: spec.auto_storage_select ?? false,
     template: { id: template.id, name: template.name },
+    use_latest_template_version: useLatest,
     ...(spec.soundcard_enabled !== undefined ? { soundcard_enabled: spec.soundcard_enabled } : {}),
     ...(spec.tpm_enabled !== undefined ? { tpm_enabled: spec.tpm_enabled } : {}),
+    ...(instanceType ? { instance_type: { id: instanceType.id } } : {}),
   }
+  applyPoolSpiceProxy(pool, spec)
   const withTpm = spec.tpm_enabled ?? tpmDevices.has(template.id)
   const members = addPoolMembers(pool, config, Number(pool.size), withTpm)
   if (members[0]) pool.vm = { id: members[0].id }
   pools.push(pool)
-  return pool
+  poolSealFlags.set(id, sealFlagOf(query))
+  return poolReadView(pool)
 }
 
 // PUT /vmpools/{id} — webadmin-style edit. The engine (UpdateVmPoolCommand)
-// treats name, type, stateful and cluster as immutable and refuses to shrink
+// treats name, type, stateful, auto_storage_select and cluster as immutable and refuses to shrink
 // the pool; enforce the same so the edit-lock UI is exercised. The `vm`
 // sub-element is ignored, as BackendVmPoolResource.update rebuilds the VM
 // configuration from an existing pool VM: VMs added by growing the pool copy
-// the linked member's settings. Everything else shallow-merges. Returns the
-// merged pool. Mirrors updateCluster.
-function updatePool(id: string, body: unknown): unknown {
+// the linked member's settings. display.proxy sets or ('') clears the SPICE
+// proxy override. template / use_latest_template_version move the pool to
+// another template version: as UpdateVmPoolCommand does, every member VM is
+// updated to it (the mock re-applies the version's VmBase keys) when either
+// changed. Everything else shallow-merges. Returns the merged pool. Mirrors
+// updateCluster.
+function updatePool(id: string, body: unknown, query?: URLSearchParams): unknown {
   const pool = requirePool(id)
   const patch = (body ?? {}) as Partial<MockVmPool>
   if (patch.name !== undefined && patch.name !== pool.name) {
@@ -11502,35 +11899,81 @@ function updatePool(id: string, body: unknown): unknown {
   if (patch.stateful !== undefined && isStateful(patch.stateful) !== isStateful(pool.stateful)) {
     throw new ApiError(409, 'Operation Failed', 'Cannot change the VM pool stateful option')
   }
+  if (
+    patch.auto_storage_select !== undefined &&
+    isStateful(patch.auto_storage_select) !== isStateful(pool.auto_storage_select)
+  ) {
+    throw new ApiError(
+      409,
+      'Operation Failed',
+      'Cannot change the VM pool auto storage select option',
+    )
+  }
   if (patch.size !== undefined && Number(patch.size) < Number(pool.size ?? 0)) {
     throw new ApiError(409, 'Operation Failed', 'Cannot decrease the number of VMs in the pool')
   }
-  // name/type/stateful only reach here when unchanged (the guards above reject
-  // a diff); cluster has no guard and vm is never read on PUT, so strip them
-  // all so a stray patch can never rewrite an edit-locked field. Everything
-  // else (description, comment, size, prestarted_vms, max_user_vms)
-  // shallow-merges.
+  // A template version given by id must exist (the engine's GetVmTemplate
+  // lookup 404s otherwise); validate before anything changes.
+  const pickedTemplate =
+    patch.template?.id !== undefined ? requireTemplateDetail(patch.template.id) : undefined
+  // name/type/stateful/auto_storage_select only reach here when unchanged
+  // (the guards above reject a diff); cluster has no guard and vm and
+  // instance_type are never read on PUT, so strip them all so a stray patch
+  // can never rewrite an edit-locked field. The SPICE proxy and the template
+  // version are applied below. Everything else (description, comment, size,
+  // prestarted_vms, max_user_vms) shallow-merges.
   const {
     name: _name,
     type: _type,
     stateful: _stateful,
+    auto_storage_select: _autoStorageSelect,
     cluster: _cluster,
     vm: _vm,
+    display: _display,
+    instance_type: _instanceType,
+    template: _template,
+    use_latest_template_version: _useLatest,
     ...mutable
   } = patch
   const grownBy = patch.size !== undefined ? Number(patch.size) - Number(pool.size ?? 0) : 0
   Object.assign(pool, mutable)
+  applyPoolSpiceProxy(pool, patch)
+  if (pickedTemplate !== undefined || patch.use_latest_template_version !== undefined) {
+    const useLatest =
+      patch.use_latest_template_version !== undefined
+        ? isTrueFlag(patch.use_latest_template_version)
+        : isTrueFlag(pool.use_latest_template_version)
+    const current = templateDetails[pool.template?.id ?? '']
+    const target = pickedTemplate ?? current
+    if (target !== undefined) {
+      const version = useLatest ? latestTemplateVersion(target) : target
+      const changed =
+        version.id !== pool.template?.id ||
+        useLatest !== isTrueFlag(pool.use_latest_template_version)
+      const link = { id: version.id, name: version.name }
+      pool.template = link
+      pool.use_latest_template_version = useLatest
+      if (changed) {
+        for (const member of vms.filter((vm) => vm.vm_pool?.id === pool.id)) {
+          Object.assign(member, templateVmConfig(version), { template: link })
+        }
+      }
+    }
+  }
+  poolSealFlags.set(pool.id, sealFlagOf(query))
   const source = vms.find((vm) => vm.id === pool.vm?.id)
   if (grownBy > 0 && source) {
     const {
       id: _vmId,
       name: _vmName,
       status: _vmStatus,
+      // runtime state, not configuration: a new member starts down, on no host
+      host: _vmHost,
       ...config
     } = source as unknown as Record<string, unknown>
     addPoolMembers(pool, config, grownBy, tpmDevices.has(source.id))
   }
-  return pool
+  return poolReadView(pool)
 }
 
 // DELETE /vmpools/{id} — webadmin-style remove. The live engine has no
@@ -13624,15 +14067,31 @@ const routes: MockRoute[] = [
       return { status: 'complete' }
     },
   },
-  { method: 'GET', pattern: /^\/vmpools$/, handle: () => ({ vm_pool: pools }) },
-  { method: 'POST', pattern: /^\/vmpools$/, handle: (_params, body) => addPool(body) },
+  // Both reads serve each pool through poolReadView: its VM configuration,
+  // with the device flags on an all_content read.
+  {
+    method: 'GET',
+    pattern: /^\/vmpools$/,
+    handle: (_params, _body, query) => ({
+      vm_pool: pools.map((pool) => poolReadView(pool, query)),
+    }),
+  },
+  {
+    method: 'POST',
+    pattern: /^\/vmpools$/,
+    handle: (_params, body, query) => addPool(body, query),
+  },
   // GET /vmpools/{id} — the single pool. Registered before PUT/DELETE (same
   // path) so a bare GET still matches this and an unknown id 404s.
-  { method: 'GET', pattern: /^\/vmpools\/([^/]+)$/, handle: ([id]) => requirePool(id) },
+  {
+    method: 'GET',
+    pattern: /^\/vmpools\/([^/]+)$/,
+    handle: ([id], _body, query) => poolReadView(requirePool(id), query),
+  },
   {
     method: 'PUT',
     pattern: /^\/vmpools\/([^/]+)$/,
-    handle: ([id], body) => updatePool(id, body),
+    handle: ([id], body, query) => updatePool(id, body, query),
   },
   {
     method: 'DELETE',

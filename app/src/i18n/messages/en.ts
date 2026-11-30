@@ -2829,7 +2829,6 @@ export const en = {
   'poolForm.cluster.placeholder': 'Select a cluster',
   'poolForm.template': 'Template',
   'poolForm.template.placeholder': 'Select a template',
-  'poolForm.baseVm': 'Base VM',
   'poolForm.aria.description': 'Pool description',
   'poolForm.aria.comment': 'Pool comment',
   'poolForm.aria.type': 'Pool type',
@@ -2849,10 +2848,58 @@ export const en = {
   'poolForm.template.loading': 'Loading the template configuration',
   'poolForm.template.error': 'The template configuration could not be loaded.',
   'poolForm.fromTemplate': 'Comes from the template. A pool cannot change it.',
+  'poolForm.numa.fromTemplate':
+    'Virtual NUMA nodes come from the template. A pool cannot change them.',
+  'poolForm.rng.removalLocked':
+    "The template's random generator device stays. A pool cannot remove it.",
+  'poolForm.initialRun.storedPassword':
+    'The template has a stored password. Leave this empty to keep it.',
   'poolForm.vmSettings.readOnly':
     'VM settings are fixed when the pool is created. VMs added by growing the pool copy them.',
   'poolForm.vmSettings.loading': 'Loading the pool VM settings',
   'poolForm.vmSettings.error': 'The pool VM settings could not be loaded.',
+  // Pool dialog storage allocation (#73, PoolStorageAllocation)
+  'poolForm.storage.title': 'Storage allocation',
+  'poolForm.storage.autoSelect': 'Auto select target',
+  'poolForm.storage.autoSelect.switchLabel':
+    "The engine picks each disk's storage domain by free space",
+  'poolForm.storage.disks.hint.manual':
+    'Each disk is created on the first active storage domain that holds a copy of the template disk. Targets cannot be chosen per disk.',
+  'poolForm.storage.disks.hint.auto':
+    'For each disk, the engine picks the storage domain with the most free space among those shown.',
+  'poolForm.storage.disks.ariaLabel': 'Template disks and their storage domains',
+  'poolForm.storage.disks.loading': 'Loading the template disks',
+  'poolForm.storage.disks.error': 'The template disks could not be loaded.',
+  'poolForm.storage.disks.empty': 'The template has no disks.',
+  'poolForm.storage.disks.noActive': 'No active storage domain holds this disk',
+  'poolForm.storage.disks.oneOf': 'One of: {domains}',
+  'poolForm.spiceProxyEnabled': 'Override SPICE proxy',
+  'poolForm.spiceProxy': 'Overridden SPICE proxy address',
+  'poolForm.spiceProxy.headless': 'Not available while the pool VMs have no graphical console.',
+  'poolForm.spiceProxy.error.required': 'Enter the SPICE proxy address, or turn the override off.',
+  'poolForm.spiceProxy.error.format':
+    'Enter the address as [protocol://]host[:port], for example http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Instance type',
+  'poolForm.instanceType.custom': 'Custom',
+  'poolForm.instanceType.hint':
+    'Choosing an instance type sets the memory, CPUs, monitors, smartcard and IO threads from it. What you change afterwards overrides it.',
+  'fieldHelp.pool.instanceType':
+    "A predefined hardware profile. The pool VMs get its memory, CPU topology, monitors, smartcard and IO threads instead of the template's. Custom keeps the template's.",
+  'poolForm.quota': 'Quota',
+  'poolForm.quota.placeholder': 'Select a quota',
+  'fieldHelp.pool.quota':
+    'The quota the pool VMs consume CPU, memory and storage from. Shown only when the data center enforces quotas.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Template version',
+  'poolForm.templateVersion.latest': 'Latest version',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Version {number}',
+  'poolForm.templateVersion.moveNote': "Saving moves the pool's existing VMs to this version.",
+  'poolForm.seal': 'Sealed',
+  'poolForm.seal.checkboxLabel': 'Seal the VMs the pool creates (Linux only)',
+  'poolForm.seal.editNote': 'Applies only to the VMs this save adds to the pool.',
+  'poolForm.seal.windows': 'Sealing is not available for Windows VMs.',
 
   // Cluster remove confirm (components/cluster-actions/ClusterActionsBar)
   'clusters.remove.confirm.title': 'Remove {name}?',
@@ -3149,6 +3196,14 @@ export const en = {
     'How many pool VMs the engine keeps powered on and ready, so users get an instant VM instead of waiting for a boot. Cannot exceed the pool size.',
   'fieldHelp.pool.maxUser':
     'The maximum number of VMs a single user may take from this pool at once.',
+  'fieldHelp.pool.autoStorageSelect':
+    'On: for each disk of a pool VM, the engine picks the storage domain with the most free space among those that hold a copy of the template disk. Off: each disk goes to the first active one. Cannot be changed after the pool is created.',
+  'fieldHelp.pool.spiceProxy':
+    "Route SPICE console connections to this pool's VMs through this proxy instead of the cluster's or the global SPICE proxy. Unlike the other console settings, it can be changed after the pool is created.",
+  'fieldHelp.pool.templateVersion':
+    "The template version the pool's VMs are built from. Latest makes them track the newest version, so they pick up a new version on their next start. A stateful pool is not offered Latest.",
+  'fieldHelp.pool.seal':
+    'Remove machine-specific data (SSH host keys, network configuration, logs) from each VM the pool creates, so every VM gets a fresh identity. Linux only.',
   // Edit VM — resource allocation, host, initial run, RNG
   'fieldHelp.vm.cpuProfile':
     'The CPU profile (QoS limits such as a vCPU cap) applied to this VM, drawn from its cluster.',
@@ -5082,6 +5137,19 @@ export const en = {
   'vm.edit.system.customEmulatedMachine': 'Custom emulated machine',
   'vm.edit.system.customCpuModel': 'Custom CPU model',
   'vm.edit.system.clusterDefault.placeholder': 'Cluster default',
+  'vm.edit.console.videoType': 'Video type',
+  'fieldHelp.vm.videoType':
+    'The emulated video card. SPICE consoles use QXL; VNC consoles use VGA or Bochs (Bochs needs UEFI firmware). Takes effect the next time the VM starts.',
+  'vm.edit.console.strictUser.field': 'Strict user checking',
+  'vm.edit.console.allowReconnect': 'Disable strict user checking',
+  'fieldHelp.vm.allowReconnect':
+    'With strict user checking (the default), once a user has opened the console since the VM started, the engine refuses every other user until the VM is rebooted. Disable it to let another user take over the console session.',
+  'vm.edit.console.disconnectActionDelay': 'Disconnect action delay (minutes)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'How many minutes to wait after the last console session closes before shutting the VM down. Used only with the Shut down disconnect action.',
+  'vm.edit.system.customCompatibilityVersion': 'Custom compatibility version',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Run at its own compatibility level instead of the cluster’s, for example to keep an older level after a cluster upgrade. The data center must support the chosen level.',
   // vm.edit.* — Console depth
   'vm.edit.console.sso.field': 'Single sign-on',
   'vm.edit.console.sso': 'Use guest-agent single sign-on',
@@ -5216,6 +5284,8 @@ export const en = {
     'How many virtual NUMA nodes the guest sees. The vCPUs and memory are spread over them; pin a node to a host NUMA node to keep its memory local. Changed on a powered-off VM only.',
   'vm.edit.numa.title': 'Virtual NUMA',
   'vm.edit.numa.count': 'NUMA node count',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {No virtual NUMA nodes} one {# virtual NUMA node} other {# virtual NUMA nodes}}',
   'vm.edit.numa.loading': 'Loading virtual NUMA nodes',
   'vm.edit.numa.loadError': 'Could not load the virtual NUMA nodes; they are left unchanged',
   'vm.edit.numa.hint.running': 'The virtual NUMA nodes can only be changed while the VM is down.',

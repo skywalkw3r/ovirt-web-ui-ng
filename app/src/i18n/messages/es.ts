@@ -2413,7 +2413,6 @@ export const es: LocaleCatalog = {
   'poolForm.cluster.placeholder': 'Seleccione un clúster',
   'poolForm.template': 'Plantilla',
   'poolForm.template.placeholder': 'Seleccione una plantilla',
-  'poolForm.baseVm': 'VM base',
   'poolForm.aria.description': 'Descripción del pool',
   'poolForm.aria.comment': 'Comentario del pool',
   'poolForm.aria.type': 'Tipo de pool',
@@ -2433,10 +2432,64 @@ export const es: LocaleCatalog = {
   'poolForm.template.loading': 'Cargando la configuración de la plantilla',
   'poolForm.template.error': 'No se pudo cargar la configuración de la plantilla.',
   'poolForm.fromTemplate': 'Viene de la plantilla. Un pool no puede cambiarlo.',
+  'poolForm.numa.fromTemplate':
+    'Los nodos NUMA virtuales vienen de la plantilla. Un pool no puede cambiarlos.',
+  'poolForm.rng.removalLocked':
+    'El dispositivo generador aleatorio de la plantilla se mantiene. Un pool no puede quitarlo.',
+  'poolForm.initialRun.storedPassword':
+    'La plantilla tiene una contraseña guardada. Deje este campo vacío para conservarla.',
   'poolForm.vmSettings.readOnly':
     'Los ajustes de VM se fijan al crear el pool. Las VMs que se añaden al ampliar el pool los copian.',
   'poolForm.vmSettings.loading': 'Cargando los ajustes de VM del pool',
   'poolForm.vmSettings.error': 'No se pudieron cargar los ajustes de VM del pool.',
+  'poolForm.storage.title': 'Asignación de almacenamiento',
+  'poolForm.storage.autoSelect': 'Seleccionar destino automáticamente',
+  'poolForm.storage.autoSelect.switchLabel':
+    'El motor elige el dominio de almacenamiento de cada disco según el espacio libre',
+  'poolForm.storage.disks.hint.manual':
+    'Cada disco se crea en el primer dominio de almacenamiento activo que tiene una copia del disco de la plantilla. Los destinos no se pueden elegir por disco.',
+  'poolForm.storage.disks.hint.auto':
+    'Para cada disco, el motor elige, entre los mostrados, el dominio de almacenamiento con más espacio libre.',
+  'poolForm.storage.disks.ariaLabel': 'Discos de la plantilla y sus dominios de almacenamiento',
+  'poolForm.storage.disks.loading': 'Cargando los discos de la plantilla',
+  'poolForm.storage.disks.error': 'No se pudieron cargar los discos de la plantilla.',
+  'poolForm.storage.disks.empty': 'La plantilla no tiene discos.',
+  'poolForm.storage.disks.noActive': 'Ningún dominio de almacenamiento activo tiene este disco',
+  'poolForm.storage.disks.oneOf': 'Uno de: {domains}',
+  'poolForm.spiceProxyEnabled': 'Anular el proxy de SPICE',
+  'poolForm.spiceProxy': 'Dirección del proxy de SPICE de reemplazo',
+  'poolForm.spiceProxy.headless':
+    'No disponible mientras las VMs del pool no tengan consola gráfica.',
+  'poolForm.spiceProxy.error.required':
+    'Introduzca la dirección del proxy de SPICE o desactive la anulación.',
+  'poolForm.spiceProxy.error.format':
+    'Introduzca la dirección como [protocolo://]host[:puerto], por ejemplo http://proxy.example.com:3128.',
+  // Pool dialog General VM fields, instance type and quota (#72)
+  'poolForm.instanceType': 'Tipo de instancia',
+  'poolForm.instanceType.custom': 'Personalizado',
+  'poolForm.instanceType.hint':
+    'Al elegir un tipo de instancia, la memoria, las CPU, los monitores, la tarjeta inteligente y los subprocesos de E/S se toman de él. Lo que cambie después lo sobrescribe.',
+  'fieldHelp.pool.instanceType':
+    'Un perfil de hardware predefinido. Las VMs del pool reciben su memoria, topología de CPU, monitores, tarjeta inteligente y subprocesos de E/S en lugar de los de la plantilla. Personalizado conserva los de la plantilla.',
+  'poolForm.quota': 'Cuota',
+  'poolForm.quota.placeholder': 'Seleccione una cuota',
+  'fieldHelp.pool.quota':
+    'La cuota de la que las VMs del pool consumen CPU, memoria y almacenamiento. Solo se muestra cuando el centro de datos aplica cuotas.',
+  // Pool dialog template version and Sealed (#69)
+  'poolForm.templateVersion': 'Versión de la plantilla',
+  'poolForm.templateVersion.latest': 'Última versión',
+  'poolForm.templateVersion.option': '{name} ({number})',
+  'poolForm.templateVersion.numbered': 'Versión {number}',
+  'poolForm.templateVersion.moveNote':
+    'Al guardar, las VM existentes del pool pasan a esta versión.',
+  'poolForm.seal': 'Sellada',
+  'poolForm.seal.checkboxLabel': 'Sellar las VM que crea el pool (solo Linux)',
+  'poolForm.seal.editNote': 'Solo se aplica a las VM que este guardado añade al pool.',
+  'poolForm.seal.windows': 'El sellado no está disponible para VM Windows.',
+  'fieldHelp.pool.templateVersion':
+    'La versión de la plantilla a partir de la que se crean las VM del pool. Última versión hace que sigan la versión más reciente, de modo que adoptan una nueva versión en su próximo arranque. Un pool con estado no ofrece Última versión.',
+  'fieldHelp.pool.seal':
+    'Elimina los datos propios de la máquina (claves de host SSH, configuración de red, registros) de cada VM que crea el pool, para que cada VM tenga una identidad nueva. Solo Linux.',
   'clusters.remove.confirm.title': '¿Eliminar {name}?',
   'clusters.remove.confirm.body':
     'El clúster se eliminará de forma permanente. Esto no se puede deshacer.',
@@ -2713,6 +2766,10 @@ export const es: LocaleCatalog = {
     'Cuántas VMs del pool mantiene el motor encendidas y listas, de modo que los usuarios obtengan una VM al instante en lugar de esperar un arranque. No puede superar el tamaño del pool.',
   'fieldHelp.pool.maxUser':
     'El número máximo de VMs que un solo usuario puede tomar de este pool a la vez.',
+  'fieldHelp.pool.autoStorageSelect':
+    'Activado: para cada disco de una VM del pool, el motor elige el dominio de almacenamiento con más espacio libre entre los que tienen una copia del disco de la plantilla. Desactivado: cada disco va al primero que esté activo. No se puede cambiar después de crear el pool.',
+  'fieldHelp.pool.spiceProxy':
+    'Enruta las conexiones de consola SPICE a las VMs de este pool a través de este proxy en lugar del proxy SPICE del clúster o del global. A diferencia de los demás ajustes de consola, se puede cambiar después de crear el pool.',
   'fieldHelp.vm.cpuProfile':
     'El perfil de CPU (límites de QoS como un tope de vCPU) que se aplica a esta VM, tomado de su clúster.',
   'fieldHelp.vm.cpuShares':
@@ -4561,6 +4618,19 @@ export const es: LocaleCatalog = {
   'vm.edit.system.customEmulatedMachine': 'Máquina emulada personalizada',
   'vm.edit.system.customCpuModel': 'Modelo de CPU personalizado',
   'vm.edit.system.clusterDefault.placeholder': 'Predeterminado del clúster',
+  'vm.edit.console.videoType': 'Tipo de vídeo',
+  'fieldHelp.vm.videoType':
+    'La tarjeta de vídeo emulada. Las consolas SPICE usan QXL; las consolas VNC usan VGA o Bochs (Bochs requiere firmware UEFI). Se aplica la próxima vez que se inicie la VM.',
+  'vm.edit.console.strictUser.field': 'Comprobación estricta de usuarios',
+  'vm.edit.console.allowReconnect': 'Desactivar la comprobación estricta de usuarios',
+  'fieldHelp.vm.allowReconnect':
+    'Con la comprobación estricta de usuarios (predeterminada), una vez que un usuario ha abierto la consola desde que se inició la VM, el motor rechaza a cualquier otro usuario hasta que la VM se reinicie. Desactívela para que otro usuario pueda tomar la sesión de consola.',
+  'vm.edit.console.disconnectActionDelay': 'Retraso de la acción de desconexión (minutos)',
+  'fieldHelp.vm.disconnectActionDelay':
+    'Cuántos minutos esperar tras cerrarse la última sesión de consola antes de apagar la VM. Solo se usa con la acción de desconexión Apagar.',
+  'vm.edit.system.customCompatibilityVersion': 'Versión de compatibilidad personalizada',
+  'fieldHelp.vm.customCompatibilityVersion':
+    'Ejecutar con su propio nivel de compatibilidad en lugar del del clúster, por ejemplo para mantener un nivel anterior tras actualizar el clúster. El centro de datos debe admitir el nivel elegido.',
   'vm.edit.console.sso.field': 'Inicio de sesión único',
   'vm.edit.console.sso': 'Usar el inicio de sesión único del agente invitado',
   'vm.edit.console.fileTransfer.field': 'Transferencia de archivos SPICE',
@@ -4735,6 +4805,8 @@ export const es: LocaleCatalog = {
     'Cuántos nodos NUMA virtuales ve el invitado. Las vCPU y la memoria se reparten entre ellos; fije un nodo a un nodo NUMA del host para mantener su memoria local. Solo se cambia con la VM apagada.',
   'vm.edit.numa.title': 'NUMA virtual',
   'vm.edit.numa.count': 'Número de nodos NUMA',
+  'vm.edit.numa.countReadOnly':
+    '{count, plural, =0 {Sin nodos NUMA virtuales} one {# nodo NUMA virtual} other {# nodos NUMA virtuales}}',
   'vm.edit.numa.loading': 'Cargando nodos NUMA virtuales',
   'vm.edit.numa.loadError': 'No se pudieron cargar los nodos NUMA virtuales; se dejan sin cambios',
   'vm.edit.numa.hint.running':
