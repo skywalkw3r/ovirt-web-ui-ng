@@ -978,11 +978,16 @@ interface MockVmPool {
   // Not a REST VmPool field — a mock-only counter powering the delete guard
   // (the delete-with-running-VMs 409). The read model never surfaces it.
   running_vms?: number | string
+  // The member VM whose configuration the pool read reports as `vm`
+  // (poolReadView). A link here, not the served shape.
   vm?: { id?: string }
-  // Pool General tab facts. stateful is create-only on the live engine; template
-  // is NOT populated by VmPoolMapper on a live read (mock inlines it for dev).
+  // stateful is create-only on the live engine.
   stateful?: boolean | string
+  // The source template. poolReadView serves it as the bare { id } link the
+  // engine sets (deprecatedPopulate), only when the pool has VMs.
   template?: { id?: string; name?: string }
+  // Served next to `vm` by poolReadView (absent here = false).
+  use_latest_template_version?: boolean | string
   // pool-level device flags POST /vmpools reads (BackendVmPoolsResource.add)
   soundcard_enabled?: boolean | string
   tpm_enabled?: boolean | string
@@ -3968,8 +3973,8 @@ const clusterPermissions: Record<string, MockHostPermission[]> = {
   ],
 }
 
-// The vm link on a pool is the engine's inlined base (template) VM; only its
-// id matters to the UI, so a stub reference suffices here.
+// The vm link on a pool names the member whose configuration the pool read
+// serves (poolReadView); pool-02 links none, so it reads like an empty pool.
 const pools: MockVmPool[] = [
   {
     id: 'pool-01',
@@ -3980,11 +3985,12 @@ const pools: MockVmPool[] = [
     type: 'automatic',
     prestarted_vms: 2,
     max_user_vms: 1,
-    vm: { id: 'vm-09' },
-    // Pool General tab facts — stateful + inlined base template (mock-only; a
-    // live VmPoolMapper read leaves template unset). String form on stateful.
+    // db-01, a member of this pool
+    vm: { id: 'vm-03' },
+    // String forms exercise the schema's boolean coercion.
     stateful: 'true',
-    template: { id: 'tpl-01', name: 'centos-stream-9' },
+    template: { id: 'tpl-01' },
+    use_latest_template_version: 'false',
   },
   {
     id: 'pool-02',
@@ -11350,6 +11356,35 @@ function requirePool(id: string): MockVmPool {
   return pool
 }
 
+// A pool as the engine serves it (GET /vmpools, GET /vmpools/{id}, and the
+// POST/PUT answers). BackendVmPoolsResource.deprecatedPopulate, which runs on
+// every read of a pool with VMs, adds the pool's VM configuration as `vm` (a
+// member's VM through VmMapper, with cluster, template and vm_pool cleared),
+// the template as a bare { id } link and use_latest_template_version. An
+// all_content read (doPopulate) serves `vm` with those links and with the
+// device flags (allContentView). The engine reads the configuration through
+// GetVmDataByPoolId, which overlays the template's data for a pool on the
+// latest template version; the mock serves the linked member as it is. A pool
+// with no linked member gets none of the three keys, like an empty pool.
+function poolReadView(pool: MockVmPool, query?: URLSearchParams): unknown {
+  const { vm: link, template, use_latest_template_version: useLatest, ...served } = pool
+  const member = vms.find((vm) => vm.id === link?.id)
+  if (!member) return served
+  const vm: Record<string, unknown> = { ...allContentView(member, query) }
+  if (!isAllContentRead(query)) {
+    delete vm.cluster
+    delete vm.template
+    delete vm.vm_pool
+  }
+  const templateId = member.template?.id ?? template?.id
+  return {
+    ...served,
+    vm,
+    ...(templateId !== undefined ? { template: { id: templateId } } : {}),
+    use_latest_template_version: useLatest ?? false,
+  }
+}
+
 // The VmBase keys of a pool's `vm` sub-element that POST /vmpools does NOT
 // read: the USB policy and the VirtIO-SCSI controller come from the template
 // (the pool add never resolves them from `vm`), and the sound card is the
@@ -11479,7 +11514,7 @@ function addPool(body: unknown): unknown {
   const members = addPoolMembers(pool, config, Number(pool.size), withTpm)
   if (members[0]) pool.vm = { id: members[0].id }
   pools.push(pool)
-  return pool
+  return poolReadView(pool)
 }
 
 // PUT /vmpools/{id} — webadmin-style edit. The engine (UpdateVmPoolCommand)
@@ -11526,11 +11561,13 @@ function updatePool(id: string, body: unknown): unknown {
       id: _vmId,
       name: _vmName,
       status: _vmStatus,
+      // runtime state, not configuration: a new member starts down, on no host
+      host: _vmHost,
       ...config
     } = source as unknown as Record<string, unknown>
     addPoolMembers(pool, config, grownBy, tpmDevices.has(source.id))
   }
-  return pool
+  return poolReadView(pool)
 }
 
 // DELETE /vmpools/{id} — webadmin-style remove. The live engine has no
@@ -13602,11 +13639,23 @@ const routes: MockRoute[] = [
       return { status: 'complete' }
     },
   },
-  { method: 'GET', pattern: /^\/vmpools$/, handle: () => ({ vm_pool: pools }) },
+  // Both reads serve each pool through poolReadView: its VM configuration,
+  // with the device flags on an all_content read.
+  {
+    method: 'GET',
+    pattern: /^\/vmpools$/,
+    handle: (_params, _body, query) => ({
+      vm_pool: pools.map((pool) => poolReadView(pool, query)),
+    }),
+  },
   { method: 'POST', pattern: /^\/vmpools$/, handle: (_params, body) => addPool(body) },
   // GET /vmpools/{id} — the single pool. Registered before PUT/DELETE (same
   // path) so a bare GET still matches this and an unknown id 404s.
-  { method: 'GET', pattern: /^\/vmpools\/([^/]+)$/, handle: ([id]) => requirePool(id) },
+  {
+    method: 'GET',
+    pattern: /^\/vmpools\/([^/]+)$/,
+    handle: ([id], _body, query) => poolReadView(requirePool(id), query),
+  },
   {
     method: 'PUT',
     pattern: /^\/vmpools\/([^/]+)$/,
